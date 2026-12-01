@@ -716,11 +716,18 @@ export default function EditorPlanta({
   /**
    * El calco agarrado: dónde se lo agarró, dónde estaba el punto guía y el
    * dibujo de antes, que entra al historial recién al moverse. Si se suelta
-   * sin moverlo fue un clic, y el punto guía va donde se hizo.
+   * sin moverlo fue un clic, y el punto guía va donde se hizo. `porLaGuia`:
+   * se lo agarró de su mira, y su guía va pegado al puntero, con el imán a
+   * las esquinas de este plano; si no, se corre entero lo que se mueve.
    */
-  const calcoAgarrado = useRef<{ x0: number; y0: number; guia0: Punto; antes: Trazo; movido: boolean } | null>(
-    null
-  );
+  const calcoAgarrado = useRef<{
+    x0: number;
+    y0: number;
+    guia0: Punto;
+    antes: Trazo;
+    movido: boolean;
+    porLaGuia: boolean;
+  } | null>(null);
   /** El dibujo de antes del arrastre, hasta que algo se mueve de verdad: un
    *  clic que sólo selecciona no tiene que dejar un "deshacer" que no hace nada. */
   const antesDeArrastrar = useRef<Trazo | null>(null);
@@ -2405,7 +2412,17 @@ export default function EditorPlanta({
     // guía de esta planta. Si se suelta sin mover, es un clic (`alSoltar`).
     if (herramienta === "guia" && calco) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      calcoAgarrado.current = { x0: e.clientX, y0: e.clientY, guia0: guiaDelCalco, antes: trazo, movido: false };
+      // Cerca de la mira del calco, se lo lleva de ahí: lo que se quiere es
+      // poner su punto guía sobre el mismo lugar de este plano.
+      const enLaMira = distancia(aPlano(e), guiaDelCalco) * v.k <= RADIO_DE_LA_MIRA;
+      calcoAgarrado.current = {
+        x0: e.clientX,
+        y0: e.clientY,
+        guia0: guiaDelCalco,
+        antes: trazo,
+        movido: false,
+        porLaGuia: enLaMira,
+      };
       return;
     }
 
@@ -2528,7 +2545,17 @@ export default function EditorPlanta({
         conCalco.movido = true;
         setPasado((p) => [...p.slice(-99), conCalco.antes]);
       }
-      const guia = { x: conCalco.guia0.x + dx / v.k, y: conCalco.guia0.y + dy / v.k };
+      let guia: Punto;
+      if (conCalco.porLaGuia) {
+        // La mira va al puntero, y se pega a las esquinas y los bordes de
+        // este plano como cualquier punto que se marca.
+        const ajuste = ajustarAlDibujar(aPlano(e));
+        setCursor(ajuste);
+        setGuias(ajuste.guias);
+        guia = ajuste.punto;
+      } else {
+        guia = { x: conCalco.guia0.x + dx / v.k, y: conCalco.guia0.y + dy / v.k };
+      }
       setTrazo((t) => ({ ...t, dibujo: { ...t.dibujo, guia } }));
       setSucio(true);
       return;
@@ -5103,19 +5130,36 @@ export default function EditorPlanta({
                         ))}
                       </g>
                     </g>
-                    <g opacity={0.55}>
-                    <text
-                      x={G.x + 13 * u}
-                      y={G.y + 24 * u}
-                      fontSize={12 * u}
-                      fontWeight={600}
-                      fill={CALCO}
-                      stroke="#ffffff"
-                      strokeWidth={3 * u}
-                      paintOrder="stroke"
-                    >
-                      {calco.nombre}
-                    </text>
+                    {/* Su mira: de acá se agarra para llevar su punto guía al
+                        mismo lugar de este plano (`alBajar`, `porLaGuia`). */}
+                    <g color={CALCO}>
+                      <circle
+                        cx={G.x}
+                        cy={G.y}
+                        r={RADIO_DE_LA_MIRA * u}
+                        fill={CALCO}
+                        fillOpacity={0.12}
+                        stroke="currentColor"
+                        strokeWidth={2 * u}
+                        strokeDasharray={`${4 * u} ${3 * u}`}
+                      />
+                      <path
+                        d={`M${G.x - 26 * u} ${G.y}h${52 * u}M${G.x} ${G.y - 26 * u}v${52 * u}`}
+                        stroke="currentColor"
+                        strokeWidth={1.5 * u}
+                      />
+                      <text
+                        x={G.x + 14 * u}
+                        y={G.y + 30 * u}
+                        fontSize={12 * u}
+                        fontWeight={600}
+                        fill="currentColor"
+                        stroke="#ffffff"
+                        strokeWidth={3 * u}
+                        paintOrder="stroke"
+                      >
+                        Punto guía de {calco.nombre}
+                      </text>
                     </g>
                   </g>
                 );
@@ -5843,8 +5887,9 @@ export default function EditorPlanta({
                 {calco ? (
                   <p style={nota}>
                     Calcando contra <strong style={{ color: CALCO }}>{calco.nombre}</strong>:{" "}
-                    <strong>arrastrá</strong> su dibujo hasta que calce con este plano, o hacé clic donde va su
-                    punto guía. El de esta planta queda en el mismo lugar del edificio.
+                    <strong>agarrá su mira</strong> (el círculo magenta) y soltala en el mismo lugar de este plano:
+                    se pega a las esquinas. Desde cualquier otro lado, el calco se corre entero para ajustarlo. El
+                    punto guía de esta planta queda en el mismo lugar del edificio.
                   </p>
                 ) : (
                   <p style={nota}>
@@ -10160,6 +10205,8 @@ const GUIA = "#047857";
 /** El de la planta superpuesta al calcar: magenta, que no se confunda con lo
  *  dibujado en ésta. */
 const CALCO = "#c026d3";
+/** Hasta dónde, en píxeles de pantalla, un clic agarra la mira del calco. */
+const RADIO_DE_LA_MIRA = 18;
 /** El de la buña: una línea del cielorraso, que no es ni muro ni ambiente. */
 const BUNA = "#a16207";
 /** El de la banquina: ladrillo apagado, que no se confunda con lo elegido. */

@@ -1089,10 +1089,14 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
     en una planta tiene que "repetirse" en las demás). Como cada lámina tiene
     otro encuadre, no se copia: con la herramienta Punto guía, "Calcar contra
     <planta>" superpone **su plano** (la imagen, teñida de magenta) y lo que
-    tiene dibujado, a la escala de ésta y con su guía sobre el de ésta. Se
-    arrastra desde cualquier lado del plano hasta que calce, o un clic pone
-    ahí su guía (con el imán); eso deja el punto guía de esta planta en el
-    mismo lugar del edificio. Pide las dos escalas y que la otra tenga guía.
+    tiene dibujado, a la escala de ésta y con su guía sobre el de ésta. Su
+    guía se ve como una **mira magenta** ("Punto guía de <planta>"): agarrada
+    de ahí (18 px de pantalla, `RADIO_DE_LA_MIRA`) va pegada al puntero con el
+    imán a las esquinas y bordes de este plano —pedido del usuario: llevarla
+    desde el punto guía hasta el lugar que se quiere alinear—. Agarrado de
+    cualquier otro lado, el calco se corre entero, para el ajuste fino; un
+    clic sin arrastrar pone ahí su guía. Eso deja el punto guía de esta planta
+    en el mismo lugar del edificio. Pide las dos escalas y que la otra tenga guía.
     **Giro** (`Dibujo.giro`, 0/90/180/270, horario): una lámina puede tener
     el lote acostado —en Andonaegui la PB está parada y la tipo acostada—.
     "↺ / ↻ Girar 90°" gira el calco y guarda el giro de esta planta; el 3D
