@@ -105,6 +105,8 @@ import {
   centroDe,
   conAcabado,
   distancia,
+  escalaHeredada,
+  type PlanoConEscala,
   ladosConPuntoAgregado,
   ladosConPuntoQuitado,
   ladosCorridos,
@@ -154,6 +156,7 @@ type Herramienta =
   | "seleccionar"
   | "mover"
   | "escala"
+  | "guia"
   | "muro"
   | "ambiente"
   | "capa"
@@ -340,8 +343,9 @@ type PlantaEnEdicion = {
   nombre: string;
   altura: number;
   repeticiones: number;
-  /** Dónde se pide la imagen del plano, y su tamaño en píxeles. */
-  imagen: { url: string; ancho: number; alto: number };
+  /** Dónde se pide la imagen del plano, su tamaño en píxeles y, si salió de
+   *  un PDF, cuántos píxeles por punto de la hoja. */
+  imagen: { url: string; ancho: number; alto: number; pxPorPunto: number | null };
   escala: Escala | null;
   dibujo: Dibujo;
 };
@@ -351,6 +355,7 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "seleccionar", nombre: "Seleccionar" },
     { valor: "mover", nombre: "Mover" },
     { valor: "escala", nombre: "Escala" },
+    { valor: "guia", nombre: "Punto guía" },
     { valor: "muro", nombre: "Muro" },
     { valor: "ambiente", nombre: "Ambiente" },
     { valor: "capa", nombre: "Capa" },
@@ -374,6 +379,9 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "losa", nombre: "Losa" },
     { valor: "esquina", nombre: "Esquina" },
     { valor: "medir", nombre: "Medir" },
+    // En la estructura también: el eje de una columna que sube por todo el
+    // edificio es el mejor punto guía que hay.
+    { valor: "guia", nombre: "Punto guía" },
   ],
 };
 
@@ -473,8 +481,9 @@ export default function EditorPlanta({
   /** La definición de pisos de la obra: de ahí sale a qué nivel está esta
    *  planta y cuántos pisos la repiten. */
   pisosDeObra: Piso[];
-  /** Las plantas de la obra, para asignarlas a los pisos. */
-  plantasDeObra: { id: string; nombre: string }[];
+  /** Las plantas de la obra, para asignarlas a los pisos, pasarle su escala a
+   *  ésta (`escalaHeredada`) y decir cuáles tienen el punto guía. */
+  plantasDeObra: ({ id: string; nombre: string; conGuia: boolean } & PlanoConEscala)[];
   guardarPisos: (pisos: Piso[]) => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
@@ -2210,6 +2219,13 @@ export default function EditorPlanta({
       return;
     }
 
+    // Uno solo por planta: marcarlo de nuevo lo corre.
+    if (herramienta === "guia") {
+      cambiar({ escala, dibujo: { ...dibujo, guia: p } });
+      setSolapa("propiedades");
+      return;
+    }
+
     if (herramienta === "medir") {
       if (!ultimo) {
         // Un clic con una medida ya tomada empieza otra.
@@ -2890,6 +2906,7 @@ export default function EditorPlanta({
 
     if (
       herramienta === "escala" ||
+      herramienta === "guia" ||
       herramienta === "muro" ||
       herramienta === "ambiente" ||
       herramienta === "medir" ||
@@ -3499,8 +3516,9 @@ export default function EditorPlanta({
     herramienta === "losa" ||
     herramienta === "cajon" ||
     herramienta === "banquina";
-  // La columna no traza nada, pero su punto se marca con el mismo imán.
-  const marcando = dibujando || herramienta === "columna";
+  // La columna y el punto guía no trazan nada, pero su punto se marca con el
+  // mismo imán: el guía se clava en la esquina exacta.
+  const marcando = dibujando || herramienta === "columna" || herramienta === "guia";
   // Las figuras sólo se dejan tocar con Seleccionar: dibujando, un clic sobre
   // un muro es un punto nuevo que se le pega, no una selección. Y sólo las del
   // modo en que se está: las del otro se ven, pero no se tocan.
@@ -3600,6 +3618,16 @@ export default function EditorPlanta({
   // más encima del plano, y tapa la cota del muro que tenga debajo.
   const regla =
     herramienta !== "escala" ? null : reglaMarcada ?? (enCurso.length > 0 ? null : escala);
+  const otrasPlantas = plantasDeObra.filter((p) => p.id !== planta.id);
+  // La escala de cada otra planta que se le puede pasar a ésta, y si ya es la
+  // misma (a una milésima: la cuenta de la densidad no da exacto).
+  const escalasDeOtras = otrasPlantas.flatMap((otra) => {
+    const heredada = escalaHeredada(otra, imagen);
+    if (!heredada) return [];
+    const suya = metrosPorPixel(heredada);
+    const igual = mpp !== null && suya !== null && Math.abs(suya - mpp) / mpp < 0.001;
+    return [{ id: otra.id, nombre: otra.nombre, escala: heredada, igual }];
+  });
   const previo = enCurso[enCurso.length - 1];
 
   // El cuerpo del muro que saldría si se hiciera clic ahora: con una cara de
@@ -4944,6 +4972,38 @@ export default function EditorPlanta({
               </g>
             )}
 
+            {/* El punto guía se ve siempre: es la referencia con la que se
+                apilan las plantas, y conviene tenerlo a la vista al calcar. */}
+            {dibujo.guia && (
+              <g style={{ pointerEvents: "none" }} color={GUIA}>
+                <circle
+                  cx={dibujo.guia.x}
+                  cy={dibujo.guia.y}
+                  r={9 * u}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2 * u}
+                />
+                <path
+                  d={`M${dibujo.guia.x - 15 * u} ${dibujo.guia.y}h${30 * u}M${dibujo.guia.x} ${dibujo.guia.y - 15 * u}v${30 * u}`}
+                  stroke="currentColor"
+                  strokeWidth={1.5 * u}
+                />
+                <text
+                  x={dibujo.guia.x + 13 * u}
+                  y={dibujo.guia.y - 13 * u}
+                  fontSize={12 * u}
+                  fontWeight={600}
+                  fill="currentColor"
+                  stroke="#ffffff"
+                  strokeWidth={3 * u}
+                  paintOrder="stroke"
+                >
+                  Punto guía
+                </text>
+              </g>
+            )}
+
             {/* Lo que se está dibujando: los tramos ya puestos y el que sigue
                 al cursor. */}
             {dibujando && enCurso.length > 0 && (
@@ -5591,6 +5651,73 @@ export default function EditorPlanta({
                       ? `Marcada sobre ${formatMetros(escala.metros)}. Marcar dos puntos de nuevo la reemplaza y rehace todas las medidas.`
                       : "Sin escala todavía: se puede dibujar, pero nada mide."}
                   </p>
+                )}
+                {!reglaMarcada && escalasDeOtras.length > 0 && (
+                  <div style={{ ...campo, marginTop: "12px" }}>
+                    <span style={rotulo}>La de otra planta</span>
+                    {escalasDeOtras.map((o) =>
+                      o.igual ? (
+                        <p key={o.id} style={nota}>
+                          Es la misma que la de <strong>{o.nombre}</strong>.
+                        </p>
+                      ) : (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => {
+                            cambiar({ dibujo, escala: o.escala });
+                            elegirHerramienta("seleccionar");
+                          }}
+                          style={ui.secondaryButton}
+                        >
+                          Usar la de {o.nombre}
+                        </button>
+                      )
+                    )}
+                    <p style={nota}>
+                      Sirve si este plano está dibujado a la misma escala que el otro (los dos a 1:100, por
+                      ejemplo), aunque la hoja sea de otro tamaño.
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {herramienta === "guia" && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Punto guía</h3>
+                <p style={nota}>
+                  Marcá <strong>el mismo lugar del edificio en todas las plantas</strong>: la esquina de una
+                  medianera o el eje de una columna que sube por todos los pisos. El 3D las apila por ese punto,
+                  así quedan alineadas en vertical aunque cada plano tenga otro encuadre.
+                </p>
+                <p style={nota}>
+                  {dibujo.guia
+                    ? "Marcado. Otro clic lo corre a ese lugar."
+                    : "Todavía no está marcado en esta planta: hacé clic en el plano."}
+                </p>
+                {dibujo.guia && (
+                  <button
+                    type="button"
+                    onClick={() => cambiar({ escala, dibujo: { ...dibujo, guia: null } })}
+                    style={ui.secondaryButton}
+                  >
+                    Quitar el punto guía
+                  </button>
+                )}
+                {otrasPlantas.length > 0 && (
+                  <div style={{ ...campo, marginTop: "12px" }}>
+                    <span style={rotulo}>En las otras plantas</span>
+                    {otrasPlantas.map((o) => (
+                      <p key={o.id} style={{ ...nota, margin: 0 }}>
+                        {o.conGuia ? "✓" : "—"} {o.nombre}
+                        {o.conGuia ? "" : ": sin marcar"}
+                      </p>
+                    ))}
+                    <p style={nota}>
+                      Mientras falte en alguna, el 3D las apila a todas por la esquina de su dibujo, como antes.
+                    </p>
+                  </div>
                 )}
               </section>
             )}
@@ -9794,6 +9921,8 @@ function pistaDe(
         : "Para cerrarla, clic en la primera esquina o Enter.";
     case "mover":
       return "Arrastrá para mover el plano. La rueda acerca y aleja en cualquier herramienta.";
+    case "guia":
+      return "Clic en el mismo lugar del edificio que en las otras plantas: una esquina de medianera o el eje de una columna. Se pega a las esquinas.";
     case "escala":
       if (reglaMarcada) return "Escribí a la derecha cuántos metros hay entre los dos puntos.";
       return puntos === 0
@@ -9820,6 +9949,8 @@ function pistaDe(
 
 const ACENTO = "#e8590c";
 const AZUL = "#1d4ed8";
+/** El del punto guía: verde, que no es nada de lo que se dibuja. */
+const GUIA = "#047857";
 /** El de la buña: una línea del cielorraso, que no es ni muro ni ambiente. */
 const BUNA = "#a16207";
 /** El de la banquina: ladrillo apagado, que no se confunda con lo elegido. */

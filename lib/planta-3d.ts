@@ -253,10 +253,12 @@ type EnObra = Solido & { grupo: string };
  * (`medirEstructura`). `nombres` son los de las tareas del catálogo, por su
  * id, para decir de qué es cada cosa.
  *
- * La huella se corre para que arranque en 0,0. Cada planta se calcó sobre su
- * propio plano, con su propio origen, y **no hay todavía un punto en común
- * que las alinee**: apiladas por su esquina coinciden si todos los pisos
- * ocupan lo mismo, que es lo de casi todo edificio entre medianeras.
+ * Cada planta se calcó sobre su propio plano, con su propio origen. Con
+ * `porGuia` —todas las plantas del edificio tienen su punto guía— se corre
+ * para que el punto guía quede en 0,0, y así las plantas se apilan alineadas
+ * por ese lugar común. Si no, la huella se corre para que arranque en 0,0:
+ * apiladas por su esquina coinciden si todos los pisos ocupan lo mismo, que es
+ * lo de casi todo edificio entre medianeras.
  */
 export function modeloDePlanta(
   planta: { dibujo: Dibujo; escala: Escala | null; altura: number },
@@ -266,7 +268,9 @@ export function modeloDePlanta(
   /** Las subtareas de cada tarea del catálogo: el pastinado, del porcelanato. */
   subtareas: Map<string, string[]> = new Map(),
   /** Las tareas que revisten: hasta dónde llegan es desde dónde se pinta. */
-  revestimientos: Set<string> = new Set()
+  revestimientos: Set<string> = new Set(),
+  /** Apilar por el punto guía y no por la esquina: sólo si todas lo tienen. */
+  porGuia = false
 ): Modelo | null {
   const mpp = metrosPorPixel(planta.escala);
   if (mpp === null) return null;
@@ -1217,10 +1221,14 @@ export function modeloDePlanta(
       maxY = Math.max(maxY, solido.puntos[i + 1]);
     }
   }
+  // Lo que se le resta a todo: el punto guía, si se apila por ahí; si no, la
+  // esquina de la huella.
+  const { x: x0, y: y0 } =
+    porGuia && dibujo.guia ? { x: dibujo.guia.x * mpp, y: dibujo.guia.y * mpp } : { x: minX, y: minY };
   // Al milímetro: el modelo viaja al navegador, y no hace falta más.
   const corridos = enObra.map((s) => ({
     ...s,
-    puntos: s.puntos.map((v, i) => alMm(v - (i % 2 === 0 ? minX : minY))),
+    puntos: s.puntos.map((v, i) => alMm(v - (i % 2 === 0 ? x0 : y0))),
     desde: alMm(s.desde),
     hasta: alMm(s.hasta),
   }));
@@ -1252,15 +1260,15 @@ export function modeloDePlanta(
     objetos,
     ancho: alMm(maxX - minX),
     fondo: alMm(maxY - minY),
-    origen: { x: minX, y: minY },
+    origen: { x: x0, y: y0 },
     caras: carasPintables(dibujo, mpp, planta.altura, revestimientos).map(({ cara, tramo, abajo, arriba, grosor }) => {
       const largo = cara.largo > 0 ? cara.largo : 1;
       const d = { x: (cara.b.x - cara.a.x) / largo, y: (cara.b.y - cara.a.y) / largo };
       return {
         tramo,
         ambienteId: cara.ambienteId,
-        a: [alMm(cara.a.x * mpp - minX), alMm(cara.a.y * mpp - minY)] as [number, number],
-        b: [alMm(cara.b.x * mpp - minX), alMm(cara.b.y * mpp - minY)] as [number, number],
+        a: [alMm(cara.a.x * mpp - x0), alMm(cara.a.y * mpp - y0)] as [number, number],
+        b: [alMm(cara.b.x * mpp - x0), alMm(cara.b.y * mpp - y0)] as [number, number],
         // Hacia dónde mira: un canto, hacia afuera de su punta, como lo
         // levanta `levantarPiel`.
         n: [-d.y * (cara.punta === null ? cara.lado : 1), d.x * (cara.punta === null ? cara.lado : 1)] as [

@@ -1033,10 +1033,9 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
   abierta en el editor con cambios sin guardar, guardarla ahí pisa esto.
   Es a propósito un modelo general —el usuario lo pidió así, "porque faltan
   ajustar bastantes cosas"—: no dibuja las carpinterías en detalle. **Lo que
-  le falta y se sabe**: las plantas se apilan por la esquina de su huella
-  porque **no hay un punto de referencia común** entre planos distintos
-  (coinciden si todos los pisos ocupan lo mismo); las terminaciones no se
-  ven; y no hay techo ni terreno.
+  le falta y se sabe**: las terminaciones no se ven, y no hay techo ni
+  terreno. (El punto de referencia común entre planos distintos se resolvió
+  el 01/12/2026: ver "Escala heredada y punto guía".)
   Donde una columna coincide con un muro, la arquitectura se dibuja un pelo
   más atrás (`polygonOffset`) para que no salga rayado.
 - **Las capas de piso y de cielorraso, dichas** (el usuario: "no están muy
@@ -1062,6 +1061,30 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
   como ids sueltos se lee igual, sin espesor. Caso de control: el baño de
   2,00 × 1,50 con revoque de 2 cm → 16,56 m², 0,331 m³; contrapiso de 8 cm →
   3 m², 0,24 m³.
+- **Escala heredada y punto guía** (01/12/2026, pedido del usuario: el plano
+  de otro piso tiene que llegar en la misma escala, y las plantas tienen que
+  quedar alineadas en vertical en el 3D).
+  - **Escala heredada** (`escalaHeredada`, `lib/planta-dibujo.ts`). Un PDF se
+    dibuja con su lado mayor a 4.000 px, así que dos planos a 1:100 en hojas
+    distintas (A1 y A3) no tienen los mismos metros por píxel. Lo que no
+    cambia es cuánto mide un punto de la hoja: cada planta guarda los píxeles
+    por punto (`plantas.imagen_px_por_punto`, null si es imagen o de antes) y
+    la regla se estira en esa proporción. Sin la densidad de alguna, sólo se
+    pasa entre imágenes del mismo tamaño. `crearPlanta` le pone a la nueva la
+    escala de la primera planta de la obra que se la pueda pasar; en el editor,
+    la herramienta Escala ofrece "Usar la de <planta>" o dice "Es la misma que
+    la de…". **Supone la misma escala de dibujo** en los dos planos.
+  - **Punto guía** (`Dibujo.guia`, en el jsonb del dibujo; herramienta "Punto
+    guía" en Arquitectura y Estructura, con el imán a esquinas). El mismo
+    lugar del edificio marcado en cada planta: esquina de medianera, eje de
+    una columna que sube. Se ve siempre como una mira verde. El 3D
+    (`modeloDePlanta(..., porGuia)`) corre cada planta para que su guía quede
+    en 0,0 **sólo si lo tienen todas** las plantas con piso y escala; si falta
+    en alguna, todas por la esquina de su huella como antes, y la cabecera
+    del 3D dice en cuáles falta. Probado: la cuenta de la escala con números
+    (A1 → A3 da la relación 2384/1191), marcar y quitar el punto en la planta
+    tipo de Andonaegui, y que el 3D cargue igual. **Sin probar con dos plantas
+    reales**: Andonaegui tiene una sola.
 - **Las caras de los muros y sus capas** (22/11/2026). Es la terminación de
   las paredes, y la unidad es **la cara**: el tramo de un lado de un muro que
   queda a la vista. `carasVisibles` (`lib/planta-trazo.ts`) desglosa cada muro
@@ -3882,8 +3905,7 @@ acción de borrar el pago del lote viaja como prop.
   computan por unidad y por tipo, y la planilla ya las da así.
   **Etapa 3 — vista 3D.** Hecha en general (ver "El edificio en 3D"),
   girable con el mouse, con three.js; la isométrica fija en SVG, como
-  `VolumenLote`, se descartó. **Falta**: un punto de referencia común para
-  alinear plantas calcadas sobre planos distintos; ver las terminaciones;
+  `VolumenLote`, se descartó. **Falta**: ver las terminaciones;
   techo y terreno; y decidir si hace falta verlo también adentro del editor,
   con lo que se está dibujando y no sólo con lo guardado.
   **Estructura, lo que falta**: el hormigón ya va al cómputo (ver "Del plano

@@ -10,6 +10,7 @@ export type NombreHerramienta =
   | "seleccionar"
   | "mover"
   | "escala"
+  | "guia"
   | "muro"
   | "ambiente"
   | "capa"
@@ -60,6 +61,14 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M12 3v18M3 12h18" />
       <path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5" />
+    </>
+  ),
+  // Una mira: el punto que se marca igual en todas las plantas.
+  guia: (
+    <>
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
     </>
   ),
   // Una regla con sus marcas.

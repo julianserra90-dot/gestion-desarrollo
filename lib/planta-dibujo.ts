@@ -683,6 +683,14 @@ export type Dibujo = {
    * lista vacía es "esta cara no lleva nada", distinto de no tener entrada.
    */
   caras: Record<string, Capa[]>;
+  /**
+   * El punto guía: el mismo lugar del edificio marcado en cada planta —la
+   * esquina de una medianera, el eje de una columna que sube por todos los
+   * pisos—. El 3D apila las plantas por ahí, así coinciden aunque cada una se
+   * haya calcado sobre un plano distinto, con otro encuadre. En píxeles del
+   * plano, como todo lo demás.
+   */
+  guia: Punto | null;
 };
 
 export const DIBUJO_VACIO: Dibujo = {
@@ -695,6 +703,7 @@ export const DIBUJO_VACIO: Dibujo = {
   banquinas: [],
   tiposDeAbertura: [],
   caras: {},
+  guia: null,
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -742,6 +751,41 @@ export function metrosPorPixel(escala: Escala | null): number | null {
   const pixeles = distancia(escala.a, escala.b);
   if (!(pixeles > 0) || !(escala.metros > 0)) return null;
   return escala.metros / pixeles;
+}
+
+/** El plano de una planta, lo que hace falta para pasarle la escala a otra. */
+export type PlanoConEscala = {
+  escala: Escala | null;
+  /** Tamaño de la imagen, en píxeles. */
+  ancho: number;
+  alto: number;
+  /** Píxeles por punto de la hoja (1/72"), si salió de un PDF; si no, null. */
+  pxPorPunto: number | null;
+};
+
+/**
+ * La escala de un plano, pasada a otro **dibujado a la misma escala** (los dos
+ * a 1:100, por ejemplo).
+ *
+ * Un PDF se pasa a imagen con su lado mayor a un tamaño fijo, así que una hoja
+ * más grande sale con menos píxeles por metro. Lo que no cambia es cuánto mide
+ * un punto de la hoja: con la densidad de los dos, la regla se estira en esa
+ * proporción y los metros quedan. Sin la densidad de alguno —una imagen, o un
+ * plano de antes de guardarla—, sólo se pasa si las dos imágenes miden lo
+ * mismo, que es la misma hoja dibujada igual. Si no, null: hay que marcarla.
+ */
+export function escalaHeredada(de: PlanoConEscala, para: Omit<PlanoConEscala, "escala">): Escala | null {
+  if (!de.escala || metrosPorPixel(de.escala) === null) return null;
+  let factor: number | null = null;
+  if (de.pxPorPunto && para.pxPorPunto) factor = para.pxPorPunto / de.pxPorPunto;
+  else if (de.ancho === para.ancho && de.alto === para.alto) factor = 1;
+  if (factor === null || !(factor > 0)) return null;
+  const { a, b, metros } = de.escala;
+  return {
+    a: { x: a.x * factor, y: a.y * factor },
+    b: { x: b.x * factor, y: b.y * factor },
+    metros,
+  };
 }
 
 /** Área de un polígono en las unidades de sus puntos, al cuadrado. */
@@ -1119,6 +1163,7 @@ export function leerDibujo(valor: unknown): Dibujo {
     banquinas: leerBanquinas(crudo.banquinas),
     tiposDeAbertura: leerTiposDeAbertura(crudo.tiposDeAbertura),
     caras,
+    guia: punto(crudo.guia),
   };
 }
 

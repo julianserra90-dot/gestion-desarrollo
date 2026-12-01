@@ -64,6 +64,12 @@ export default async function Edificio3DPage({
   // Lo que reviste no se pinta: el bote arranca donde termina.
   const revestimientos = new Set(tareasDelCatalogo.filter((t) => t.rubro === "Revestimientos").map((t) => t.id));
 
+  // Se apilan por el punto guía sólo si lo tienen todas las que entran al
+  // edificio: una sin él no tendría con qué alinearse con las demás.
+  const delEdificio = plantas.filter((p) => p.escala && pisosDeObra.some((piso) => piso.plantaId === p.id));
+  const sinGuia = delEdificio.filter((p) => p.dibujo.guia === null).map((p) => p.nombre);
+  const porGuia = delEdificio.length > 0 && sinGuia.length === 0;
+
   // El modelo de cada planta que algún piso usa, una sola vez.
   const modelos: Record<string, Modelo> = {};
   for (const planta of plantas) {
@@ -75,7 +81,7 @@ export default async function Edificio3DPage({
       ...planta,
       dibujo: { ...planta.dibujo, muros: conSusTipos(planta.dibujo.muros, mapaDeTipos) },
     };
-    const modelo = modeloDePlanta(conTipos, suPiso.altura, nombres, mapaDeTipos, subtareas, revestimientos);
+    const modelo = modeloDePlanta(conTipos, suPiso.altura, nombres, mapaDeTipos, subtareas, revestimientos, porGuia);
     if (modelo && modelo.solidos.length > 0) modelos[planta.id] = modelo;
   }
 
@@ -219,6 +225,17 @@ export default async function Edificio3DPage({
         {vuelta.nombre}
       </Volver>
       <h2 key="titulo" style={titulo}>{obra.nombre} en 3D</h2>
+      {/* Con más de una planta, cómo se alinean: el punto guía se marca en el
+          editor, y una que no lo tiene deja a todas apiladas por su esquina. */}
+      {delEdificio.length > 1 && !porGuia && (
+        <span
+          key="guia"
+          style={avisoDeGuia}
+          title="Marcá el mismo punto en cada planta con la herramienta Punto guía del editor, y el 3D las apila por ahí."
+        >
+          Apiladas por su esquina: falta el punto guía en {sinGuia.join(", ")}
+        </span>
+      )}
     </div>
   );
 
@@ -305,4 +322,13 @@ const titulo = {
   fontSize: "18px",
   fontWeight: 600,
   margin: 0,
+};
+
+const avisoDeGuia = {
+  minWidth: 0,
+  overflow: "hidden" as const,
+  textOverflow: "ellipsis" as const,
+  whiteSpace: "nowrap" as const,
+  fontSize: "12px",
+  color: "#92400e",
 };

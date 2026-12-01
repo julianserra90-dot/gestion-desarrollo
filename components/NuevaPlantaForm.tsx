@@ -16,7 +16,9 @@ const LADO_PDF = 4000;
 /** Una imagen ya hecha se respeta; sólo se achica si es desmedida. */
 const LADO_MAXIMO = 6000;
 
-type Imagen = { archivo: File; ancho: number; alto: number };
+/** `pxPorPunto`: los píxeles por punto de la hoja, si salió de un PDF. Con eso
+ *  la planta toma la escala de otra dibujada igual (`escalaHeredada`). */
+type Imagen = { archivo: File; ancho: number; alto: number; pxPorPunto: number | null };
 
 /**
  * El alta de una planta: sus datos y el plano.
@@ -119,6 +121,7 @@ export default function NuevaPlantaForm({
       formData.set("imagen", imagen.archivo);
       formData.set("imagen_ancho", String(imagen.ancho));
       formData.set("imagen_alto", String(imagen.alto));
+      if (imagen.pxPorPunto !== null) formData.set("imagen_px_por_punto", String(imagen.pxPorPunto));
 
       const resultado = await action(formData);
 
@@ -198,8 +201,10 @@ export default function NuevaPlantaForm({
               style={ui.input}
             />
             <span style={ayuda}>
-              PDF o imagen. Tiene que traer una regla o una cota conocida: es
-              con lo que después se marca la escala.
+              PDF o imagen. Si otra planta de la obra ya tiene escala y este
+              plano está dibujado igual (1:100, por ejemplo), arranca con ésa.
+              Si no, tiene que traer una regla o una cota conocida para
+              marcarla.
             </span>
           </label>
 
@@ -298,6 +303,8 @@ async function dibujarPagina(
     archivo: await aJpg(canvas, `${base}${pdf.numPages > 1 ? `-p${numero}` : ""}.jpg`),
     ancho: canvas.width,
     alto: canvas.height,
+    // Del lado mayor ya redondeado: es lo que de verdad quedó en la imagen.
+    pxPorPunto: Math.max(canvas.width, canvas.height) / Math.max(natural.width, natural.height),
   };
 }
 
@@ -307,7 +314,7 @@ async function prepararImagen(archivo: File): Promise<Imagen> {
   const lado = Math.max(bitmap.width, bitmap.height);
 
   if (lado <= LADO_MAXIMO) {
-    return { archivo, ancho: bitmap.width, alto: bitmap.height };
+    return { archivo, ancho: bitmap.width, alto: bitmap.height, pxPorPunto: null };
   }
 
   const factor = LADO_MAXIMO / lado;
@@ -326,6 +333,7 @@ async function prepararImagen(archivo: File): Promise<Imagen> {
     archivo: await aJpg(canvas, archivo.name.replace(/\.[^.]+$/, "") + ".jpg"),
     ancho: canvas.width,
     alto: canvas.height,
+    pxPorPunto: null,
   };
 }
 

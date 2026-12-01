@@ -8,7 +8,7 @@ import { capasAlDibujo, soloNucleo, tieneCapasDeAntes } from "@/lib/capas-al-dib
 import { getPase, type Pase } from "@/lib/pase-al-computo";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { leerPisos } from "@/lib/pisos";
-import { leerDibujo, leerEscala, leerTiposDeAbertura, metrosPorPixel } from "@/lib/planta-dibujo";
+import { escalaHeredada, leerDibujo, leerEscala, leerTiposDeAbertura, metrosPorPixel } from "@/lib/planta-dibujo";
 import { type Pincelada, pintar } from "@/lib/planta-pintura";
 import { getPisos, getPlantas, getSubtareas, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { cantidadEnUnidad } from "@/lib/avance-del-plano";
@@ -40,11 +40,18 @@ function repeticionesValidas(valor: unknown): number | null {
  * imágenes, y el ancho y el alto vienen del formulario, que es quien la tuvo
  * abierta: son el sistema de coordenadas del dibujo.
  *
- * Devuelve el id de la planta creada, o el error.
+ * Si otra planta de la obra ya tiene escala y se le puede pasar
+ * (`escalaHeredada`: los dos PDF con su densidad, o dos imágenes del mismo
+ * tamaño), la nueva arranca con ésa —pedido del usuario: el plano de otro piso
+ * tiene que llegar en la misma escala—. Supone que los dos planos están
+ * dibujados a la misma escala; si no, se marca de nuevo y la reemplaza.
+ *
+ * Devuelve el id de la planta creada, y de qué planta tomó la escala, o el
+ * error.
  */
 export async function crearPlanta(
   formData: FormData
-): Promise<Resultado & { id?: string }> {
+): Promise<Resultado & { id?: string; escalaDe?: string }> {
   const slug = String(formData.get("slug") ?? "");
   const obraId = String(formData.get("obra_id") ?? "");
   const nombre = String(formData.get("nombre") ?? "").trim();
@@ -52,6 +59,8 @@ export async function crearPlanta(
   const repeticiones = repeticionesValidas(formData.get("repeticiones"));
   const ancho = Math.round(Number(formData.get("imagen_ancho")));
   const alto = Math.round(Number(formData.get("imagen_alto")));
+  const densidad = Number(formData.get("imagen_px_por_punto"));
+  const pxPorPunto = Number.isFinite(densidad) && densidad > 0 ? densidad : null;
   const imagen = formData.get("imagen");
 
   // Se valida antes de subir nada: un plano pesa, y no tiene sentido mandarlo
@@ -83,6 +92,21 @@ export async function crearPlanta(
 
   const supabase = await createClient();
 
+  // La escala de la primera planta de la obra que se la pueda pasar.
+  let escala = null;
+  let escalaDe: string | undefined;
+  for (const otra of await getPlantas(obraId)) {
+    const heredada = escalaHeredada(
+      { escala: otra.escala, ...otra.imagen },
+      { ancho, alto, pxPorPunto }
+    );
+    if (heredada) {
+      escala = heredada;
+      escalaDe = otra.nombre;
+      break;
+    }
+  }
+
   const { data: planta, error } = await supabase
     .from("plantas")
     .insert({
@@ -95,6 +119,8 @@ export async function crearPlanta(
       imagen_mime: subida.mimeType,
       imagen_ancho: ancho,
       imagen_alto: alto,
+      imagen_px_por_punto: pxPorPunto,
+      escala,
     })
     .select("id")
     .single();
@@ -111,7 +137,7 @@ export async function crearPlanta(
   // Sin `redirect`: esto se llama desde el formulario, que es quien navega al
   // editor. Así el formulario sabe si terminó bien o si tiene que mostrar un
   // error, sin distinguir una redirección de una falla.
-  return { id: planta.id };
+  return { id: planta.id, escalaDe };
 }
 
 export type PlantaParaGuardar = {

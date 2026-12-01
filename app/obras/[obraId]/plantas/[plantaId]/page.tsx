@@ -89,6 +89,7 @@ export default async function PlantaPage({
             url: `/archivos/${planta.imagen.driveId}`,
             ancho: planta.imagen.ancho,
             alto: planta.imagen.alto,
+            pxPorPunto: planta.imagen.pxPorPunto,
           },
           escala: planta.escala,
           dibujo: planta.dibujo,
@@ -99,7 +100,15 @@ export default async function PlantaPage({
         capasDisponibles={capasDisponibles}
         tiposDeMuro={tiposDeMuro}
         pisosDeObra={pisos}
-        plantasDeObra={plantas.map((p) => ({ id: p.id, nombre: p.nombre }))}
+        plantasDeObra={plantas.map((p) => ({
+          id: p.id,
+          nombre: p.nombre,
+          conGuia: p.dibujo.guia !== null,
+          escala: p.escala,
+          ancho: p.imagen.ancho,
+          alto: p.imagen.alto,
+          pxPorPunto: p.imagen.pxPorPunto,
+        }))}
         guardarPisos={guardarPisos.bind(null, obra.slug, obra.id)}
         tiposDeLaObra={tiposDeLaObra}
         tareasPorMetro={tareasPorMetro}
