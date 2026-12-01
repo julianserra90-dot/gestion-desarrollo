@@ -126,7 +126,11 @@ export default async function PlantasPage({
                   <th style={ui.th}>Planta</th>
                   <th style={ui.thRight}>Pisos</th>
                   <th style={ui.thRight}>Nivel</th>
-                  <th style={ui.thRight}>Altura</th>
+                  {/* Libre: del piso terminado al fondo de la losa. La de
+                      piso a piso es de cada piso, en Definir pisos. */}
+                  <th style={ui.thRight} title="Del piso terminado al fondo de la losa de arriba">
+                    Altura libre
+                  </th>
                   <th style={ui.thRight}>Superficie</th>
                   <th style={ui.th} />
                 </tr>
@@ -145,10 +149,18 @@ export default async function PlantasPage({
                     <td style={{ ...ui.tdRight, padding: "6px 8px" }}>
                       <div style={accionesDeFila}>
                       {/* Subir y bajar en la lista: las fundaciones abajo, el
-                          techo arriba. En las puntas, el lugar queda vacío para
-                          que los botones sigan en columna. */}
-                      {([true, false] as const).map((haciaArriba) =>
-                        (haciaArriba ? i > 0 : i < plantas.length - 1) ? (
+                          techo arriba. Van siempre los dos, y en las puntas
+                          el que no se puede usar queda apagado: con un hueco
+                          en su lugar las flechas se veían cruzadas entre
+                          filas. */}
+                      {([true, false] as const).map((haciaArriba) => {
+                        const puede = haciaArriba ? i > 0 : i < plantas.length - 1;
+                        const flecha = (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d={haciaArriba ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+                          </svg>
+                        );
+                        return puede ? (
                           <form
                             key={String(haciaArriba)}
                             action={moverPlanta.bind(null, obra.slug, obra.id, p.id, haciaArriba)}
@@ -159,15 +171,22 @@ export default async function PlantasPage({
                               title={haciaArriba ? "Subir" : "Bajar"}
                               aria-label={`${haciaArriba ? "Subir" : "Bajar"} ${p.nombre}`}
                             >
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <path d={haciaArriba ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-                              </svg>
+                              {flecha}
                             </button>
                           </form>
                         ) : (
-                          <span key={String(haciaArriba)} style={lugarVacio} />
-                        )
-                      )}
+                          <button
+                            key={String(haciaArriba)}
+                            type="button"
+                            disabled
+                            style={botonRedondoApagado}
+                            title={haciaArriba ? "Ya es la primera" : "Ya es la última"}
+                            aria-label={`${haciaArriba ? "Subir" : "Bajar"} ${p.nombre}`}
+                          >
+                            {flecha}
+                          </button>
+                        );
+                      })}
                       <Link
                         href={`/obras/${obra.slug}/plantas/${p.id}`}
                         style={botonRedondo}
@@ -236,7 +255,12 @@ const accionesDeFila = {
   gap: "6px",
 };
 
-const lugarVacio = { width: "34px", height: "34px", flexShrink: 0 };
+const botonRedondoApagado = {
+  ...botonRedondo,
+  color: "#cfcac1",
+  borderColor: "#efece6",
+  cursor: "default",
+};
 
 const tarjetaDeNiveles = {
   ...ui.statCard,

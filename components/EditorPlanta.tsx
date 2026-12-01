@@ -483,7 +483,22 @@ export default function EditorPlanta({
   pisosDeObra: Piso[];
   /** Las plantas de la obra, para asignarlas a los pisos, pasarle su escala a
    *  ésta (`escalaHeredada`) y decir cuáles tienen el punto guía. */
-  plantasDeObra: ({ id: string; nombre: string; conGuia: boolean } & PlanoConEscala)[];
+  plantasDeObra: ({
+    id: string;
+    nombre: string;
+    conGuia: boolean;
+    /** Lo que se superpone al calcar contra ella: su plano, sus muros, el
+     *  contorno de sus ambientes y su punto guía. Null si no tiene escala o
+     *  guía. */
+    calco: {
+      muros: Muro[];
+      ambientes: Punto[][];
+      guia: Punto;
+      /** Su `Dibujo.giro`: el calco se gira lo que difieren las dos. */
+      giro: number;
+      imagen: { url: string; ancho: number; alto: number };
+    } | null;
+  } & PlanoConEscala)[];
   guardarPisos: (pisos: Piso[]) => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
@@ -696,6 +711,16 @@ export default function EditorPlanta({
   const svg = useRef<SVGSVGElement>(null);
   const paneo = useRef<{ x0: number; y0: number; vista: Vista } | null>(null);
   const arrastre = useRef<Agarre | null>(null);
+  /** La planta contra la que se calca con el punto guía, o null. */
+  const [calcoDe, setCalcoDe] = useState<string | null>(null);
+  /**
+   * El calco agarrado: dónde se lo agarró, dónde estaba el punto guía y el
+   * dibujo de antes, que entra al historial recién al moverse. Si se suelta
+   * sin moverlo fue un clic, y el punto guía va donde se hizo.
+   */
+  const calcoAgarrado = useRef<{ x0: number; y0: number; guia0: Punto; antes: Trazo; movido: boolean } | null>(
+    null
+  );
   /** El dibujo de antes del arrastre, hasta que algo se mueve de verdad: un
    *  clic que sólo selecciona no tiene que dejar un "deshacer" que no hace nada. */
   const antesDeArrastrar = useRef<Trazo | null>(null);
@@ -722,6 +747,27 @@ export default function EditorPlanta({
   );
   const mpp = metrosPorPixel(escala);
   const medidas = medir(dibujo, escala, Number(altura) || 0);
+  // El calco: otra planta superpuesta a ésta en metros, con su punto guía
+  // sobre el de ésta. Sólo con la herramienta Punto guía y con las dos
+  // escalas: sin ellas no hay cómo llevar sus medidas a este plano.
+  const elegidaParaCalcar = plantasDeObra.find((p) => p.id === calcoDe);
+  const mppDelCalco = elegidaParaCalcar ? metrosPorPixel(elegidaParaCalcar.escala) : null;
+  const calco =
+    herramienta === "guia" && mpp !== null && mppDelCalco !== null && elegidaParaCalcar?.calco
+      ? { ...elegidaParaCalcar.calco, nombre: elegidaParaCalcar.nombre, mpp: mppDelCalco }
+      : null;
+  /** Dónde cae el punto guía del calco en este plano: el de esta planta, o el
+   *  medio del plano mientras todavía no tiene. */
+  const guiaDelCalco = dibujo.guia ?? { x: imagen.ancho / 2, y: imagen.alto / 2 };
+  // Los cuerpos de sus muros, en píxeles de su plano: una vez por planta
+  // elegida, no en cada movimiento del arrastre.
+  const cuerposDelCalco = useMemo(() => {
+    const elegida = plantasDeObra.find((p) => p.id === calcoDe);
+    const suMpp = elegida ? metrosPorPixel(elegida.escala) : null;
+    if (!elegida?.calco || suMpp === null) return [];
+    const { muros } = elegida.calco;
+    return muros.map((m) => cuerpoDeMuro(m, muros, suMpp, 1));
+  }, [plantasDeObra, calcoDe]);
   // Los pisos de la obra que son esta planta, de abajo hacia arriba. Si tiene
   // alguno, **ellos dicen cuántos pisos la repiten**; si todavía no se le
   // asignó ninguno, vale lo que se cargó a mano en "Pisos iguales".
@@ -2355,6 +2401,14 @@ export default function EditorPlanta({
 
     if (e.button !== 0) return;
 
+    // Calcando, el clic agarra el calco entero: arrastrarlo corre el punto
+    // guía de esta planta. Si se suelta sin mover, es un clic (`alSoltar`).
+    if (herramienta === "guia" && calco) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      calcoAgarrado.current = { x0: e.clientX, y0: e.clientY, guia0: guiaDelCalco, antes: trazo, movido: false };
+      return;
+    }
+
     if (herramienta === "seleccionar") {
       // Llegó hasta acá: no se tocó ninguna figura. En el modo cielorraso lo
       // elegido se queda: soltarlo apagaría el modo de rebote.
@@ -2464,6 +2518,22 @@ export default function EditorPlanta({
   };
 
   const alMover = (e: React.PointerEvent<SVGSVGElement>) => {
+    const conCalco = calcoAgarrado.current;
+    if (conCalco) {
+      const dx = e.clientX - conCalco.x0;
+      const dy = e.clientY - conCalco.y0;
+      if (!conCalco.movido) {
+        if (Math.hypot(dx, dy) < UMBRAL_DE_ARRASTRE) return;
+        // Una sola entrada en el historial por arrastre.
+        conCalco.movido = true;
+        setPasado((p) => [...p.slice(-99), conCalco.antes]);
+      }
+      const guia = { x: conCalco.guia0.x + dx / v.k, y: conCalco.guia0.y + dy / v.k };
+      setTrazo((t) => ({ ...t, dibujo: { ...t.dibujo, guia } }));
+      setSucio(true);
+      return;
+    }
+
     if (paneo.current) {
       const { x0, y0, vista: inicial } = paneo.current;
       setVista({
@@ -2961,6 +3031,12 @@ export default function EditorPlanta({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    // El calco soltado sin moverlo fue un clic: el punto guía va ahí, con el
+    // imán, y el calco lo sigue.
+    if (calcoAgarrado.current && !calcoAgarrado.current.movido) {
+      ponerPunto(ajustarAlDibujar(aPlano(e)).punto);
+    }
+    calcoAgarrado.current = null;
     paneo.current = null;
     arrastre.current = null;
     antesDeArrastrar.current = null;
@@ -4972,6 +5048,79 @@ export default function EditorPlanta({
               </g>
             )}
 
+            {/* El calco: la otra planta en transparencia, llevada a la escala
+                de ésta y con su punto guía sobre el de ésta. Se agarra desde
+                cualquier lado del plano (`alBajar`), no desde sus líneas. */}
+            {calco &&
+              (() => {
+                // Todo en píxeles de su plano, y una sola transformación lo
+                // trae: su guía al de ésta, girado lo que difieren y a esta
+                // escala. Lo de adentro se dibuja en sus unidades, así que lo
+                // que tiene que verse de un grosor fijo en pantalla va en `uc`.
+                const k = calco.mpp / (mpp ?? calco.mpp);
+                const uc = u / k;
+                const G = guiaDelCalco;
+                const giroRelativo = calco.giro - dibujo.giro;
+                return (
+                  <g style={{ pointerEvents: "none" }}>
+                    <g
+                      transform={`translate(${G.x} ${G.y}) rotate(${giroRelativo}) scale(${k}) translate(${-calco.guia.x} ${-calco.guia.y})`}
+                    >
+                      {/* Su plano, tenue y teñido: es lo que se hace calzar
+                          con éste aunque todavía no tenga nada dibujado. */}
+                      <image
+                        href={calco.imagen.url}
+                        x={0}
+                        y={0}
+                        width={calco.imagen.ancho}
+                        height={calco.imagen.alto}
+                        opacity={0.4}
+                        style={{ mixBlendMode: "multiply", filter: "sepia(1) saturate(6) hue-rotate(250deg)" }}
+                      />
+                      <g opacity={0.55}>
+                        {calco.ambientes.map((puntos, i) => (
+                          <polygon
+                            key={`a${i}`}
+                            points={puntos.map((q) => `${q.x},${q.y}`).join(" ")}
+                            fill={CALCO}
+                            fillOpacity={0.06}
+                            stroke={CALCO}
+                            strokeWidth={uc}
+                            strokeDasharray={`${5 * uc} ${4 * uc}`}
+                          />
+                        ))}
+                        {cuerposDelCalco.map((c, i) => (
+                          <line
+                            key={`m${i}`}
+                            x1={c.a.x}
+                            y1={c.a.y}
+                            x2={c.b.x}
+                            y2={c.b.y}
+                            stroke={CALCO}
+                            strokeWidth={Math.max(c.grosor, 1.5 * uc)}
+                            strokeLinecap="butt"
+                          />
+                        ))}
+                      </g>
+                    </g>
+                    <g opacity={0.55}>
+                    <text
+                      x={G.x + 13 * u}
+                      y={G.y + 24 * u}
+                      fontSize={12 * u}
+                      fontWeight={600}
+                      fill={CALCO}
+                      stroke="#ffffff"
+                      strokeWidth={3 * u}
+                      paintOrder="stroke"
+                    >
+                      {calco.nombre}
+                    </text>
+                    </g>
+                  </g>
+                );
+              })()}
+
             {/* El punto guía se ve siempre: es la referencia con la que se
                 apilan las plantas, y conviene tenerlo a la vista al calcar. */}
             {dibujo.guia && (
@@ -5691,11 +5840,68 @@ export default function EditorPlanta({
                   medianera o el eje de una columna que sube por todos los pisos. El 3D las apila por ese punto,
                   así quedan alineadas en vertical aunque cada plano tenga otro encuadre.
                 </p>
-                <p style={nota}>
-                  {dibujo.guia
-                    ? "Marcado. Otro clic lo corre a ese lugar."
-                    : "Todavía no está marcado en esta planta: hacé clic en el plano."}
-                </p>
+                {calco ? (
+                  <p style={nota}>
+                    Calcando contra <strong style={{ color: CALCO }}>{calco.nombre}</strong>:{" "}
+                    <strong>arrastrá</strong> su dibujo hasta que calce con este plano, o hacé clic donde va su
+                    punto guía. El de esta planta queda en el mismo lugar del edificio.
+                  </p>
+                ) : (
+                  <p style={nota}>
+                    {dibujo.guia
+                      ? "Marcado. Otro clic lo corre a ese lugar."
+                      : "Todavía no está marcado en esta planta: hacé clic en el plano, o calcá contra otra planta que ya lo tenga."}
+                  </p>
+                )}
+                {otrasPlantas.some((o) => o.calco) && (
+                  <div style={{ ...campo, marginTop: "4px" }}>
+                    <span style={rotulo}>Calcar contra otra planta</span>
+                    {mpp === null ? (
+                      <p style={nota}>Marcá primero la escala de esta planta: sin ella no se puede superponer.</p>
+                    ) : (
+                      otrasPlantas
+                        .filter((o) => o.calco)
+                        .map((o) => (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => setCalcoDe(calcoDe === o.id ? null : o.id)}
+                            style={calcoDe === o.id ? { ...ui.secondaryButton, borderColor: CALCO, color: CALCO } : ui.secondaryButton}
+                          >
+                            {calcoDe === o.id ? `Dejar de calcar ${o.nombre}` : `Calcar contra ${o.nombre}`}
+                          </button>
+                        ))
+                    )}
+                  </div>
+                )}
+                {/* Si la lámina tiene el lote para otro lado, se gira el
+                    calco de a un cuarto. Lo que se guarda es el giro de esta
+                    planta (`Dibujo.giro`), que el 3D usa para ponerla como
+                    está el edificio. */}
+                {calco && (
+                  <div style={{ ...campo, marginTop: "4px" }}>
+                    <span style={rotulo}>Si está girado</span>
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      {([-90, 90] as const).map((paso) => (
+                        <button
+                          key={paso}
+                          type="button"
+                          onClick={() =>
+                            cambiar({ escala, dibujo: { ...dibujo, giro: (((dibujo.giro - paso) % 360) + 360) % 360 } })
+                          }
+                          style={{ ...ui.secondaryButton, flex: 1 }}
+                        >
+                          {paso < 0 ? "↺ Girar 90°" : "↻ Girar 90°"}
+                        </button>
+                      ))}
+                    </div>
+                    <p style={nota}>
+                      {dibujo.giro === 0
+                        ? "Esta planta está derecha, como el edificio."
+                        : `Esta planta queda girada ${dibujo.giro}° para ponerla como el edificio: el 3D la gira por su punto guía.`}
+                    </p>
+                  </div>
+                )}
                 {dibujo.guia && (
                   <button
                     type="button"
@@ -8042,8 +8248,8 @@ export default function EditorPlanta({
               </label>
 
               <div style={dosCampos}>
-                <label style={campo}>
-                  <span style={rotulo}>Altura (m)</span>
+                <label style={campo} title="Del piso terminado al fondo de la losa de arriba">
+                  <span style={rotulo}>Altura libre (m)</span>
                   <input
                     type="number"
                     min="0.01"
@@ -8095,13 +8301,13 @@ export default function EditorPlanta({
                       entre las dos es donde entran la losa y el piso de
                       arriba, y si no alcanza, una de las dos está mal. */}
                   <Renglon nombre="De NPT a NPT">{rangoDeMetros(alturasDePiso)}</Renglon>
-                  <Renglon nombre="De piso a techo">{formatMetros(alturaDePlanta)}</Renglon>
+                  <Renglon nombre="Altura libre">{formatMetros(alturaDePlanta)}</Renglon>
                   <Renglon nombre="Queda para losa y piso" fuerte>
                     {rangoDeMetros(alturasDePiso.map((h) => h - alturaDePlanta))}
                   </Renglon>
                   {alturasDePiso.some((h) => h - alturaDePlanta <= 0) && (
                     <p style={alerta}>
-                      La altura de piso a techo no entra entre un piso terminado y el de arriba:
+                      La altura libre no entra entre un piso terminado y el de arriba:
                       revisá la altura de la planta o la del piso.
                     </p>
                   )}
@@ -8168,7 +8374,7 @@ export default function EditorPlanta({
                 {Math.abs(nivelesDeLaLosa.fondo - alturaDePlanta) > 0.005 && (
                   <p style={alerta}>
                     El fondo de losa queda en {formatNivel(nivelesDeLaLosa.fondo)} y la planta
-                    mide {formatMedida(alturaDePlanta)} de piso a techo: revisá cuál de los dos
+                    tiene {formatMedida(alturaDePlanta)} de altura libre: revisá cuál de los dos
                     es.
                   </p>
                 )}
@@ -9951,6 +10157,9 @@ const ACENTO = "#e8590c";
 const AZUL = "#1d4ed8";
 /** El del punto guía: verde, que no es nada de lo que se dibuja. */
 const GUIA = "#047857";
+/** El de la planta superpuesta al calcar: magenta, que no se confunda con lo
+ *  dibujado en ésta. */
+const CALCO = "#c026d3";
 /** El de la buña: una línea del cielorraso, que no es ni muro ni ambiente. */
 const BUNA = "#a16207";
 /** El de la banquina: ladrillo apagado, que no se confunda con lo elegido. */

@@ -1085,6 +1085,28 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
     (A1 → A3 da la relación 2384/1191), marcar y quitar el punto en la planta
     tipo de Andonaegui, y que el 3D cargue igual. **Sin probar con dos plantas
     reales**: Andonaegui tiene una sola.
+  - **Calcar contra otra planta** (pedido del usuario: el punto guía marcado
+    en una planta tiene que "repetirse" en las demás). Como cada lámina tiene
+    otro encuadre, no se copia: con la herramienta Punto guía, "Calcar contra
+    <planta>" superpone **su plano** (la imagen, teñida de magenta) y lo que
+    tiene dibujado, a la escala de ésta y con su guía sobre el de ésta. Se
+    arrastra desde cualquier lado del plano hasta que calce, o un clic pone
+    ahí su guía (con el imán); eso deja el punto guía de esta planta en el
+    mismo lugar del edificio. Pide las dos escalas y que la otra tenga guía.
+    **Giro** (`Dibujo.giro`, 0/90/180/270, horario): una lámina puede tener
+    el lote acostado —en Andonaegui la PB está parada y la tipo acostada—.
+    "↺ / ↻ Girar 90°" gira el calco y guarda el giro de esta planta; el 3D
+    (`modeloDePlanta` con `porGuia`) la gira por su guía, sólidos y caras
+    (`girar`). La que tiene 0 es la que manda. Probado en local: el calco de
+    la PB sobre la tipo, girarlo y arrastrarlo (sin guardar).
+  - **"Altura libre"** (decidido con el usuario el 01/12/2026): así se llama
+    `plantas.altura` en pantalla —formulario de planta nueva, columna del
+    listado, solapa Planta del editor—: **del piso terminado al fondo de la
+    losa de arriba**, lo que mide las paredes. Antes decía "Altura" o "piso a
+    techo" y se confundía con la de NPT a NPT, que es de cada piso y va en
+    Definir pisos. La planta nueva arranca con la altura libre de la primera
+    planta de la obra. (Se probó pedir NPT a NPT y restar losa y piso; el
+    usuario prefirió pedir la altura libre directa.)
 - **Las caras de los muros y sus capas** (22/11/2026). Es la terminación de
   las paredes, y la unidad es **la cara**: el tramo de un lado de un muro que
   queda a la vista. `carasVisibles` (`lib/planta-trazo.ts`) desglosa cada muro

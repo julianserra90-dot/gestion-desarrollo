@@ -36,6 +36,7 @@ import {
   areaDe,
   centroDe as centroDeArea,
   distancia,
+  girar,
   metrosPorPixel,
   nombreDeApertura,
 } from "@/lib/planta-dibujo";
@@ -1223,12 +1224,22 @@ export function modeloDePlanta(
   }
   // Lo que se le resta a todo: el punto guía, si se apila por ahí; si no, la
   // esquina de la huella.
+  const conGuia = porGuia && dibujo.guia !== null;
   const { x: x0, y: y0 } =
-    porGuia && dibujo.guia ? { x: dibujo.guia.x * mpp, y: dibujo.guia.y * mpp } : { x: minX, y: minY };
+    conGuia && dibujo.guia ? { x: dibujo.guia.x * mpp, y: dibujo.guia.y * mpp } : { x: minX, y: minY };
+  // Por el punto guía, además, la planta se gira a como está el edificio
+  // (`Dibujo.giro`): una lámina puede tener el lote acostado.
+  const giro = conGuia ? dibujo.giro : 0;
+  /** Un punto del plano, en metros, a donde va en el modelo. */
+  const alModelo = (x: number, y: number) => girar({ x: x - x0, y: y - y0 }, giro);
   // Al milímetro: el modelo viaja al navegador, y no hace falta más.
   const corridos = enObra.map((s) => ({
     ...s,
-    puntos: s.puntos.map((v, i) => alMm(v - (i % 2 === 0 ? x0 : y0))),
+    puntos: s.puntos.flatMap((v, i) => {
+      if (i % 2 === 1) return [];
+      const p = alModelo(v, s.puntos[i + 1]);
+      return [alMm(p.x), alMm(p.y)];
+    }),
     desde: alMm(s.desde),
     hasta: alMm(s.hasta),
   }));
@@ -1258,23 +1269,25 @@ export function modeloDePlanta(
     })),
     aristas: Array.from(porClase, ([clase, lineas]) => ({ clase, lineas })),
     objetos,
-    ancho: alMm(maxX - minX),
-    fondo: alMm(maxY - minY),
+    // Girada un cuarto, lo ancho pasa a ser lo profundo.
+    ancho: alMm(giro % 180 === 0 ? maxX - minX : maxY - minY),
+    fondo: alMm(giro % 180 === 0 ? maxY - minY : maxX - minX),
     origen: { x: x0, y: y0 },
     caras: carasPintables(dibujo, mpp, planta.altura, revestimientos).map(({ cara, tramo, abajo, arriba, grosor }) => {
       const largo = cara.largo > 0 ? cara.largo : 1;
       const d = { x: (cara.b.x - cara.a.x) / largo, y: (cara.b.y - cara.a.y) / largo };
+      const a = alModelo(cara.a.x * mpp, cara.a.y * mpp);
+      const b = alModelo(cara.b.x * mpp, cara.b.y * mpp);
+      // Hacia dónde mira: un canto, hacia afuera de su punta, como lo levanta
+      // `levantarPiel`. Se gira con la planta: es una dirección, sin correr.
+      const s = cara.punta === null ? cara.lado : 1;
+      const n = girar({ x: -d.y * s, y: d.x * s }, giro);
       return {
         tramo,
         ambienteId: cara.ambienteId,
-        a: [alMm(cara.a.x * mpp - x0), alMm(cara.a.y * mpp - y0)] as [number, number],
-        b: [alMm(cara.b.x * mpp - x0), alMm(cara.b.y * mpp - y0)] as [number, number],
-        // Hacia dónde mira: un canto, hacia afuera de su punta, como lo
-        // levanta `levantarPiel`.
-        n: [-d.y * (cara.punta === null ? cara.lado : 1), d.x * (cara.punta === null ? cara.lado : 1)] as [
-          number,
-          number,
-        ],
+        a: [alMm(a.x), alMm(a.y)] as [number, number],
+        b: [alMm(b.x), alMm(b.y)] as [number, number],
+        n: [n.x, n.y] as [number, number],
         abajo: abajo === null ? null : alMm(abajo),
         arriba: alMm(arriba),
         grosor: alMm(grosor),

@@ -108,6 +108,18 @@ export default async function PlantaPage({
           ancho: p.imagen.ancho,
           alto: p.imagen.alto,
           pxPorPunto: p.imagen.pxPorPunto,
+          // Para calcar contra ella hace falta su escala y su punto guía: con
+          // eso se la superpone a ésta en metros, por el punto guía.
+          calco:
+            p.id !== planta.id && p.escala && p.dibujo.guia
+              ? {
+                  muros: p.dibujo.muros,
+                  ambientes: p.dibujo.ambientes.map((a) => a.puntos),
+                  guia: p.dibujo.guia,
+                  giro: p.dibujo.giro,
+                  imagen: { url: `/archivos/${p.imagen.driveId}`, ancho: p.imagen.ancho, alto: p.imagen.alto },
+                }
+              : null,
         }))}
         guardarPisos={guardarPisos.bind(null, obra.slug, obra.id)}
         tiposDeLaObra={tiposDeLaObra}

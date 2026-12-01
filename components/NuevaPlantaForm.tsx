@@ -32,10 +32,13 @@ export default function NuevaPlantaForm({
   action,
   obraId,
   slug,
+  alturaInicial,
 }: {
   action: (formData: FormData) => Promise<{ error?: string; id?: string }>;
   obraId: string;
   slug: string;
+  /** La altura libre con que arranca: la de otra planta de la obra, si hay. */
+  alturaInicial: number;
 }) {
   const router = useRouter();
   /** El plano ya convertido a imagen: lo que se va a subir. */
@@ -162,16 +165,21 @@ export default function NuevaPlantaForm({
           </label>
 
           <label style={field}>
-            <span style={labelCampo}>Altura de piso a techo (m)</span>
+            <span style={labelCampo}>Altura libre (m)</span>
             <input
               type="number"
               name="altura"
               required
               min="0.01"
               step="0.01"
-              defaultValue="2.6"
+              defaultValue={alturaInicial}
               style={ui.input}
             />
+            <span style={ayuda}>
+              Del piso terminado al fondo de la losa de arriba: es la que mide
+              las paredes. La de piso terminado a piso terminado va en
+              Definir pisos.
+            </span>
           </label>
 
           <label style={field}>

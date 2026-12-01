@@ -691,7 +691,17 @@ export type Dibujo = {
    * plano, como todo lo demás.
    */
   guia: Punto | null;
+  /**
+   * Cuánto hay que girar este plano, en grados y en sentido horario, para
+   * llevarlo a como está el edificio: 0, 90, 180 o 270. Una lámina puede venir
+   * con el lote acostado y otra parado; el calco y el 3D giran por el punto
+   * guía. La planta con 0 es la que manda.
+   */
+  giro: number;
 };
+
+/** Los giros que puede tener una planta. */
+export const GIROS = [0, 90, 180, 270] as const;
 
 export const DIBUJO_VACIO: Dibujo = {
   muros: [],
@@ -704,6 +714,7 @@ export const DIBUJO_VACIO: Dibujo = {
   tiposDeAbertura: [],
   caras: {},
   guia: null,
+  giro: 0,
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1164,7 +1175,20 @@ export function leerDibujo(valor: unknown): Dibujo {
     tiposDeAbertura: leerTiposDeAbertura(crudo.tiposDeAbertura),
     caras,
     guia: punto(crudo.guia),
+    giro: GIROS.find((g) => g === numero(crudo.giro)) ?? 0,
   };
+}
+
+/**
+ * Gira un punto en el plano, en sentido horario tal como se ve —la y crece
+ * hacia abajo—, alrededor del 0,0.
+ */
+export function girar(p: Punto, grados: number): Punto {
+  const g = ((grados % 360) + 360) % 360;
+  if (g === 90) return { x: -p.y, y: p.x };
+  if (g === 180) return { x: -p.x, y: -p.y };
+  if (g === 270) return { x: p.y, y: -p.x };
+  return p;
 }
 
 /** El marco de una puerta, en metros, o null: el del muro. */
