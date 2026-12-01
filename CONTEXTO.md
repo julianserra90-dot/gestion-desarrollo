@@ -1038,6 +1038,20 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
   el 01/12/2026: ver "Escala heredada y punto guía".)
   Donde una columna coincide con un muro, la arquitectura se dibuja un pelo
   más atrás (`polygonOffset`) para que no salga rayado.
+- **Medir y niveles en el 3D** (01/12/2026, pedido del usuario).
+  - **Medir**: botón abajo a la izquierda del modelo. Prendido, cada toque
+    marca un punto (`medidor`, que gana sobre el bote de pintura y sobre
+    elegir); el punto se pega al vértice del triángulo tocado si está a menos
+    de 15 cm (`IMAN_DE_LA_REGLA`), que es una esquina de muro, losa o vano. Con
+    dos puntos dibuja la recta y sus catetos punteados, por encima de todo
+    (`depthTest` apagado), y al lado dice la distancia, cuánto es en planta y
+    cuánto en altura. Un tercer toque empieza otra medida. No se guarda.
+  - **Niveles de piso (NPT)**: interruptor al pie de las capas (en Ver y en
+    Pintar). Un plano translúcido azul por piso, a su cota, un poco más
+    grande que el edificio, con un rótulo "1.º piso · NPT +3,00" de tamaño
+    fijo en pantalla en la esquina de adelante. No es una capa de la planta
+    (`useCapasDeVista`): es del 3D y no se recuerda al recargar. Los planos no
+    se tocan ni los mide la regla.
 - **Las capas de piso y de cielorraso, dichas** (el usuario: "no están muy
   claras"). En la ficha del ambiente cada una va en su caja y dice **en qué
   orden van sus capas**: el piso, de la losa hacia arriba —la última es la

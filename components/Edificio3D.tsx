@@ -10,7 +10,7 @@ import ElegirFechas from "@/components/ElegirFechas";
 import * as ui from "@/components/ui";
 import { type CapaDeVista, useCapasDeVista } from "@/lib/capas-de-vista";
 import { cantidadEnUnidad } from "@/lib/avance-del-plano";
-import { formatNivel } from "@/lib/format";
+import { formatMetros, formatNivel } from "@/lib/format";
 import type { Campo, CaraEn3D, ClaseDeSolido, Modelo, Solido } from "@/lib/planta-3d";
 
 /** Un piso del edificio, con la planta que le toca. */
@@ -157,6 +157,8 @@ export default function Edificio3D({
     resaltado: THREE.Group;
     /** Lo que el bote resalta: la cara que se pintaría. */
     apuntado: THREE.Group;
+    /** La medida tomada con la regla: sus puntos y la línea. */
+    regla: THREE.Group;
     controles: OrbitControls;
     encuadrar: (caja: THREE.Box3) => void;
     dibujar: () => void;
@@ -218,6 +220,14 @@ export default function Edificio3D({
   const pintor = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
   /** Lo mismo con el mouse encima, sin tocar: resalta lo que se pintaría. */
   const sobrevuelo = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
+  /** Con la regla en la mano: qué hacer con un toque. Gana sobre el bote. */
+  const medidor = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
+  /** Si se está midiendo, y los dos puntos de la medida (el segundo, null
+   *  mientras falta). En metros del modelo: x, y (altura), z. */
+  const [midiendo, setMidiendo] = useState(false);
+  const [medida, setMedida] = useState<{ a: THREE.Vector3; b: THREE.Vector3 | null } | null>(null);
+  /** El plano del nivel de piso terminado de cada piso, translúcido. */
+  const [conNiveles, setConNiveles] = useState(false);
   /** La tarea cuyo avance se mira, por su id. */
   const [tareaVista, setTareaVista] = useState<string | null>(() =>
     inicial?.tarea && tareasDeAvance.some((t) => t.id === inicial.tarea) ? inicial.tarea : null
@@ -293,6 +303,23 @@ export default function Edificio3D({
             .join(",")
         : "";
 
+  /** La fila de los niveles de piso terminado, al pie de las capas: no es una
+   *  capa de la planta, es una referencia del 3D, y no va con las de la planta. */
+  const filaDeNiveles = (
+    <div style={{ ...seccionFlotante, marginTop: "6px", paddingTop: "6px", borderTop: "1px solid #eeeeee" }}>
+      <button
+        type="button"
+        aria-pressed={conNiveles}
+        onClick={() => setConNiveles(!conNiveles)}
+        style={conNiveles ? filaDeCapa : filaDeCapaApagada}
+        title="Un plano translúcido en el nivel de piso terminado de cada piso"
+      >
+        <Ojo abierto={conNiveles} />
+        Niveles de piso (NPT)
+      </button>
+    </div>
+  );
+
   /** Guarda una medida de lo elegido y vuelve a pedir el edificio: el modelo
    *  se rehace en el servidor, con las mismas cuentas de siempre. */
   const guardarCampo = (clave: string, valor: number | null) => {
@@ -329,7 +356,8 @@ export default function Edificio3D({
     const edificio = new THREE.Group();
     const resaltado = new THREE.Group();
     const apuntado = new THREE.Group();
-    escena.add(edificio, resaltado, apuntado);
+    const regla = new THREE.Group();
+    escena.add(edificio, resaltado, apuntado, regla);
     // Una cámara nueva no está acomodada para nada.
     ultimoEncuadre.current = null;
 
@@ -394,6 +422,11 @@ export default function Edificio3D({
         camara
       );
       const toques = rayo.intersectObjects(tocables.current, false);
+      // Con la regla en la mano, tocar es marcar un punto de la medida.
+      if (medidor.current) {
+        medidor.current(toques);
+        return;
+      }
       // Con el bote en la mano, tocar es pintar: el bote elige entre todo lo
       // que hay debajo.
       if (pintor.current) {
@@ -458,6 +491,7 @@ export default function Edificio3D({
       edificio,
       resaltado,
       apuntado,
+      regla,
       controles,
       dibujar,
       // La cámara, de tres cuartos y desde arriba, a la distancia en que entra
@@ -496,6 +530,89 @@ export default function Edificio3D({
       tocables.current = [];
     };
   }, []);
+
+  // ---- La regla -----------------------------------------------------------
+  // Dos toques, dos puntos: la distancia entre ellos, y cuánto es en planta y
+  // cuánto en altura. Cada punto se pega a la esquina del triángulo tocado si
+  // está cerca —un vértice es una esquina de muro, de losa, de vano—, que es
+  // lo que se quiere medir y no un punto suelto en medio de una cara.
+  useEffect(() => {
+    if (!midiendo) {
+      medidor.current = null;
+      return;
+    }
+    medidor.current = (toques) => {
+      const toque = toques[0];
+      if (!toque) return;
+      let punto = toque.point.clone();
+      const posiciones = (toque.object as THREE.Mesh).geometry?.getAttribute("position");
+      if (toque.face && posiciones) {
+        let mejor = IMAN_DE_LA_REGLA;
+        for (const i of [toque.face.a, toque.face.b, toque.face.c]) {
+          const vertice = new THREE.Vector3()
+            .fromBufferAttribute(posiciones, i)
+            .applyMatrix4(toque.object.matrixWorld);
+          const d = vertice.distanceTo(toque.point);
+          if (d < mejor) {
+            mejor = d;
+            punto = vertice;
+          }
+        }
+      }
+      setMedida((antes) => (!antes || antes.b ? { a: punto, b: null } : { a: antes.a, b: punto }));
+    };
+    return () => {
+      medidor.current = null;
+    };
+  }, [midiendo]);
+
+  useEffect(() => {
+    const armado = visor.current;
+    if (!armado) return;
+    const { regla } = armado;
+    regla.clear();
+    const descartables: { dispose: () => void }[] = [];
+    if (medida) {
+      // Por encima de todo: una medida que queda detrás de un muro tiene que
+      // seguir viéndose.
+      const material = new THREE.MeshBasicMaterial({ color: ACENTO, depthTest: false });
+      const esfera = new THREE.SphereGeometry(0.06, 16, 12);
+      descartables.push(material, esfera);
+      for (const p of medida.b ? [medida.a, medida.b] : [medida.a]) {
+        const bolita = new THREE.Mesh(esfera, material);
+        bolita.position.copy(p);
+        bolita.renderOrder = 10;
+        regla.add(bolita);
+      }
+      if (medida.b) {
+        const linea = new THREE.BufferGeometry().setFromPoints([medida.a, medida.b]);
+        const trazo = new THREE.LineBasicMaterial({ color: ACENTO, depthTest: false });
+        // Los dos catetos, tenues: lo que se corre en planta y lo que sube.
+        const codo = new THREE.Vector3(medida.b.x, medida.a.y, medida.b.z);
+        const catetos = new THREE.BufferGeometry().setFromPoints([medida.a, codo, codo, medida.b]);
+        const tenue = new THREE.LineDashedMaterial({
+          color: ACENTO,
+          depthTest: false,
+          dashSize: 0.12,
+          gapSize: 0.08,
+          transparent: true,
+          opacity: 0.6,
+        });
+        descartables.push(linea, trazo, catetos, tenue);
+        const recta = new THREE.Line(linea, trazo);
+        recta.renderOrder = 10;
+        const piernas = new THREE.LineSegments(catetos, tenue);
+        piernas.computeLineDistances();
+        piernas.renderOrder = 10;
+        regla.add(recta, piernas);
+      }
+    }
+    armado.dibujar();
+    return () => {
+      regla.clear();
+      for (const cosa of descartables) cosa.dispose();
+    };
+  }, [medida]);
 
   // ---- El bote de pintura ------------------------------------------------
   // Lo que hay debajo del mouse se resalta —la cara entera que se pintaría,
@@ -1112,6 +1229,42 @@ export default function Edificio3D({
       suelo.position.set(centro.x, 0, centro.z);
       edificio.add(suelo);
       descartables.push(suelo.geometry, suelo.material as THREE.Material);
+
+      // Los niveles de piso terminado: un plano translúcido por piso, a su
+      // cota y un poco más grande que el edificio, con su nombre y su NPT.
+      // No se tocan: no entran en lo tocable, y la regla mide a través.
+      if (conNiveles) {
+        const tamano = limites.getSize(new THREE.Vector3());
+        const margen = Math.max(1, Math.max(tamano.x, tamano.z) * 0.08);
+        const plano = new THREE.PlaneGeometry(tamano.x + margen * 2, tamano.z + margen * 2);
+        plano.rotateX(-Math.PI / 2);
+        const borde = new THREE.EdgesGeometry(plano);
+        const relleno = new THREE.MeshBasicMaterial({
+          color: NIVEL,
+          transparent: true,
+          opacity: 0.09,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const filo = new THREE.LineBasicMaterial({ color: NIVEL, transparent: true, opacity: 0.55 });
+        descartables.push(plano, borde, relleno, filo);
+        for (const piso of pisos) {
+          if (soloElPiso !== null && piso.numero !== soloElPiso) continue;
+          const nivel = new THREE.Group();
+          nivel.position.set(centro.x, piso.cota, centro.z);
+          const lamina = new THREE.Mesh(plano, relleno);
+          // Después de lo opaco: si no, tapa lo que tiene detrás.
+          lamina.renderOrder = 2;
+          nivel.add(lamina, new THREE.LineSegments(borde, filo));
+          const rotulo = rotuloDeNivel(`${nombreDe(piso)} · NPT ${formatNivel(piso.cota)}`);
+          // En la esquina que da a la cámara cuando se encuadra, afuera del
+          // edificio: así no cae encima de lo que hay.
+          rotulo.sprite.position.set(tamano.x / 2 + margen, 0.02, tamano.z / 2 + margen);
+          descartables.push(rotulo);
+          nivel.add(rotulo.sprite);
+          edificio.add(nivel);
+        }
+      }
       // La cámara se acomoda sólo cuando cambia qué pisos se miran: prender
       // o apagar los cielorrasos no puede sacarla de donde se la dejó.
       const clave = String(soloElPiso);
@@ -1142,6 +1295,7 @@ export default function Edificio3D({
     subtareasDePintura,
     aManoDeLaTarea,
     unidadEnAvance,
+    conNiveles,
   ]);
 
   // ---- Lo elegido, resaltado ----------------------------------------------
@@ -1373,7 +1527,47 @@ export default function Edificio3D({
 
       <div style={cuerpo}>
         <div style={visorConControles}>
-          <div ref={caja} style={vista === "pintar" ? { ...lienzo, cursor: "crosshair" } : lienzo} />
+          <div ref={caja} style={vista === "pintar" || midiendo ? { ...lienzo, cursor: "crosshair" } : lienzo} />
+
+          {/* La regla: abajo a la izquierda, con lo que mide al lado. */}
+          <div style={barraDeRegla}>
+            <button
+              type="button"
+              aria-pressed={midiendo}
+              onClick={() => {
+                setMidiendo(!midiendo);
+                setMedida(null);
+                setElegido(null);
+              }}
+              title={midiendo ? "Dejar de medir" : "Medir entre dos puntos"}
+              style={midiendo ? botonDeReglaPuesto : botonDeRegla}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+                <path d="M6.5 8v3M10.2 8v4M13.8 8v3M17.5 8v4" />
+              </svg>
+              Medir
+            </button>
+            {midiendo && (
+              <div style={lecturaDeRegla}>
+                {!medida ? (
+                  "Tocá el primer punto: se pega a las esquinas."
+                ) : !medida.b ? (
+                  "Tocá el segundo punto."
+                ) : (
+                  <>
+                    <strong style={{ color: ACENTO }}>{formatMetros(medida.a.distanceTo(medida.b))}</strong>
+                    <span>
+                      En planta{" "}
+                      {formatMetros(Math.hypot(medida.b.x - medida.a.x, medida.b.z - medida.a.z))}
+                    </span>
+                    <span>En altura {formatMetros(Math.abs(medida.b.y - medida.a.y))}</span>
+                    <span style={{ color: "#888888" }}>Otro toque empieza otra medida.</span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* A la izquierda, qué se ve: las capas en Ver, y el rubro —en
               Avance, con su tarea—. */}
@@ -1389,6 +1583,7 @@ export default function Edificio3D({
               alTocar={() => setConCapasAbiertas(!conCapasAbiertas)}
             >
               <ListaDeCapas ve={ve} poner={poner} />
+              {filaDeNiveles}
             </Menu>
           )}
 
@@ -1414,6 +1609,7 @@ export default function Edificio3D({
                   alTocar={() => setSeccionAbierta(seccionAbierta === "capas" ? null : "capas")}
                 >
                   <ListaDeCapas ve={ve} poner={poner} />
+                  {filaDeNiveles}
                 </SeccionPlegable>
               )}
 
@@ -2107,6 +2303,51 @@ function Ojo({ abierto }: { abierto: boolean }) {
   );
 }
 
+/**
+ * El rótulo de un nivel: su texto en una etiqueta blanca, de cara a la cámara
+ * desde donde se la mire y **del mismo tamaño en pantalla** a cualquier
+ * distancia, como una cota. Devuelve con qué soltar lo que ocupa.
+ */
+function rotuloDeNivel(texto: string) {
+  const lienzo2d = document.createElement("canvas");
+  const contexto = lienzo2d.getContext("2d");
+  const alto = 64;
+  const fuente = "600 34px system-ui, sans-serif";
+  let medida = 300;
+  if (contexto) {
+    contexto.font = fuente;
+    medida = Math.ceil(contexto.measureText(texto).width) + 32;
+  }
+  lienzo2d.width = medida;
+  lienzo2d.height = alto;
+  if (contexto) {
+    contexto.fillStyle = "rgba(255, 255, 255, 0.92)";
+    contexto.fillRect(0, 0, medida, alto);
+    contexto.font = fuente;
+    contexto.fillStyle = NIVEL;
+    contexto.textBaseline = "middle";
+    contexto.fillText(texto, 16, alto / 2);
+  }
+  const textura = new THREE.CanvasTexture(lienzo2d);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: textura, depthTest: false, sizeAttenuation: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.renderOrder = 11;
+  // Anclado por su esquina de abajo a la izquierda: arranca en la del plano.
+  sprite.center.set(0, 0);
+  // Sin atenuar, la escala es una fracción de lo que se ve: unos 20 px de
+  // alto en una pantalla común.
+  const altoEnPantalla = 0.024;
+  sprite.scale.set((altoEnPantalla * medida) / alto, altoEnPantalla, 1);
+  return {
+    sprite,
+    dispose: () => {
+      textura.dispose();
+      material.dispose();
+    },
+  };
+}
+
 function geometriaDe(solido: Solido): THREE.BufferGeometry {
   const forma = new THREE.Shape();
   for (let i = 0; i < solido.puntos.length; i += 2) {
@@ -2158,6 +2399,12 @@ const ACENTO = "#e8590c";
 
 /** Lo que se prende y se apaga con "Estructura". */
 const ESTRUCTURA = new Set<ClaseDeSolido>(["losa", "viga", "columna", "metal"]);
+
+/** Hasta dónde, en metros, un punto de la regla se pega a una esquina. */
+const IMAN_DE_LA_REGLA = 0.15;
+
+/** El color de los planos de nivel de piso terminado. */
+const NIVEL = "#2563eb";
 
 /** Las capas de vista del 3D: las de la planta que tienen volumen. */
 const OPCIONES: { clave: CapaDeVista; nombre: string; madre?: CapaDeVista }[] = [
@@ -2386,6 +2633,50 @@ const filaDeCapa = {
   cursor: "pointer",
 };
 const filaDeCapaApagada = { ...filaDeCapa, color: "#a5a5a5" };
+
+/** La regla, flotando abajo a la izquierda del modelo, y lo que mide al lado. */
+const barraDeRegla = {
+  position: "absolute" as const,
+  left: "12px",
+  bottom: "12px",
+  display: "flex",
+  alignItems: "flex-end",
+  gap: "8px",
+  maxWidth: "calc(100% - 120px)",
+};
+
+const botonDeRegla = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "8px",
+  height: "38px",
+  padding: "0 14px",
+  background: "rgba(255, 255, 255, 0.94)",
+  color: "#111111",
+  border: ui.BORDE,
+  borderRadius: "999px",
+  boxShadow: ui.SOMBRA,
+  fontSize: "13px",
+  fontFamily: "inherit",
+  cursor: "pointer",
+  flex: "0 0 auto",
+};
+
+const botonDeReglaPuesto = { ...botonDeRegla, background: "#111111", color: "#ffffff", border: "1px solid #111111" };
+
+const lecturaDeRegla = {
+  display: "flex",
+  flexWrap: "wrap" as const,
+  alignItems: "baseline",
+  gap: "4px 14px",
+  padding: "9px 14px",
+  background: "rgba(255, 255, 255, 0.94)",
+  border: ui.BORDE,
+  borderRadius: "12px",
+  boxShadow: ui.SOMBRA,
+  fontSize: "13px",
+  color: "#333333",
+};
 
 /** El rótulo de una sección del menú, que la pliega y la despliega. */
 const cabezaDeSeccion = {
