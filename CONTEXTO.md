@@ -293,6 +293,27 @@ gastos sigue mostrándolos. Cada rubro además dice qué se cotiza en él
 (`usa_materiales`, `usa_mano_obra`) — el terreno se compra, una demolición es
 puro trabajo. Eso se marca en la solapa **Presupuestos**, al lado del rubro.
 
+#### Lo que se crea en una obra queda para todas (01/12/2026)
+Decidido con el usuario: un rubro o una tarea creados en una obra aparecen en
+**todas las obras, sin marcar**, para ir armando una sola base. Va en la base
+(migración `20261203100000_rubros_y_tareas_para_todas_las_obras`), con dos
+disparadores `security definer` —la plantilla y el catálogo sólo los escribe un
+administrador—:
+- **`repartir_rubro_nuevo`** (after insert en `rubros`): el rubro creado en una
+  obra se suma a la plantilla (`obra_id` null) y, sin marcar, a las demás
+  obras. Compara sin mayúsculas. Las obras nuevas lo reciben por la plantilla.
+  Renombrar, borrar y marcar siguen siendo de cada obra.
+- **`sumar_tarea_al_catalogo`** (before insert en `computo_items` sin
+  `tarea_id`): "+ Crear tarea nueva" del cómputo (antes "ítem propio") crea
+  la tarea en el catálogo con el rubro **por nombre** y engancha la fila de la
+  obra. Si el catálogo ya tenía una igual en ese rubro, usa ésa; si además ya
+  estaba en la obra, da error. Entra sin composición; la casilla "Usar también
+  como modelo" del desglose se la pone.
+- **Lo que ya existía** se repartió en la misma migración: los rubros de cada
+  obra a la plantilla y a todas; los ítems propios al catálogo (uno por nombre
+  y rubro), con el desglose del más viejo como composición, y enganchados. Un
+  ítem que chocaba con otro de la misma obra quedó propio.
+
 ### Presupuestos
 Cotizaciones por rubro, separadas para materiales y mano de obra. Cada tipo es
 un **acordeón a lo ancho** que arranca cerrado: con varias cotizaciones cargadas
@@ -332,7 +353,9 @@ precio de referencia, separado en materiales y mano de obra.
 - **`computos`** (uno por obra, con `mes_precios`) y **`computo_items`**:
   tildar una tarea **copia** nombre, unidad y precios; actualizar el catálogo
   no mueve un cómputo ya usado. Tildar marca el rubro como activo en la obra.
-  Hay tareas propias de la obra (`tarea_id` null).
+  Las tareas creadas en la obra entran al catálogo desde el 01/12/2026 (ver
+  "Lo que se crea en una obra queda para todas"); `tarea_id` null queda sólo
+  para algún ítem viejo que no se pudo enganchar.
 - **`indices_cac`**: un valor por mes, global, se carga a mano. Estimado,
   cotizado y gastado se llevan **a valores del último CAC cargado** antes de
   comparar (`lib/cac.ts`). Un mes sin índice todavía usa el último anterior;
@@ -347,7 +370,7 @@ precio de referencia, separado en materiales y mano de obra.
   `globals.css`) e **Índice CAC**.
 - **Tabla de cómputo**: arriba, el catálogo como **acordeón a lo ancho**
   ("Agregar tareas", `CatalogoComputo`; abierto sólo si todavía no hay nada
-  elegido), con buscador, "+ Crear ítem propio" y los rubros en dos columnas
+  elegido), con buscador, "+ Crear tarea nueva" y los rubros en dos columnas
   de diario como máximo (`columnCount: 2`; con tres se veía pegado), cada uno con "Agregar/Quitar todas". Al costado y
   en vertical se veía apretado. Tildar llama `alternarTarea` y agrega **en el
   momento** con su desglose de modelo; no hay "Guardar selección" (las rutas

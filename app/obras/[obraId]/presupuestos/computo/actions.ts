@@ -397,36 +397,6 @@ export async function guardarTareas(formData: FormData) {
   redirect(base(slug));
 }
 
-/** Una tarea que no está en el catálogo, sólo para esta obra. */
-export async function agregarTareaPropia(formData: FormData) {
-  const slug = String(formData.get("slug") ?? "");
-  const obraId = String(formData.get("obra_id") ?? "");
-  const rubroId = String(formData.get("rubro_id") ?? "");
-  const nombre = String(formData.get("nombre") ?? "").trim();
-  const unidad = String(formData.get("unidad") ?? "").trim() || "un";
-  const destino = `${base(slug)}/tareas`;
-
-  if (!rubroId) volver(destino, "Elegí el rubro de la tarea.");
-  if (!nombre) volver(destino, "Poné el nombre de la tarea.");
-
-  const supabase = await createClient();
-
-  const { error } = await supabase.from("computo_items").insert({
-    obra_id: obraId,
-    rubro_id: rubroId,
-    nombre,
-    unidad,
-    orden: 999,
-  });
-
-  if (error) volver(destino, error.message);
-
-  await supabase.from("rubros").update({ activo: true }).eq("id", rubroId);
-
-  revalidatePath("/", "layout");
-  redirect(destino);
-}
-
 /**
  * Guarda cantidades y precios de la planilla, todo de una vez.
  *
@@ -1037,7 +1007,14 @@ export async function alternarTarea(
   return {};
 }
 
-/** Una tarea que no está en el catálogo, sólo para esta obra. */
+/**
+ * Una tarea nueva creada desde el cómputo de la obra ("+ Crear tarea nueva").
+ *
+ * Se inserta como fila de la obra sin `tarea_id`, y el disparador
+ * `sumar_tarea_al_catalogo` la suma al catálogo común y la engancha: así queda
+ * para que las demás obras la tilden. Si el catálogo ya tenía una con ese
+ * nombre en ese rubro, usa ésa; si ésa ya estaba en la obra, el error lo dice.
+ */
 export async function crearTareaPropia(
   obraId: string,
   rubroId: string,

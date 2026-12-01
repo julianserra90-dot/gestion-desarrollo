@@ -66,7 +66,7 @@ export async function guardarRubros(formData: FormData) {
   const { data: actuales, error: errorLectura } = await supabase
     .from("rubros")
     .select(
-      "id, orden, obra_id, usa_materiales, usa_mano_obra, usa_mano_obra_y_materiales"
+      "id, orden, obra_id, usa_materiales, usa_mano_obra, usa_mano_obra_y_materiales, usa_administrativo"
     )
     .eq("obra_id", obraId);
 
@@ -96,6 +96,11 @@ export async function guardarRubros(formData: FormData) {
       usa_materiales: rubro.usa_materiales,
       usa_mano_obra: rubro.usa_mano_obra,
       usa_mano_obra_y_materiales: rubro.usa_mano_obra_y_materiales,
+      // Sin ésta, el upsert la manda en false: un rubro que lleva sólo gastos
+      // administrativos ("Gastos Administrativos") rompe `rubros_algun_tipo`
+      // y no se guarda nada de la pantalla. Postgres chequea la fila antes de
+      // ver que es un update.
+      usa_administrativo: rubro.usa_administrativo,
     });
   }
 

@@ -75,8 +75,9 @@ export default function RubrosSelector({
         </form>
 
         <p style={{ ...ui.note, marginTop: "12px", marginBottom: 0 }}>
-          Se agrega ya marcado y sólo a esta obra. Las demás no se enteran. Si
-          lleva sólo material o sólo mano de obra, eso se marca en{" "}
+          Se agrega ya marcado en esta obra y, sin marcar, en todas las demás,
+          para que quede en la lista. Si lleva sólo material o sólo mano de
+          obra, eso se marca en{" "}
           <strong>Presupuestos</strong>.
         </p>
       </section>

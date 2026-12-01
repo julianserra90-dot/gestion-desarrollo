@@ -188,7 +188,7 @@ export default function CatalogoComputo({
         />
 
         <button type="button" onClick={() => setCreando((c) => !c)} style={botonCrear}>
-          {creando ? "Cerrar" : "+ Crear ítem propio"}
+          {creando ? "Cerrar" : "+ Crear tarea nueva"}
         </button>
       </div>
 
