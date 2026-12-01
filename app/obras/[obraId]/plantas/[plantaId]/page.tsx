@@ -17,6 +17,7 @@ import {
 import {
   eliminarPlanta,
   eliminarTipoDeMuro,
+  girarPlano,
   guardarPisos,
   guardarPlanta,
   guardarTipoDeAbertura,
@@ -96,6 +97,7 @@ export default async function PlantaPage({
         }}
         slug={obra.slug}
         guardar={guardarPlanta}
+        girarPlano={girarPlano.bind(null, obra.slug, planta.id)}
         eliminar={eliminarPlanta}
         capasDisponibles={capasDisponibles}
         tiposDeMuro={tiposDeMuro}

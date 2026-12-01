@@ -191,6 +191,67 @@ export async function guardarPlanta(
 }
 
 /**
+ * Reemplaza el plano de una planta por el mismo girado, con su dibujo y su
+ * escala ya girados (`planoGirado`, en el navegador, que es quien tiene la
+ * imagen abierta).
+ *
+ * Primero sube la imagen nueva y escribe la planta; recién con eso bien,
+ * borra la vieja de Drive. Si algo falla antes, la planta queda como estaba y
+ * lo que sobra es, a lo sumo, una imagen suelta en Drive.
+ */
+export async function girarPlano(slug: string, plantaId: string, formData: FormData): Promise<Resultado> {
+  const imagen = formData.get("imagen");
+  const ancho = Math.round(Number(formData.get("imagen_ancho")));
+  const alto = Math.round(Number(formData.get("imagen_alto")));
+  let escala: unknown;
+  let dibujo: unknown;
+  try {
+    escala = JSON.parse(String(formData.get("escala") ?? "null"));
+    dibujo = JSON.parse(String(formData.get("dibujo") ?? "null"));
+  } catch {
+    return { error: "El dibujo girado no llegó bien. Probá de nuevo." };
+  }
+  if (!(imagen instanceof File) || imagen.size === 0 || !imagen.type.startsWith("image/")) {
+    return { error: "El plano girado no llegó como imagen. Probá de nuevo." };
+  }
+  if (!(ancho > 0) || !(alto > 0)) return { error: "No se pudo leer el tamaño del plano girado." };
+
+  const supabase = await createClient();
+  const { data: antes } = await supabase.from("plantas").select("imagen_drive_id").eq("id", plantaId).maybeSingle();
+  if (!antes) return { error: sinPermisoPara("modificar esta planta") };
+
+  let subida;
+  try {
+    subida = await subirArchivo({ archivo: imagen, nombre: imagen.name, obraSlug: slug, tipo: "plantas" });
+  } catch (e) {
+    return { error: `No se pudo subir el plano girado: ${e instanceof Error ? e.message : "error"}` };
+  }
+
+  const { data, error } = await supabase
+    .from("plantas")
+    .update({
+      imagen_drive_id: subida.id,
+      imagen_nombre: imagen.name,
+      imagen_mime: subida.mimeType,
+      imagen_ancho: ancho,
+      imagen_alto: alto,
+      escala: leerEscala(escala) as Json,
+      dibujo: leerDibujo(dibujo) as unknown as Json,
+    })
+    .eq("id", plantaId)
+    .select("id");
+
+  if (error || noTocoNada(data)) {
+    await eliminarArchivo(subida.id).catch(() => {});
+    return { error: error?.message ?? sinPermisoPara("modificar esta planta") };
+  }
+
+  await eliminarArchivo(antes.imagen_drive_id).catch(() => {});
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/**
  * Guarda la definición de pisos de la obra, entera.
  *
  * Va la lista completa y no piso por piso porque así se edita: insertar uno

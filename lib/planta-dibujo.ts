@@ -698,7 +698,16 @@ export type Dibujo = {
    * guía. La planta con 0 es la que manda.
    */
   giro: number;
+  /**
+   * Las líneas auxiliares: rectas horizontales o verticales que cruzan todo el
+   * plano, como las de AutoCAD. No son nada del edificio: están para dibujar
+   * contra ellas —el punto se pega a la línea y a sus cruces—.
+   */
+  auxiliares: Auxiliar[];
 };
+
+/** Una línea auxiliar: horizontal a la altura `en`, o vertical en esa x. */
+export type Auxiliar = { id: string; horizontal: boolean; en: number };
 
 /** Los giros que puede tener una planta. */
 export const GIROS = [0, 90, 180, 270] as const;
@@ -715,6 +724,7 @@ export const DIBUJO_VACIO: Dibujo = {
   caras: {},
   guia: null,
   giro: 0,
+  auxiliares: [],
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1176,7 +1186,19 @@ export function leerDibujo(valor: unknown): Dibujo {
     caras,
     guia: punto(crudo.guia),
     giro: GIROS.find((g) => g === numero(crudo.giro)) ?? 0,
+    auxiliares: leerAuxiliares(crudo.auxiliares),
   };
+}
+
+function leerAuxiliares(valor: unknown): Auxiliar[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.flatMap((crudo): Auxiliar[] => {
+    if (typeof crudo !== "object" || crudo === null) return [];
+    const { id, horizontal, en } = crudo as Record<string, unknown>;
+    const donde = numero(en);
+    if (typeof id !== "string" || typeof horizontal !== "boolean" || donde === null) return [];
+    return [{ id, horizontal, en: donde }];
+  });
 }
 
 /**
@@ -1189,6 +1211,77 @@ export function girar(p: Punto, grados: number): Punto {
   if (g === 180) return { x: -p.x, y: -p.y };
   if (g === 270) return { x: p.y, y: -p.x };
   return p;
+}
+
+/**
+ * El plano girado un cuarto (o media vuelta, o tres cuartos), en sentido
+ * horario, **con todo lo que tiene encima**: la imagen cambia de tamaño
+ * (girada un cuarto, el ancho pasa a ser el alto) y cada punto del dibujo y de
+ * la escala va al lugar que le toca en la imagen girada.
+ *
+ * Lo que vive sobre un muro —aberturas, capas dibujadas— no tiene puntos
+ * propios: va con su muro. Lo que mira hacia un lado del muro (la mano y el
+ * lado de una puerta, la cara de referencia) se define sobre la dirección
+ * a→b, que gira con él. Las columnas suman el giro al suyo, porque giran
+ * alrededor de su ancla.
+ *
+ * El giro de la planta (`Dibujo.giro`) no se toca acá: quien gira decide qué
+ * queda.
+ */
+export function planoGirado(
+  dibujo: Dibujo,
+  escala: Escala | null,
+  ancho: number,
+  alto: number,
+  grados: number
+): { dibujo: Dibujo; escala: Escala | null; ancho: number; alto: number } {
+  const g = ((grados % 360) + 360) % 360;
+  if (g === 0) return { dibujo, escala, ancho, alto };
+  // A dónde va un punto de la imagen en la imagen girada: se gira alrededor
+  // del 0,0 y se corre para que la imagen vuelva a arrancar en 0,0.
+  const corrimiento = g === 90 ? { x: alto, y: 0 } : g === 180 ? { x: ancho, y: alto } : { x: 0, y: ancho };
+  const p = (q: Punto): Punto => {
+    const r = girar(q, g);
+    return { x: r.x + corrimiento.x, y: r.y + corrimiento.y };
+  };
+  const ps = (lista: Punto[]) => lista.map(p);
+  const e = dibujo.estructura;
+  return {
+    dibujo: {
+      ...dibujo,
+      muros: dibujo.muros.map((m) => ({ ...m, a: p(m.a), b: p(m.b) })),
+      ambientes: dibujo.ambientes.map((a) => ({
+        ...a,
+        puntos: ps(a.puntos),
+        contornoCielorraso: a.contornoCielorraso ? ps(a.contornoCielorraso) : null,
+        buna: a.buna
+          ? {
+              ...a.buna,
+              anillo: a.buna.anillo ? a.buna.anillo.map((v) => ({ ...p(v), lleva: v.lleva })) : null,
+            }
+          : null,
+      })),
+      estructura: {
+        ...e,
+        columnas: e.columnas.map((c) => ({ ...c, p: p(c.p), giro: (((c.giro + g) % 360) + 360) % 360 })),
+        vigas: e.vigas.map((v) => ({ ...v, a: p(v.a), b: p(v.b) })),
+        losas: e.losas.map((l) => ({ ...l, puntos: ps(l.puntos) })),
+      },
+      cajones: dibujo.cajones.map((c) => ({ ...c, puntos: ps(c.puntos) })),
+      banquinas: dibujo.banquinas.map((b) => ({ ...b, puntos: ps(b.puntos) })),
+      guia: dibujo.guia ? p(dibujo.guia) : null,
+      // Girada un cuarto, la horizontal pasa a ser vertical: se gira un punto
+      // de ella y se lee la coordenada que le queda fija.
+      auxiliares: dibujo.auxiliares.map((l) => {
+        const q = p(l.horizontal ? { x: 0, y: l.en } : { x: l.en, y: 0 });
+        const horizontal = g === 180 ? l.horizontal : !l.horizontal;
+        return { ...l, horizontal, en: horizontal ? q.y : q.x };
+      }),
+    },
+    escala: escala ? { ...escala, a: p(escala.a), b: p(escala.b) } : null,
+    ancho: g === 180 ? ancho : alto,
+    alto: g === 180 ? alto : ancho,
+  };
 }
 
 /** El marco de una puerta, en metros, o null: el del muro. */

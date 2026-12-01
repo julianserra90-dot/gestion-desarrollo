@@ -1111,12 +1111,35 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
     cualquier otro lado, el calco se corre entero, para el ajuste fino; un
     clic sin arrastrar pone ahí su guía. Eso deja el punto guía de esta planta
     en el mismo lugar del edificio. Pide las dos escalas y que la otra tenga guía.
-    **Giro** (`Dibujo.giro`, 0/90/180/270, horario): una lámina puede tener
-    el lote acostado —en Andonaegui la PB está parada y la tipo acostada—.
-    "↺ / ↻ Girar 90°" gira el calco y guarda el giro de esta planta; el 3D
-    (`modeloDePlanta` con `porGuia`) la gira por su guía, sólidos y caras
-    (`girar`). La que tiene 0 es la que manda. Probado en local: el calco de
-    la PB sobre la tipo, girarlo y arrastrarlo (sin guardar).
+    **Giro**: una lámina puede tener el lote acostado —en Andonaegui la PB
+    está parada y la tipo acostada—. **Se gira el plano, no el calco**
+    (pedido del usuario: que se dibuje derecho, como el edificio): "↺ / ↻
+    Girar 90°" giran el PDF de esta planta **con todo lo dibujado encima** y
+    se guarda en el momento (`girarElPlano(grados, giroQueQueda)` → acción
+    `girarPlano`). Hay **dos usos, con dos cuentas** (`controlesDeGiro`):
+    - **Solapa Planta, "Orientación del plano"**, en cualquier planta: para
+      dibujar en la orientación cómoda —un PDF subido de costado, o la PB
+      para que quede como la tipo—. **No pierde la alineación**: gira el plano
+      `paso` y deja `giro − paso`, así cada punto queda en el mismo lugar del
+      edificio. Puede quedar con giro ≠ 0, y el 3D la gira igual.
+    - **Al calcar**: gira el plano contra el calco, que queda quieto, para
+      alinearlo: gira `giro + paso` y deja 0 (la planta gira `paso` en el
+      edificio). Ahí también está "Enderezar".
+    Probado con números: la solapa deja todo en el mismo lugar del edificio y
+    el calco lo gira exactamente `paso`, en los dos sentidos. El navegador
+    gira la imagen en un canvas y `planoGirado` (`lib/planta-dibujo.ts`) lleva
+    cada punto a la imagen girada: muros, ambientes (contorno, cielorraso,
+    anillo de la buña), columnas (punto y su giro), vigas, losas, cajones,
+    banquinas, el punto guía y la escala; aberturas y capas van con su muro.
+    La acción sube la imagen nueva, escribe la planta y recién entonces borra
+    la vieja de Drive; la página se recarga. Probado con números (90/180/270,
+    escala y áreas iguales, 4×90 vuelve); **el giro real contra Drive no se
+    probó**, porque escribe en producción.
+    `Dibujo.giro` (0/90/180/270) queda para lo de antes: un giro guardado de
+    cuando se giraba el calco. Con él, "Enderezar el plano (N°)" gira el PDF
+    exactamente eso y lo deja en 0, sin perder la alineación; ↺/↻ lo suman.
+    El 3D (`modeloDePlanta` con `porGuia`) sigue girando por la guía una
+    planta con giro ≠ 0 (`girar`), así lo viejo se ve bien igual.
   - **"Altura libre"** (decidido con el usuario el 01/12/2026): así se llama
     `plantas.altura` en pantalla —formulario de planta nueva, columna del
     listado, solapa Planta del editor—: **del piso terminado al fondo de la
@@ -1125,6 +1148,26 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
     Definir pisos. La planta nueva arranca con la altura libre de la primera
     planta de la obra. (Se probó pedir NPT a NPT y restar losa y piso; el
     usuario prefirió pedir la altura libre directa.)
+  - **El punto guía atrae al dibujar** (pedido del usuario: "los muros o
+    tabiques deberían detectar el punto guía para arrancar a dibujar"). Está
+    en `verticesMenos`, así que todo lo que se marca o se mueve se pega a él.
+- **Líneas auxiliares** (01/12/2026, pedido del usuario: "líneas guía de
+  dibujo que se puedan mover, tipo referencia de AutoCAD"). `Dibujo.auxiliares`
+  (`{ id, horizontal, en }`, en el jsonb del dibujo, sin migración): rectas
+  horizontales o verticales que cruzan todo el plano. **Se sacan de las
+  manijas** del medio de cada borde del lienzo (arriba/abajo, horizontal;
+  costados, vertical) arrastrando hacia el plano. Al soltar se pegan a la
+  esquina que tengan cerca (el punto guía, la punta de un muro) o a la cara
+  paralela cercana (`ajustarAuxiliar`). Con Seleccionar se agarran para
+  correrlas (el agarre va debajo de todo, así lo dibujado se sigue tocando);
+  **se borran** llevándolas afuera del plano, con doble clic, o todas con
+  "Borrar auxiliares · N" arriba a la derecha. Se guardan con Guardar y entran
+  al deshacer. Al dibujar son **líneas de apoyo** (`lineasDeApoyo`) y **sus
+  cruces** entre sí y con lo dibujado son esquinas (`crucesDeAuxiliares`). Al
+  girar el plano, `planoGirado` las gira (la horizontal pasa a vertical).
+  Probado en la PB de Andonaegui: sacar una vertical hasta el punto guía (queda
+  exacta en su x), una horizontal, el muro que arranca en el punto guía y en
+  el cruce de las dos, y borrarla sacándola del plano. Sin guardar.
 - **Las caras de los muros y sus capas** (22/11/2026). Es la terminación de
   las paredes, y la unidad es **la cara**: el tramo de un lado de un muro que
   queda a la vista. `carasVisibles` (`lib/planta-trazo.ts`) desglosa cada muro

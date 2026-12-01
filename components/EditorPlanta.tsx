@@ -70,6 +70,7 @@ import {
   type Ambiente,
   type Ancla,
   type Apertura,
+  type Auxiliar,
   type Capa,
   type CapaDibujada,
   type Cajon,
@@ -106,6 +107,7 @@ import {
   conAcabado,
   distancia,
   escalaHeredada,
+  planoGirado,
   type PlanoConEscala,
   ladosConPuntoAgregado,
   ladosConPuntoQuitado,
@@ -414,6 +416,13 @@ const ESTIRAR = 24;
 /** Hasta dónde se alarga una línea "sin fin", en píxeles del plano. */
 const LEJOS = 1_000_000;
 
+/** Una línea auxiliar como un tramo "sin fin", para apoyarse en ella. */
+function rectaDeAuxiliar(l: Auxiliar): { a: Punto; b: Punto } {
+  return l.horizontal
+    ? { a: { x: -LEJOS, y: l.en }, b: { x: LEJOS, y: l.en } }
+    : { a: { x: l.en, y: -LEJOS }, b: { x: l.en, y: LEJOS } };
+}
+
 /**
  * El editor de una planta: el plano de fondo y, encima, lo que se calca.
  *
@@ -428,6 +437,7 @@ export default function EditorPlanta({
   planta,
   slug,
   guardar,
+  girarPlano,
   eliminar,
   capasDisponibles,
   tiposDeMuro,
@@ -443,6 +453,9 @@ export default function EditorPlanta({
   guardarTipoDeAberturaEnLaObra,
   tareasDelCatalogo = [],
 }: {
+  /** Reemplaza el plano por el mismo girado, con el dibujo y la escala ya
+   *  girados: imagen, tamaño, escala y dibujo en un FormData. */
+  girarPlano: (formData: FormData) => Promise<{ error?: string }>;
   /** Todas las tareas del catálogo: las que puede llevar una abertura. */
   tareasDelCatalogo?: TareaDelCatalogo[];
   /** Los tipos de puerta y ventana de la obra, para todas sus plantas. */
@@ -728,6 +741,19 @@ export default function EditorPlanta({
     movido: boolean;
     porLaGuia: boolean;
   } | null>(null);
+  /**
+   * La línea auxiliar que se arrastra: una nueva que sale de un borde del
+   * plano, o una que ya estaba. Entra al historial recién al moverse; soltada
+   * afuera del plano, se borra.
+   */
+  const auxiliarAgarrada = useRef<{
+    id: string;
+    horizontal: boolean;
+    x0: number;
+    y0: number;
+    antes: Trazo;
+    movido: boolean;
+  } | null>(null);
   /** El dibujo de antes del arrastre, hasta que algo se mueve de verdad: un
    *  clic que sólo selecciona no tiene que dejar un "deshacer" que no hace nada. */
   const antesDeArrastrar = useRef<Trazo | null>(null);
@@ -980,9 +1006,13 @@ export default function EditorPlanta({
   }, [imagen]);
 
   // Cerrar la pestaña con el dibujo a medio guardar pierde el calco entero.
+  /** Se recarga a propósito, con todo guardado: sin el aviso de salir. */
+  const recargandoGuardado = useRef(false);
   useEffect(() => {
     if (!sucio) return;
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    const avisar = (e: BeforeUnloadEvent) => {
+      if (!recargandoGuardado.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
   }, [sucio]);
@@ -2166,8 +2196,16 @@ export default function EditorPlanta({
    * ellos, y si atrajeran a la punta que se arrastra el muro se perseguiría a
    * sí mismo.
    */
-  const verticesMenos = (excluido?: Punto, sinBordesDe?: Set<string>): Punto[] => {
+  const verticesMenos = (
+    excluido?: Punto,
+    sinBordesDe?: Set<string>,
+    sinAuxiliar?: string
+  ): Punto[] => {
     const todos = [
+      // El punto guía: de ahí se arranca a dibujar, para que lo que sigue
+      // quede en el mismo lugar que en las otras plantas.
+      ...(dibujo.guia ? [dibujo.guia] : []),
+      ...crucesDeAuxiliares(sinBordesDe, sinAuxiliar),
       ...dibujo.muros.flatMap((m) => [
         m.a,
         m.b,
@@ -2199,9 +2237,71 @@ export default function EditorPlanta({
     ...estructura.losas.flatMap((l) => (sinLasDe?.has(l.id) ? [] : l.puntos)),
   ];
 
-  /** Las líneas sobre las que se apoya un punto: cada muro por su línea
-   *  marcada y por sus dos caras, y los lados de las columnas y las vigas. */
+  /** Las líneas sobre las que se apoya un punto: lo dibujado y las líneas
+   *  auxiliares. */
   const lineasDeApoyo = (sinLasDe?: Set<string>): { a: Punto; b: Punto }[] => [
+    ...lineasDibujadas(sinLasDe),
+    ...dibujo.auxiliares.map(rectaDeAuxiliar),
+  ];
+
+  /**
+   * Dónde se cruzan las líneas auxiliares entre sí y con lo dibujado: son
+   * esquinas como cualquier otra, y el punto se pega ahí. `sinAuxiliar` es la
+   * que se está arrastrando, que no se puede pegar a sus propios cruces.
+   */
+  const crucesDeAuxiliares = (sinLasDe?: Set<string>, sinAuxiliar?: string): Punto[] => {
+    const auxiliares = dibujo.auxiliares.filter((l) => l.id !== sinAuxiliar);
+    if (auxiliares.length === 0) return [];
+    const cruces: Punto[] = [];
+    for (const h of auxiliares) {
+      if (!h.horizontal) continue;
+      for (const v of auxiliares) if (!v.horizontal) cruces.push({ x: v.en, y: h.en });
+    }
+    for (const { a, b } of lineasDibujadas(sinLasDe)) {
+      for (const l of auxiliares) {
+        // La coordenada que la auxiliar deja fija, y la que corre por ella.
+        const [fa, fb, la, lb] = l.horizontal ? [a.y, b.y, a.x, b.x] : [a.x, b.x, a.y, b.y];
+        if (fa === fb || (fa - l.en) * (fb - l.en) > 0) continue;
+        const libre = la + ((l.en - fa) / (fb - fa)) * (lb - la);
+        cruces.push(l.horizontal ? { x: libre, y: l.en } : { x: l.en, y: libre });
+      }
+    }
+    return cruces;
+  };
+
+  /**
+   * Dónde queda una línea auxiliar que se arrastra: pasando por la esquina que
+   * tenga cerca —el punto guía, la punta de un muro— o sobre la cara paralela
+   * que tenga cerca. Si no, donde esté el puntero.
+   */
+  const ajustarAuxiliar = (crudo: Punto, horizontal: boolean, id: string): number => {
+    const tolerancia = IMAN * u;
+    let mejor: number | null = null;
+    let menor = tolerancia;
+    for (const p of verticesMenos(undefined, undefined, id)) {
+      const d = distancia(crudo, p);
+      if (d <= menor) {
+        menor = d;
+        mejor = horizontal ? p.y : p.x;
+      }
+    }
+    if (mejor !== null) return mejor;
+    menor = tolerancia;
+    for (const { a, b } of lineasDibujadas()) {
+      const paralela = horizontal ? Math.abs(a.y - b.y) < 0.01 : Math.abs(a.x - b.x) < 0.01;
+      if (!paralela) continue;
+      const d = distancia(crudo, proyectar(crudo, a, b));
+      if (d <= menor) {
+        menor = d;
+        mejor = horizontal ? (a.y + b.y) / 2 : (a.x + b.x) / 2;
+      }
+    }
+    return mejor ?? (horizontal ? crudo.y : crudo.x);
+  };
+
+  /** Lo dibujado sobre lo que se apoya un punto: cada muro por su línea
+   *  marcada y por sus dos caras, y los lados de las columnas y las vigas. */
+  const lineasDibujadas = (sinLasDe?: Set<string>): { a: Punto; b: Punto }[] => [
     ...dibujo.muros.flatMap((m) =>
       sinLasDe?.has(m.id) ? [] : [m, ...(bordes.get(m.id)?.caras ?? [])]
     ),
@@ -2535,6 +2635,35 @@ export default function EditorPlanta({
   };
 
   const alMover = (e: React.PointerEvent<SVGSVGElement>) => {
+    const auxiliar = auxiliarAgarrada.current;
+    if (auxiliar) {
+      if (!auxiliar.movido) {
+        if (Math.hypot(e.clientX - auxiliar.x0, e.clientY - auxiliar.y0) < UMBRAL_DE_ARRASTRE) return;
+        auxiliar.movido = true;
+        setPasado((p) => [...p.slice(-99), auxiliar.antes]);
+      }
+      // Afuera del plano se va: es como se la borra, devolviéndola al borde.
+      const caja = e.currentTarget.getBoundingClientRect();
+      const afuera =
+        e.clientX < caja.left || e.clientX > caja.right || e.clientY < caja.top || e.clientY > caja.bottom;
+      const linea: Auxiliar = {
+        id: auxiliar.id,
+        horizontal: auxiliar.horizontal,
+        en: ajustarAuxiliar(aPlano(e), auxiliar.horizontal, auxiliar.id),
+      };
+      setTrazo((t) => {
+        const ya = t.dibujo.auxiliares.some((l) => l.id === linea.id);
+        const auxiliares = afuera
+          ? t.dibujo.auxiliares.filter((l) => l.id !== linea.id)
+          : ya
+            ? t.dibujo.auxiliares.map((l) => (l.id === linea.id ? linea : l))
+            : [...t.dibujo.auxiliares, linea];
+        return { ...t, dibujo: { ...t.dibujo, auxiliares } };
+      });
+      setSucio(true);
+      return;
+    }
+
     const conCalco = calcoAgarrado.current;
     if (conCalco) {
       const dx = e.clientX - conCalco.x0;
@@ -3064,11 +3193,32 @@ export default function EditorPlanta({
       ponerPunto(ajustarAlDibujar(aPlano(e)).punto);
     }
     calcoAgarrado.current = null;
+    auxiliarAgarrada.current = null;
     paneo.current = null;
     arrastre.current = null;
     antesDeArrastrar.current = null;
     alAgarrar.current = null;
     setGuias([]);
+  };
+
+  /**
+   * Agarra una línea auxiliar para moverla, o saca una nueva de un borde del
+   * plano (sin `id`): de arriba o de abajo sale horizontal, de los costados
+   * vertical. La nueva aparece recién al moverse.
+   */
+  const agarrarAuxiliar = (e: React.PointerEvent, horizontal: boolean, id?: string) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    svg.current?.setPointerCapture(e.pointerId);
+    auxiliarAgarrada.current = {
+      id: id ?? crypto.randomUUID(),
+      horizontal,
+      x0: e.clientX,
+      y0: e.clientY,
+      antes: trazo,
+      movido: false,
+    };
   };
 
   /** Agarra un vértice de lo seleccionado, o una abertura, para moverlo. */
@@ -3364,6 +3514,145 @@ export default function EditorPlanta({
       }
     });
   };
+
+  /**
+   * Gira el plano de esta planta un cuarto, con todo lo dibujado encima, para
+   * dejarlo como está el edificio —el calco queda quieto y el plano gira
+   * debajo—. Si la planta tenía un giro guardado (`Dibujo.giro`, de cuando se
+   * giraba el calco), se lo suma: lo que queda girado es el plano, y su giro
+   * vuelve a 0.
+   *
+   * Se guarda en el momento, con lo que hubiera sin guardar: la imagen nueva
+   * reemplaza a la vieja, y la página se vuelve a abrir con ella.
+   */
+  const [girandoPlano, setGirandoPlano] = useState(false);
+  /**
+   * `grados`: cuánto se gira el plano, horario. `giroQueQueda`: el
+   * `Dibujo.giro` con que queda la planta, que decide si sigue alineada con
+   * las demás. La planta va al edificio girando su plano `giro`: girar el
+   * plano `grados` y dejar `giro − grados` la deja donde estaba.
+   *
+   * - Solapa Planta: el plano gira y **la alineación se mantiene** (`giro −
+   *   grados`): es para dibujar cómodo, como las otras plantas.
+   * - Al calcar, ↺/↻: el plano gira contra el calco, que queda quieto —**la
+   *   alineación cambia** eso—, y el giro queda en 0.
+   * - "Enderezar": el plano gira su giro guardado y queda en 0; alineado igual.
+   */
+  const girarElPlano = async (grados: number, giroQueQueda: number) => {
+    const cuanto = ((grados % 360) + 360) % 360;
+    const giroFinal = ((giroQueQueda % 360) + 360) % 360;
+    if (cuanto === 0) {
+      // El plano ya está así: alcanza con el giro.
+      cambiar({ escala, dibujo: { ...dibujo, giro: giroFinal } });
+      return;
+    }
+    setGirandoPlano(true);
+    setError(null);
+    try {
+      // Lo de la solapa Planta que no se guardó, antes de recargar.
+      if (sucio) {
+        const guardado = await guardar(slug, planta.id, {
+          nombre,
+          altura: Number(altura),
+          repeticiones: pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Number(repeticiones),
+          escala,
+          dibujo,
+        });
+        if (guardado.error) throw new Error(guardado.error);
+      }
+      const original = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("No se pudo abrir el plano para girarlo."));
+        img.src = imagen.url;
+      });
+      const girado = planoGirado(dibujo, escala, imagen.ancho, imagen.alto, cuanto);
+      const lienzo2d = document.createElement("canvas");
+      lienzo2d.width = girado.ancho;
+      lienzo2d.height = girado.alto;
+      const ctx = lienzo2d.getContext("2d");
+      if (!ctx) throw new Error("El navegador no dejó girar el plano.");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, girado.ancho, girado.alto);
+      // El mismo giro que `planoGirado`: alrededor del 0,0 y corrido para que
+      // la imagen vuelva a arrancar en 0,0.
+      if (cuanto === 90) ctx.translate(imagen.alto, 0);
+      else if (cuanto === 180) ctx.translate(imagen.ancho, imagen.alto);
+      else ctx.translate(0, imagen.ancho);
+      ctx.rotate((cuanto * Math.PI) / 180);
+      ctx.drawImage(original, 0, 0, imagen.ancho, imagen.alto);
+      const archivo = await new Promise<File>((resolve, reject) =>
+        lienzo2d.toBlob(
+          (blob) =>
+            blob ? resolve(new File([blob], "plano-girado.jpg", { type: "image/jpeg" })) : reject(new Error("No se pudo armar el plano girado.")),
+          "image/jpeg",
+          0.9
+        )
+      );
+      const datos = new FormData();
+      datos.set("imagen", archivo);
+      datos.set("imagen_ancho", String(girado.ancho));
+      datos.set("imagen_alto", String(girado.alto));
+      datos.set("escala", JSON.stringify(girado.escala));
+      datos.set("dibujo", JSON.stringify({ ...girado.dibujo, giro: giroFinal }));
+      const resultado = await girarPlano(datos);
+      if (resultado.error) throw new Error(resultado.error);
+      // Todo lo de la pantalla está en coordenadas del plano viejo: se vuelve
+      // a abrir con el nuevo. Ya está guardado, así que no hay nada que perder.
+      recargandoGuardado.current = true;
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo girar el plano.");
+      setGirandoPlano(false);
+    }
+  };
+
+  /**
+   * Los botones para girar el plano. En la solapa Planta (`"planta"`) giran
+   * el plano **sin perder la alineación** con las otras plantas: para dibujar
+   * en la misma orientación que otra. Al calcar (`"calco"`) giran el plano
+   * contra el calco, que queda quieto: para alinearlo.
+   */
+  const controlesDeGiro = (modo: "planta" | "calco") => (
+    <>
+      {/* Un giro guardado de cuando se giraba el calco: ya está alineado,
+          sólo falta pasarlo al plano. */}
+      {modo === "calco" && dibujo.giro !== 0 && (
+        <button
+          type="button"
+          disabled={girandoPlano}
+          onClick={() => girarElPlano(dibujo.giro, 0)}
+          style={{ ...ui.button, opacity: girandoPlano ? 0.5 : 1 }}
+        >
+          Enderezar el plano ({dibujo.giro}°)
+        </button>
+      )}
+      <div style={{ display: "flex", gap: "8px" }}>
+        {([-90, 90] as const).map((paso) => (
+          <button
+            key={paso}
+            type="button"
+            disabled={girandoPlano}
+            onClick={() =>
+              modo === "planta" ? girarElPlano(paso, dibujo.giro - paso) : girarElPlano(dibujo.giro + paso, 0)
+            }
+            style={{ ...ui.secondaryButton, flex: 1, opacity: girandoPlano ? 0.5 : 1 }}
+          >
+            {paso < 0 ? "↺ Girar 90°" : "↻ Girar 90°"}
+          </button>
+        ))}
+      </div>
+      <p style={nota}>
+        {girandoPlano
+          ? "Girando el plano y lo dibujado…"
+          : modo === "planta"
+            ? "Gira el PDF con todo lo dibujado encima, y se guarda en el momento. Sigue alineada con las otras plantas: es para dibujar en la orientación que te quede cómoda."
+            : dibujo.giro === 0
+              ? "Gira el PDF contra el calco, que queda quieto: girá hasta que el plano quede como él. Se guarda en el momento."
+              : `Esta planta quedó alineada con un giro de ${dibujo.giro}° del calco. "Enderezar" gira el PDF y lo dibujado eso mismo, y queda como el calco, sin perder la alineación.`}
+      </p>
+    </>
+  );
 
   // ---- Lo seleccionado ------------------------------------------------------
 
@@ -4337,6 +4626,38 @@ export default function EditorPlanta({
                 style={{ pointerEvents: "none" }}
               />
             )}
+
+            {/* De dónde se agarran las líneas auxiliares para correrlas: debajo
+                de todo, así lo dibujado que pasa por encima se sigue tocando.
+                Doble clic la borra. */}
+            {herramienta === "seleccionar" &&
+              dibujo.auxiliares.map((l) => {
+                const r = rectaDeAuxiliar(l);
+                return (
+                  <line
+                    key={l.id}
+                    x1={r.a.x}
+                    y1={r.a.y}
+                    x2={r.b.x}
+                    y2={r.b.y}
+                    stroke="transparent"
+                    strokeWidth={10 * u}
+                    style={{ cursor: l.horizontal ? "row-resize" : "col-resize", pointerEvents: "stroke" }}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      if (esDobleToque(`auxiliar-${l.id}`, e.timeStamp)) {
+                        e.stopPropagation();
+                        cambiar({
+                          escala,
+                          dibujo: { ...dibujo, auxiliares: dibujo.auxiliares.filter((o) => o.id !== l.id) },
+                        });
+                        return;
+                      }
+                      agarrarAuxiliar(e, l.horizontal, l.id);
+                    }}
+                  />
+                );
+              })}
 
             {/* La arquitectura. En el modo de estructura queda de fondo: se ve,
                 porque la estructura se dibuja mirándola, pero no se toca. */}
@@ -5674,6 +5995,28 @@ export default function EditorPlanta({
               />
             )}
 
+            {/* Las líneas auxiliares, encima de todo para que se vean, de
+                borde a borde de lo que se ve. */}
+            {dibujo.auxiliares.map((l) => {
+              const x0 = v.x;
+              const y0 = v.y;
+              const x1 = v.x + (tamano ? tamano.w / v.k : imagen.ancho);
+              const y1 = v.y + (tamano ? tamano.h / v.k : imagen.alto);
+              return (
+                <line
+                  key={l.id}
+                  x1={l.horizontal ? x0 : l.en}
+                  y1={l.horizontal ? l.en : y0}
+                  x2={l.horizontal ? x1 : l.en}
+                  y2={l.horizontal ? l.en : y1}
+                  stroke={AUXILIAR}
+                  strokeWidth={1 * u}
+                  strokeDasharray={`${10 * u} ${4 * u} ${2 * u} ${4 * u}`}
+                  style={{ pointerEvents: "none" }}
+                />
+              );
+            })}
+
             {/* Las guías: contra qué esquina quedó alineado lo que se
                 marca o se mueve. */}
             {guias.map((g, i) => (
@@ -5706,6 +6049,40 @@ export default function EditorPlanta({
             )}
           </svg>
 
+          {/* Las manijas de las líneas auxiliares, en el medio de cada borde:
+              se arrastran hacia el plano y sale una línea. */}
+          {(
+            [
+              { lado: "top", horizontal: true },
+              { lado: "bottom", horizontal: true },
+              { lado: "left", horizontal: false },
+              { lado: "right", horizontal: false },
+            ] as const
+          ).map(({ lado, horizontal }) => (
+            <div
+              key={lado}
+              role="button"
+              aria-label={`Sacar una línea auxiliar ${horizontal ? "horizontal" : "vertical"}`}
+              title={`Arrastrá hacia el plano: sale una línea auxiliar ${
+                horizontal ? "horizontal" : "vertical"
+              }. Para borrarla, llevala afuera del plano o hacele doble clic con Seleccionar.`}
+              onPointerDown={(e) => agarrarAuxiliar(e, horizontal)}
+              style={{
+                ...manijaDeAuxiliar,
+                ...(horizontal
+                  ? { [lado]: "3px", left: "50%", width: "34px", height: "14px", transform: "translateX(-50%)" }
+                  : { [lado]: "3px", top: "50%", width: "14px", height: "34px", transform: "translateY(-50%)" }),
+                cursor: horizontal ? "row-resize" : "col-resize",
+              }}
+            >
+              <span
+                style={{
+                  ...(horizontal ? { width: "20px", height: 0, borderTop: `2px dashed ${AUXILIAR}` } : { width: 0, height: "20px", borderLeft: `2px dashed ${AUXILIAR}` }),
+                }}
+              />
+            </div>
+          ))}
+
           {/* Las ayudas para marcar, encima del plano: son del trazo, no de
               lo que se selecciona. */}
           <div style={ayudas}>
@@ -5730,6 +6107,16 @@ export default function EditorPlanta({
                 Guías
               </label>
               </>
+            )}
+            {dibujo.auxiliares.length > 0 && (
+              <button
+                type="button"
+                onClick={() => cambiar({ escala, dibujo: { ...dibujo, auxiliares: [] } })}
+                title="Borrar todas las líneas auxiliares de esta planta"
+                style={{ ...botonDeCapas, color: AUXILIAR }}
+              >
+                Borrar auxiliares · {dibujo.auxiliares.length}
+              </button>
             )}
             <div style={{ position: "relative" }}>
               <button
@@ -5920,31 +6307,13 @@ export default function EditorPlanta({
                   </div>
                 )}
                 {/* Si la lámina tiene el lote para otro lado, se gira el
-                    calco de a un cuarto. Lo que se guarda es el giro de esta
-                    planta (`Dibujo.giro`), que el 3D usa para ponerla como
-                    está el edificio. */}
+                    plano —el PDF y lo dibujado— de a un cuarto, debajo del
+                    calco, hasta que quede como el edificio: así se dibuja
+                    derecho (`girarElPlano`). */}
                 {calco && (
                   <div style={{ ...campo, marginTop: "4px" }}>
-                    <span style={rotulo}>Si está girado</span>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      {([-90, 90] as const).map((paso) => (
-                        <button
-                          key={paso}
-                          type="button"
-                          onClick={() =>
-                            cambiar({ escala, dibujo: { ...dibujo, giro: (((dibujo.giro - paso) % 360) + 360) % 360 } })
-                          }
-                          style={{ ...ui.secondaryButton, flex: 1 }}
-                        >
-                          {paso < 0 ? "↺ Girar 90°" : "↻ Girar 90°"}
-                        </button>
-                      ))}
-                    </div>
-                    <p style={nota}>
-                      {dibujo.giro === 0
-                        ? "Esta planta está derecha, como el edificio."
-                        : `Esta planta queda girada ${dibujo.giro}° para ponerla como el edificio: el 3D la gira por su punto guía.`}
-                    </p>
+                    <span style={rotulo}>Girar el plano de esta planta</span>
+                    {controlesDeGiro("calco")}
                   </div>
                 )}
                 {dibujo.guia && (
@@ -8326,6 +8695,14 @@ export default function EditorPlanta({
               </div>
             </section>
 
+            {/* Un PDF puede venir en otra orientación: se gira acá, con lo
+                que ya esté dibujado encima, en cualquier planta, sin perder
+                la alineación con las demás. */}
+            <section style={bloque}>
+              <h3 style={tituloBloque}>Orientación del plano</h3>
+              {controlesDeGiro("planta")}
+            </section>
+
             <section style={bloque}>
               <h3 style={tituloBloque}>Pisos</h3>
               {pisosDeLaPlanta.length === 0 ? (
@@ -10218,6 +10595,8 @@ const REVESTIMIENTO_DE_BANQUINA = "#4f7391";
 const VIOLETA = "#7c3aed";
 /** El de las guías: finito y frío, para que no se confunda con el trazo. */
 const CELESTE = "#0891b2";
+/** El de las líneas auxiliares: rosa, trazo y punto como las de AutoCAD. */
+const AUXILIAR = "#db2777";
 /** El del hormigón: toda la estructura va de un color que no usa nada más. */
 const HORMIGON = "#3730a3";
 /** Lo que queda por debajo del plano de corte: se ve, en gris claro. */
@@ -10530,6 +10909,20 @@ const pista = {
   lineHeight: 1.4,
   color: "#555555",
   pointerEvents: "none" as const,
+};
+
+/** La manija de un borde del plano de donde se sacan las líneas auxiliares. */
+const manijaDeAuxiliar = {
+  position: "absolute" as const,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  background: "#ffffff",
+  border: "1px solid #d4d4d4",
+  borderRadius: "4px",
+  boxShadow: "0 1px 2px rgba(0, 0, 0, 0.08)",
+  touchAction: "none" as const,
+  zIndex: 1,
 };
 
 const ayudas = {
