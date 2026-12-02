@@ -41,7 +41,9 @@ import {
 } from "@/components/ElectricidadDeLaPlanta";
 import {
   ALTURA_INICIAL,
+  LUGARES,
   SIMBOLO_INICIAL,
+  modulosDelSimbolo,
   conTareaEfectiva,
   tareaEfectiva,
   cajaDe,
@@ -648,12 +650,14 @@ export default function EditorPlanta({
     caja: "rectangular",
     altura: ALTURA_INICIAL,
     simbolo: SIMBOLO_INICIAL.muro,
+    modulos: modulosDelSimbolo(SIMBOLO_INICIAL.muro, "rectangular"),
   });
   const [moldeDeCentro, setMoldeDeCentro] = useState<MoldeDeBoca>({
     tarea: null,
     caja: "rectangular",
     altura: ALTURA_INICIAL,
     simbolo: SIMBOLO_INICIAL.techo,
+    modulos: [],
   });
   /** La última caja que se puso con la herramienta: sus cotas quedan a mano
    *  para corregirlas sin cambiar de herramienta. */
@@ -1340,6 +1344,7 @@ export default function EditorPlanta({
       altura: moldeDeBoca.altura,
       caja: moldeDeBoca.caja,
       simbolo: moldeDeBoca.simbolo,
+      modulos: moldeDeBoca.modulos,
       tarea: moldeDeBoca.tarea,
     };
     cambiar(conBocas([...dibujo.electricidad.bocas, boca]));
@@ -1353,7 +1358,7 @@ export default function EditorPlanta({
 
   const cambiarBoca = (
     id: string,
-    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "t">>
+    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t">>
   ) =>
     cambiar(
       conBocas(
@@ -1363,7 +1368,9 @@ export default function EditorPlanta({
             const { tarea = b.tarea, simbolo = b.simbolo } = cambios;
             return { ...b, tarea, simbolo };
           }
-          return { ...b, ...cambios };
+          // En una caja más chica no entran todos: quedan los primeros.
+          const caja = cambios.caja ?? b.caja;
+          return { ...b, ...cambios, modulos: (cambios.modulos ?? b.modulos).slice(0, LUGARES[caja]) };
         })
       )
     );

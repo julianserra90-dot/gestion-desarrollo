@@ -5,15 +5,17 @@
  * cañerías—: es contar cuántas bocas de cada clase lleva cada piso y qué lleva
  * cada una. Se dibuja sobre el mismo plano, en su propio modo del editor.
  *
- * **La tarea es el tipo.** Cada boca elige una tarea del catálogo del cómputo
- * —"Boca de tomacorriente doble · Siglo XXII"— y es esa tarea, con su
- * composición, la que dice qué lleva una boca: la caja, el bastidor, los
- * módulos, la tapa, la mano de obra. Así el armado se carga una sola vez, en
- * el catálogo, vale para todas las obras, y sus piezas salen solas en el
- * Listado de materiales del cómputo, que es lo que se le manda a cotizar a la
- * casa de electricidad. Una boca **sin tarea** es una que todavía no se sabe
- * qué va a ser —un chicote que se resuelve después—: se cuenta aparte, como
- * "a definir".
+ * **La tarea es lo que se cotiza; el armado lo dice la caja.** Cada boca
+ * cuenta en una tarea del catálogo —"Toma de electricidad", "Boca de
+ * electricidad"—, la que se le eligió o la de su símbolo. Lo que lleva cada
+ * caja —la caja misma, el bastidor, los módulos y la tapa, línea Cambre— lo
+ * dice la caja, con sus `modulos` (decidido con el usuario, 02/12/2026: una
+ * TUG en mignon y otra doble en rectangular son la misma tarea y no llevan lo
+ * mismo). Al pasar al cómputo esas piezas reemplazan las del armado en el
+ * desglose de la tarea (`armadoPorTarea`); el resto de su composición —caño,
+ * cable, mano de obra— queda como está. Una boca **sin tarea** es una que
+ * todavía no se sabe qué va a ser —un chicote que se resuelve después—: se
+ * cuenta aparte, como "a definir".
  *
  * Hay dos clases:
  *
@@ -166,7 +168,10 @@ export type BocaEnMuro = {
   caja: Caja;
   /** Qué es, como se dibuja: toma, llave, aplique… */
   simbolo: Simbolo;
-  /** La tarea del catálogo, por id: el armado. Null: a definir. */
+  /** Lo que va en su bastidor, en orden: dos tomas, una tecla… Vacío: tapa
+   *  ciega, o nada si la cubre un artefacto (`armadoDe`). */
+  modulos: Modulo[];
+  /** La tarea del catálogo, por id: en qué se cotiza. Null: la de su símbolo. */
   tarea: string | null;
 };
 
@@ -215,6 +220,11 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
     const t = numero(r.t);
     const altura = numero(r.altura);
     if (typeof r.muroId !== "string" || !idsDeMuros.has(r.muroId) || t === null) continue;
+    const caja = CAJAS.find((c) => c.valor === r.caja)?.valor ?? "rectangular";
+    // Las dibujadas antes de los módulos salen con los de su símbolo.
+    const modulos = Array.isArray(r.modulos)
+      ? r.modulos.filter((m): m is Modulo => MODULOS.some((x) => x.valor === m)).slice(0, LUGARES[caja])
+      : modulosDelSimbolo(simbolo, caja);
     bocas.push({
       id: r.id,
       en: "muro",
@@ -222,8 +232,9 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
       t: Math.min(1, Math.max(0, t)),
       lado: r.lado === -1 ? -1 : 1,
       altura: altura !== null && altura >= 0 ? altura : ALTURA_INICIAL,
-      caja: CAJAS.find((c) => c.valor === r.caja)?.valor ?? "rectangular",
+      caja,
       simbolo,
+      modulos,
       tarea,
     });
   }
@@ -233,6 +244,139 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
 /** La caja de una boca, con sus medidas. */
 export function cajaDe(boca: Pick<BocaEnMuro, "caja">) {
   return CAJAS.find((c) => c.valor === boca.caja) ?? CAJAS[0];
+}
+
+// ---- El armado: lo que lleva cada caja, línea Cambre -------------------------
+
+/** Lo que puede ir en el bastidor de una caja. `pieza` es el material del
+ *  catálogo con que se computa (`PIEZAS_DE_ARMADO`). */
+export const MODULOS = [
+  { valor: "toma", nombre: "Toma 10 A", corto: "Toma", pieza: "Módulo tomacorriente 10 A Cambre" },
+  { valor: "toma20", nombre: "Toma 20 A", corto: "Toma 20 A", pieza: "Módulo tomacorriente 20 A Cambre" },
+  { valor: "tecla", nombre: "Tecla de un punto", corto: "Tecla", pieza: "Módulo tecla de un punto Cambre" },
+  { valor: "combinacion", nombre: "Tecla de combinación", corto: "Combinación", pieza: "Módulo tecla de combinación Cambre" },
+  { valor: "pulsador", nombre: "Pulsador", corto: "Pulsador", pieza: "Módulo pulsador Cambre" },
+] as const;
+
+export type Modulo = (typeof MODULOS)[number]["valor"];
+
+/** Cuántos módulos entran en el bastidor de cada caja. */
+export const LUGARES: Record<Caja, number> = { rectangular: 3, mignon: 2 };
+
+/** Con qué módulos sale cada símbolo. Los que no están no llevan: los cubre
+ *  su artefacto, o son una caja de paso. */
+const MODULOS_DEL_SIMBOLO: Partial<Record<Simbolo, Modulo[]>> = {
+  tug: ["toma"],
+  tue: ["toma20"],
+  llave: ["tecla"],
+  llave2: ["tecla", "tecla"],
+  llave3: ["tecla", "tecla", "tecla"],
+  combinacion: ["combinacion"],
+  pulsador: ["pulsador"],
+};
+
+/** Los módulos con que sale una caja de ese símbolo, los que le entran. */
+export function modulosDelSimbolo(simbolo: Simbolo, caja: Caja): Modulo[] {
+  return (MODULOS_DEL_SIMBOLO[simbolo] ?? []).slice(0, LUGARES[caja]);
+}
+
+export function moduloDe(valor: Modulo) {
+  return MODULOS.find((m) => m.valor === valor) ?? MODULOS[0];
+}
+
+/** Los símbolos cuya caja tapa un artefacto —el aplique, el extractor—: sin
+ *  módulos no llevan tapa ciega. */
+const LO_TAPA_UN_ARTEFACTO: readonly Simbolo[] = ["aplique", "sensor", "campanilla", "extractor"];
+
+const modulosEn = (n: number) => `${n} ${n === 1 ? "módulo" : "módulos"}`;
+
+/** Los nombres de las piezas, como materiales del catálogo. */
+const PIEZA = {
+  caja: { rectangular: "Caja rectangular", mignon: "Caja mignon" } satisfies Record<Caja, string>,
+  octogonal: "Caja octogonal",
+  bastidor: {
+    rectangular: "Bastidor Cambre para caja rectangular",
+    mignon: "Bastidor mignon Cambre",
+  } satisfies Record<Caja, string>,
+  tapa: (caja: Caja, n: number) =>
+    caja === "mignon" ? `Tapa mignon Cambre ${modulosEn(n)}` : `Tapa Cambre ${modulosEn(n)}`,
+  ciega: { rectangular: "Tapa ciega Cambre", mignon: "Tapa ciega mignon Cambre" } satisfies Record<Caja, string>,
+};
+
+/**
+ * Todas las piezas que puede llevar un armado, en el orden en que van en el
+ * desglose: cajas, bastidores, módulos, tapas. Es también cómo se reconoce,
+ * en el desglose de una tarea, lo que es del armado y se rehace al pasar.
+ */
+export const PIEZAS_DE_ARMADO: readonly string[] = [
+  PIEZA.caja.rectangular,
+  PIEZA.caja.mignon,
+  PIEZA.octogonal,
+  PIEZA.bastidor.rectangular,
+  PIEZA.bastidor.mignon,
+  ...MODULOS.map((m) => m.pieza),
+  ...[1, 2, 3].map((n) => PIEZA.tapa("rectangular", n)),
+  ...[1, 2].map((n) => PIEZA.tapa("mignon", n)),
+  PIEZA.ciega.rectangular,
+  PIEZA.ciega.mignon,
+];
+
+/**
+ * Lo que lleva una boca, pieza por pieza (repetidas: dos tomas son dos
+ * módulos). Un centro, su caja octogonal —lo demás es el artefacto—. Una caja
+ * en muro: la caja; con módulos, su bastidor, los módulos y la tapa de esa
+ * cantidad; sin módulos, la tapa ciega, salvo que la cubra un artefacto. El
+ * tablero seccional no lleva nada de esto: es su tarea.
+ */
+export function armadoDe(boca: Boca): string[] {
+  if (boca.en === "techo") return [PIEZA.octogonal];
+  if (boca.simbolo === "tablero") return [];
+  const piezas: string[] = [PIEZA.caja[boca.caja]];
+  if (boca.modulos.length > 0) {
+    piezas.push(PIEZA.bastidor[boca.caja]);
+    for (const m of boca.modulos) piezas.push(moduloDe(m).pieza);
+    piezas.push(PIEZA.tapa(boca.caja, boca.modulos.length));
+  } else if (!LO_TAPA_UN_ARTEFACTO.includes(boca.simbolo)) {
+    piezas.push(PIEZA.ciega[boca.caja]);
+  }
+  return piezas;
+}
+
+/** El armado de las bocas de una tarea: cuántas son y cuántas piezas suman. */
+export type ArmadoDeTarea = {
+  tarea: string;
+  bocas: number;
+  /** Cuántas de cada pieza, en el orden de `PIEZAS_DE_ARMADO`. */
+  piezas: { nombre: string; cantidad: number }[];
+};
+
+/**
+ * Suma el armado de las bocas por tarea, `unidades` veces (los pisos que es
+ * la planta), sobre lo que ya traiga `acumulado`. Las bocas sin tarea no
+ * entran: no hay dónde ponerlas.
+ */
+export function sumarArmados(
+  bocas: Boca[],
+  unidades: number,
+  acumulado: Map<string, { bocas: number; piezas: Map<string, number> }>
+) {
+  for (const b of bocas) {
+    if (b.tarea === null) continue;
+    const ya = acumulado.get(b.tarea) ?? { bocas: 0, piezas: new Map<string, number>() };
+    ya.bocas += unidades;
+    for (const p of armadoDe(b)) ya.piezas.set(p, (ya.piezas.get(p) ?? 0) + unidades);
+    acumulado.set(b.tarea, ya);
+  }
+  return acumulado;
+}
+
+/** Lo sumado, como lista: las piezas en su orden. */
+export function armadosEnLista(acumulado: Map<string, { bocas: number; piezas: Map<string, number> }>): ArmadoDeTarea[] {
+  return Array.from(acumulado, ([tarea, a]) => ({
+    tarea,
+    bocas: a.bocas,
+    piezas: PIEZAS_DE_ARMADO.filter((p) => a.piezas.has(p)).map((nombre) => ({ nombre, cantidad: a.piezas.get(nombre)! })),
+  }));
 }
 
 /**

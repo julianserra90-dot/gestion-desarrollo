@@ -2535,6 +2535,35 @@ Modelo y cuentas en `lib/planta-electricidad.ts`; lo de pantalla en
   desplegable, la opción vacía dice "<tarea> (por el símbolo)". A definir
   queda sólo la que no tiene ninguna en el catálogo. TV y teléfono todavía
   no tienen símbolo.
+- **El armado lo dice cada caja, no la tarea** (02/12, decidido con el
+  usuario: "si es boca de electricidad es una caja rectangular, módulo
+  tomacorriente simple o doble… todo línea Cambre"; se eligió "en cada caja
+  del plano" contra "una tarea por armado en el catálogo"). Cada caja en muro
+  guarda sus `modulos` en orden (toma 10 A, toma 20 A, tecla de un punto,
+  tecla de combinación, pulsador), hasta 3 en rectangular y 2 en mignon
+  (`LUGARES`); sale con los de su símbolo (`modulosDelSimbolo`: TUG una
+  toma, 2 efectos dos teclas…), cambiar el símbolo los rehace y achicar la
+  caja recorta los de más. Las dibujadas antes leen los de su símbolo. En el
+  panel, sección **Armado · Cambre**: un lugar por módulo (× saca), "+ …"
+  suma, y abajo lo que lleva entera. `armadoDe`: centro → caja octogonal;
+  caja en muro → su caja + con módulos, bastidor, módulos y "Tapa Cambre N
+  módulos"; sin módulos, tapa ciega salvo aplique/sensor/campanilla/
+  extractor (los cubre el artefacto); el TS nada (es su tarea). Medidas
+  muestra **Lo que llevan las cajas** por los pisos.
+  **Al pasar** (`armarBocas` en `plantas/actions.ts`, también cuando las
+  cantidades no cambiaron) esas piezas van al desglose de la tarea **por
+  unidad** —total de cada pieza sobre las bocas de la tarea: 3 tomas simples
+  y 1 doble dan 1,25 módulos por unidad—, reemplazando sólo los renglones del
+  armado (por material o por nombre, `PIEZAS_DE_ARMADO`); caño, cable y mano
+  de obra quedan. Un renglón que ya estaba conserva precio y cotización; uno
+  nuevo toma el de la composición del catálogo o el último computado con ese
+  material, si no cero. Cada pieza es un material del catálogo buscado por
+  nombre (tal cual, o uno único que empiece con él: se puede renombrar a
+  "… Cambre Siglo XXII") y **si no está se crea, en "un"**. Guarda con
+  `guardarDesgloseDe`. Como el desglose de la obra queda distinto del de
+  modelo, la planilla va a avisar "distinto de la composición del catálogo":
+  es esperable. Los nombres de bastidor/tapa mignon son supuestos, sin
+  confirmar contra el catálogo de Cambre.
 
 #### Del plano al cómputo (22/11/2026)
 Botón **Pasar al cómputo** en el listado de Plantas. Lleva lo que el dibujo
@@ -4092,11 +4121,15 @@ acción de borrar el pago del lote viaja como prop.
 ## Pendientes / decisiones abiertas
 
 - **Electricidad, lo que sigue** (ver "Electricidad: las bocas"). Hecho el
-  modo, las bocas, el 3D y el pase. **Falta que el usuario cargue los
-  armados**: las tareas por variante ("Boca de tomacorriente doble · Siglo
-  XXII") con su composición, y las piezas de la línea en el catálogo de
-  Materiales. Hasta entonces sólo están las genéricas de Cifras, sin
-  desglose. **La escritura del pase al guardar no se probó contra la base**:
+  modo, las bocas, el 3D, el pase y el armado por caja. `armarBocas` se
+  probó contra la base el 02/12 guardando la planta tipo de Andonaegui (2
+  bocas × 4 pisos): "Boca de electricidad" quedó con caja rectangular 1,
+  bastidor, tecla, tapa 1 módulo y tapa ciega 0,5 por unidad; el Listado da
+  8/4/4/4/4, y se crearon 4 materiales (el catálogo pasó de 214 a 218; la
+  caja rectangular y la octogonal ya estaban). Falta que el
+  usuario cargue en la composición de "Boca de electricidad" y "Toma de
+  electricidad" lo que no es armado (caño, cable, mano de obra) y los
+  precios de las piezas. **La escritura del pase al guardar no se probó contra la base**:
   sí la vista previa del botón, que con la boca que guardó el usuario en
   Andonaegui da "Boca de electricidad · se agrega · 4 un". Para después:
   circuitos, tablero, metros de cañería, y llevar las bocas de una planta a

@@ -19,7 +19,7 @@ import {
   type LineaDelPase,
   type Pendientes,
 } from "@/lib/planta-computo";
-import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
+import { conTareaEfectiva, tareasDeBoca, type ArmadoDeTarea } from "@/lib/planta-electricidad";
 import { getPisos, getPlantas, getSubtareas, getTareasDelCatalogo, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { conSusTipos } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
@@ -47,6 +47,11 @@ export type Pase = {
    * `soloBocas`), sin tocar el resto del cómputo.
    */
   deBocas: string[];
+  /**
+   * Lo que llevan las cajas de cada tarea de bocas, sumado en la obra: el
+   * pase lo pone en su desglose (`armarBocas`).
+   */
+  armados: ArmadoDeTarea[];
 };
 
 /** La etiqueta de los renglones de bocas (`delPlano`). */
@@ -234,6 +239,7 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
             .map((i) => i.tareaId!),
         ]),
       ],
+      armados: plano.armados,
     },
   };
 }

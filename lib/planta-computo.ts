@@ -26,7 +26,7 @@ import { cantidadEnUnidad, esPorMetro, esPorUnidad, queMide } from "@/lib/avance
 import { cantidadDeElemento, type Forma } from "@/lib/medicion";
 import { nombreDePiso, type Piso } from "@/lib/pisos";
 import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
-import { contarBocas } from "@/lib/planta-electricidad";
+import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@/lib/planta-electricidad";
 import { medirEstructura } from "@/lib/planta-estructura";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import { cuantoDeBanquina, cuantoDelRevestimiento, medirCaras, type FilaDeCapa } from "@/lib/planta-trazo";
@@ -90,6 +90,12 @@ export type LoDelPlano = {
   /** Las plantas que no miden porque no tienen escala. */
   sinEscala: string[];
   pendientes: Pendientes;
+  /**
+   * Lo que llevan las cajas de cada tarea de bocas —caja, bastidor, módulos,
+   * tapa—, sumado en todos los pisos. Es lo que el pase pone en el desglose
+   * de la tarea en vez de lo que diga su composición.
+   */
+  armados: ArmadoDeTarea[];
 };
 
 const ETIQUETAS = {
@@ -189,6 +195,7 @@ export function delPlano(
     metalicas: 0,
     bocasADefinir: 0,
   };
+  const armados = new Map<string, { bocas: number; piezas: Map<string, number> }>();
 
   // El lugar de cada piso en el edificio, para ordenar los renglones.
   const lugar = new Map(pisos.map((p, i) => [nombreDePiso(p), i] as const));
@@ -441,6 +448,7 @@ export function delPlano(
       // 2.º piso · Bocas · 14 u". La tarea es el armado, y su composición
       // lleva las piezas al Listado de materiales. Las que no tienen tarea
       // son "a definir": no se pasan, se cuentan en los pendientes.
+      sumarArmados(planta.dibujo.electricidad.bocas, unidades, armados);
       for (const grupo of contarBocas(planta.dibujo.electricidad.bocas)) {
         if (grupo.tarea === null) {
           pendientes.bocasADefinir += grupo.total * unidades;
@@ -495,6 +503,7 @@ export function delPlano(
     })),
     sinEscala,
     pendientes,
+    armados: armadosEnLista(armados),
   };
 }
 

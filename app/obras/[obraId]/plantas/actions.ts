@@ -17,7 +17,8 @@ import { aplicarCambio } from "@/lib/planta-edicion";
 import { conSusTipos, leerComposicion, medidasDelMuro } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
 import { rehacerCargasDelRubro } from "@/lib/avance-del-rubro";
-import { alternarTarea } from "../presupuestos/computo/actions";
+import { PIEZAS_DE_ARMADO } from "@/lib/planta-electricidad";
+import { alternarTarea, guardarDesgloseDe, type RenglonParaGuardar } from "../presupuestos/computo/actions";
 
 type Resultado = { error?: string };
 
@@ -529,7 +530,13 @@ export async function pasarAlComputo(
   const lineas = pase.lineas
     .filter((l) => !soloBocas || deBocas.has(l.tareaId))
     .filter((l) => l.cambia || Math.abs(l.hoy - l.queda) > 0.0005);
-  if (lineas.length === 0) return { tareas: 0, agregadas: 0 };
+  if (lineas.length === 0) {
+    // Las cantidades están al día, pero una caja pudo cambiar de módulos.
+    const itemDe = new Map(pase.lineas.filter((l) => l.itemId).map((l) => [l.tareaId, l.itemId!] as const));
+    const error = await armarBocas(pase.armados, itemDe);
+    if (error) return { error };
+    return { tareas: 0, agregadas: 0 };
+  }
 
   const supabase = await createClient();
 
@@ -548,7 +555,7 @@ export async function pasarAlComputo(
   }
 
   const itemDe = new Map<string, string>();
-  for (const l of lineas) if (l.itemId) itemDe.set(l.tareaId, l.itemId);
+  for (const l of pase.lineas) if (l.itemId) itemDe.set(l.tareaId, l.itemId);
   if (faltan.length > 0) {
     const { data: agregados, error } = await supabase
       .from("computo_items")
@@ -624,8 +631,192 @@ export async function pasarAlComputo(
     if (noTocoNada(tocados)) return { error: sinPermisoPara("modificar el cómputo de esta obra") };
   }
 
+  const errorDelArmado = await armarBocas(pase.armados, itemDe);
+  if (errorDelArmado) return { error: errorDelArmado };
+
   revalidatePath("/", "layout");
   return { tareas: lineas.length, agregadas: faltan.length };
+}
+
+/** Para comparar nombres de materiales sin mayúsculas ni tildes. */
+const normal = (texto: string) =>
+  texto
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\s+/g, " ");
+
+/**
+ * Pone lo que llevan las cajas en el desglose de cada tarea de bocas: la caja,
+ * el bastidor, los módulos y la tapa, **por unidad de la tarea** —el total de
+ * cada pieza sobre la cantidad de bocas—. Si de 4 tomas una es doble, el
+ * módulo de toma va 1,25 por unidad, que por las 4 da los 5 que hay que
+ * comprar.
+ *
+ * Sólo se rehacen los renglones del armado —los que son una de las piezas
+ * (`PIEZAS_DE_ARMADO`)—; el resto de la composición —caño, cable, mano de
+ * obra— y su orden quedan. Un renglón del armado que ya estaba conserva su
+ * precio y su cotización. Si nada cambió, no se escribe.
+ *
+ * Cada pieza es un material del catálogo, que se busca por su nombre —tal
+ * cual, o uno que empiece con él: "Módulo tomacorriente 10 A Cambre Siglo
+ * XXII" sirve— y si no está se crea, en unidades. Si no se puede crear (el
+ * catálogo es del administrador), el renglón va igual, sin material.
+ */
+async function armarBocas(armados: Pase["armados"], itemDe: Map<string, string>): Promise<string | null> {
+  const aArmar = armados.filter((a) => a.bocas > 0 && a.piezas.length > 0 && itemDe.has(a.tarea));
+  if (aArmar.length === 0) return null;
+
+  const supabase = await createClient();
+  const itemIds = aArmar.map((a) => itemDe.get(a.tarea)!);
+  const [
+    { data: materiales, error: alLeerMateriales },
+    { data: desgloses, error: alLeerDesgloses },
+    { data: modelos, error: alLeerModelos },
+  ] = await Promise.all([
+    supabase.from("materiales").select("id, nombre, unidad"),
+    supabase
+      .from("computo_item_desglose")
+      .select(
+        "item_id, tipo, descripcion, unidad, cantidad, precio_unitario, material_id, consumo, consumo_unidad, presupuesto_id, usar_cotizado, orden"
+      )
+      .in("item_id", itemIds)
+      .order("orden"),
+    supabase
+      .from("tarea_desglose")
+      .select("tarea_id, material_id, precio_unitario")
+      .in(
+        "tarea_id",
+        aArmar.map((a) => a.tarea)
+      ),
+  ]);
+  if (alLeerMateriales) return alLeerMateriales.message;
+  if (alLeerDesgloses) return alLeerDesgloses.message;
+  if (alLeerModelos) return alLeerModelos.message;
+
+  const catalogo = [...(materiales ?? [])];
+  const buscar = (pieza: string) => {
+    const n = normal(pieza);
+    const exacto = catalogo.find((m) => normal(m.nombre) === n);
+    if (exacto) return exacto;
+    const empiezan = catalogo.filter((m) => normal(m.nombre).startsWith(n + " "));
+    return empiezan.length === 1 ? empiezan[0] : null;
+  };
+
+  // Las piezas que se usan y no están en el catálogo, se crean.
+  const usadas = [...new Set(aArmar.flatMap((a) => a.piezas.map((p) => p.nombre)))];
+  const faltan = usadas.filter((p) => !buscar(p));
+  if (faltan.length > 0) {
+    const { data: creados } = await supabase
+      .from("materiales")
+      .insert(faltan.map((nombre) => ({ nombre, unidad: "un" })))
+      .select("id, nombre, unidad");
+    catalogo.push(...(creados ?? []));
+  }
+
+  const materialDe = new Map(usadas.map((p) => [p, buscar(p)] as const));
+  // Lo que es del armado en un desglose: una pieza, por su material o por su
+  // nombre.
+  const idsDelArmado = new Set(
+    PIEZAS_DE_ARMADO.map(buscar)
+      .filter((m) => m !== null)
+      .map((m) => m.id)
+  );
+  const nombresDelArmado = new Set([
+    ...PIEZAS_DE_ARMADO.map(normal),
+    ...catalogo.filter((m) => idsDelArmado.has(m.id)).map((m) => normal(m.nombre)),
+  ]);
+  type Leido = NonNullable<typeof desgloses>[number];
+  const esDelArmado = (r: Leido) =>
+    r.tipo === "Materiales" &&
+    ((r.material_id !== null && idsDelArmado.has(r.material_id)) || nombresDelArmado.has(normal(r.descripcion)));
+
+  // El precio de una pieza nueva en la tarea: el de su composición en el
+  // catálogo o el último con que se computó en alguna obra.
+  const conMaterial = [...materialDe.values()].filter((m) => m !== null).map((m) => m.id);
+  const { data: precios } = conMaterial.length
+    ? await supabase
+        .from("computo_item_desglose")
+        .select("material_id, precio_unitario")
+        .in("material_id", conMaterial)
+        .gt("precio_unitario", 0)
+        .order("creado_en", { ascending: false })
+    : { data: [] as { material_id: string | null; precio_unitario: number }[] };
+  const precioDe = (tarea: string, materialId: string | undefined) => {
+    if (!materialId) return 0;
+    const delModelo = (modelos ?? []).find((m) => m.tarea_id === tarea && m.material_id === materialId);
+    if (delModelo && Number(delModelo.precio_unitario) > 0) return Number(delModelo.precio_unitario);
+    const ultimo = (precios ?? []).find((p) => p.material_id === materialId);
+    return ultimo ? Number(ultimo.precio_unitario) : 0;
+  };
+
+  const firma = (r: { descripcion: string; materialId: string | null; cantidad: number }) =>
+    `${r.materialId ?? normal(r.descripcion)}|${Math.round(r.cantidad * 10000)}`;
+
+  for (const a of aArmar) {
+    const itemId = itemDe.get(a.tarea)!;
+    const suyos = (desgloses ?? []).filter((r) => r.item_id === itemId);
+    const viejos = suyos.filter(esDelArmado);
+
+    const nuevos: RenglonParaGuardar[] = a.piezas.map((p) => {
+      const material = materialDe.get(p.nombre) ?? null;
+      const descripcion = material?.nombre ?? p.nombre;
+      const previo = viejos.find((v) =>
+        material ? v.material_id === material.id : normal(v.descripcion) === normal(descripcion)
+      );
+      return {
+        tipo: "Materiales",
+        descripcion,
+        unidad: previo?.unidad ?? material?.unidad ?? "un",
+        cantidad: Math.round((p.cantidad / a.bocas) * 10000) / 10000,
+        precio: previo ? Number(previo.precio_unitario) : precioDe(a.tarea, material?.id),
+        materialId: material?.id ?? null,
+        presupuestoId: previo?.presupuesto_id ?? null,
+        cotizar: Boolean(previo?.presupuesto_id),
+        usarCotizado: previo?.usar_cotizado ?? false,
+      };
+    });
+
+    const antes = viejos
+      .map((v) => firma({ descripcion: v.descripcion, materialId: v.material_id, cantidad: Number(v.cantidad) }))
+      .sort()
+      .join(",");
+    const despues = nuevos
+      .map((n) => firma({ descripcion: n.descripcion, materialId: n.materialId ?? null, cantidad: n.cantidad }))
+      .sort()
+      .join(",");
+    if (antes === despues) continue;
+
+    // El armado va donde estaba el de antes; si no había, primero.
+    const renglones: RenglonParaGuardar[] = [];
+    let puesto = false;
+    for (const r of suyos) {
+      if (esDelArmado(r)) {
+        if (!puesto) renglones.push(...nuevos);
+        puesto = true;
+        continue;
+      }
+      renglones.push({
+        tipo: r.tipo,
+        descripcion: r.descripcion,
+        unidad: r.unidad,
+        cantidad: Number(r.cantidad),
+        precio: Number(r.precio_unitario),
+        materialId: r.material_id,
+        consumo: r.consumo === null ? null : Number(r.consumo),
+        consumoUnidad: r.consumo_unidad,
+        presupuestoId: r.presupuesto_id,
+        cotizar: r.presupuesto_id !== null,
+        usarCotizado: r.usar_cotizado,
+      });
+    }
+    if (!puesto) renglones.unshift(...nuevos);
+
+    const { error } = await guardarDesgloseDe(itemId, renglones, false);
+    if (error) return error;
+  }
+  return null;
 }
 
 /**

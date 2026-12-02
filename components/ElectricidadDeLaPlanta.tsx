@@ -23,7 +23,14 @@ import type { Punto } from "@/lib/planta-dibujo";
 import {
   ALTURAS_DE_BOCA,
   CAJAS,
+  LUGARES,
+  MODULOS,
+  armadoDe,
+  armadosEnLista,
   contarBocas,
+  modulosDelSimbolo,
+  moduloDe,
+  sumarArmados,
   nBocas,
   puntoDeBoca,
   simboloDe,
@@ -33,6 +40,7 @@ import {
   type Boca,
   type BocaEnMuro,
   type Caja,
+  type Modulo,
   type Simbolo,
 } from "@/lib/planta-electricidad";
 
@@ -45,7 +53,7 @@ const ELEGIDA = "#2563eb";
 export type TareaDeBoca = { id: string; nombre: string; rubro: string; unidad: string };
 
 /** Con qué sale la próxima boca. */
-export type MoldeDeBoca = { tarea: string | null; caja: Caja; altura: number; simbolo: Simbolo };
+export type MoldeDeBoca = { tarea: string | null; caja: Caja; altura: number; simbolo: Simbolo; modulos: Modulo[] };
 
 /** Dónde se dibuja cada boca en muro: el punto de su cara y hacia dónde mira. */
 export type PosicionDeBoca = { punto: Punto; normal: Punto; direccion: Punto };
@@ -569,10 +577,10 @@ export function CotasDeBoca({
 function SinTareas() {
   return (
     <p style={nota}>
-      No hay tareas de Instalación Eléctrica por unidad en el catálogo. Creá una por armado —
-      &quot;Boca de tomacorriente doble · Siglo XXII&quot;— desde el cómputo, con «+ Crear tarea
-      nueva», y cargale su composición: caja, bastidor, módulos, tapa y mano de obra. Mientras
-      tanto, las bocas quedan a definir.
+      No hay tareas de Instalación Eléctrica por unidad en el catálogo. Creá «Boca de electricidad»
+      y «Toma de electricidad» desde el cómputo, con «+ Crear tarea nueva», y cargales su
+      composición: caño, cable, mano de obra. La caja, el bastidor, los módulos y la tapa los pone
+      cada caja. Mientras tanto, las bocas quedan a definir.
     </p>
   );
 }
@@ -595,6 +603,69 @@ function AlturasRapidas({ valor, alCambiar }: { valor: number; alCambiar: (altur
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Lo que va en el bastidor de una caja: los módulos en orden, con un lugar por
+ * cada uno que le entra, y los botones para sumar. Abajo, lo que lleva entera
+ * —es lo que va al desglose de su tarea—.
+ */
+function ModulosDeLaCaja({
+  boca,
+  alCambiar,
+}: {
+  boca: { caja: Caja; simbolo: Simbolo; modulos: Modulo[] };
+  alCambiar: (modulos: Modulo[]) => void;
+}) {
+  const lugares = LUGARES[boca.caja];
+  const lleno = boca.modulos.length >= lugares;
+  const piezas = armadoDe({ ...boca, en: "muro" } as Boca);
+  const cuantas = new Map<string, number>();
+  for (const p of piezas) cuantas.set(p, (cuantas.get(p) ?? 0) + 1);
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${lugares}, minmax(0, 1fr))`, gap: 4 }}>
+        {Array.from({ length: lugares }, (_, i) => {
+          const m = boca.modulos[i];
+          return m ? (
+            <button
+              key={i}
+              type="button"
+              title={`Sacar: ${moduloDe(m).nombre}`}
+              onClick={() => alCambiar(boca.modulos.filter((_, j) => j !== i))}
+              style={lugarOcupado}
+            >
+              <span>{moduloDe(m).corto}</span>
+              <span aria-hidden style={{ color: "#b4532a" }}>×</span>
+            </button>
+          ) : (
+            <span key={i} style={lugarLibre}>
+              libre
+            </span>
+          );
+        })}
+      </div>
+      <div style={alturas}>
+        {MODULOS.map((m) => (
+          <button
+            key={m.valor}
+            type="button"
+            disabled={lleno}
+            onClick={() => alCambiar([...boca.modulos, m.valor])}
+            title={lleno ? `La caja ${boca.caja} lleva hasta ${lugares} módulos` : `Sumar: ${m.nombre}`}
+            style={lleno ? { ...alturaBoton, opacity: 0.45, cursor: "default" } : alturaBoton}
+          >
+            + {m.nombre}
+          </button>
+        ))}
+      </div>
+      {piezas.length > 0 && (
+        <p style={nota}>
+          {Array.from(cuantas, ([p, n]) => (n > 1 ? `${n} × ${p}` : p)).join(" · ")}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -679,6 +750,7 @@ export function OpcionesDeBoca({
               simbolo,
               altura: en === "muro" ? simboloDe(simbolo).altura : molde.altura,
               tarea: tareaDelSimbolo(simbolo, bocas, tareas),
+              modulos: modulosDelSimbolo(simbolo, molde.caja),
             })
           }
         />
@@ -695,7 +767,11 @@ export function OpcionesDeBoca({
         {en === "muro" && (
           <>
             <Fila icono="tipo" nombre="Caja">
-              <Desplegable valor={molde.caja} opciones={CAJAS_EN_LISTA} alCambiar={(caja) => alCambiar({ ...molde, caja })} />
+              <Desplegable
+                valor={molde.caja}
+                opciones={CAJAS_EN_LISTA}
+                alCambiar={(caja) => alCambiar({ ...molde, caja, modulos: molde.modulos.slice(0, LUGARES[caja]) })}
+              />
             </Fila>
             <Fila icono="altura" nombre="Altura al eje">
               <CampoNumero
@@ -716,6 +792,11 @@ export function OpcionesDeBoca({
           </p>
         )}
       </Seccion>
+      {en === "muro" && molde.simbolo !== "tablero" && (
+        <Seccion titulo="Armado · Cambre">
+          <ModulosDeLaCaja boca={molde} alCambiar={(modulos) => alCambiar({ ...molde, modulos })} />
+        </Seccion>
+      )}
       {tareas.length === 0 && <SinTareas />}
     </>
   );
@@ -739,7 +820,7 @@ export function FichaDeBoca({
   alturaDelCentro: string | null;
   /** Cuántas otras bocas de su símbolo no tienen tarea. */
   otrasSinTarea: number;
-  alCambiar: (cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo">>) => void;
+  alCambiar: (cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos">>) => void;
   alPonerATodas: () => void;
   alBorrar: () => void;
 }) {
@@ -757,6 +838,8 @@ export function FichaDeBoca({
         ? { altura: simboloDe(nuevo).altura }
         : {}),
       ...(boca.tarea === null ? { tarea: tareaDelSimbolo(nuevo, bocas, tareas) } : {}),
+      // Lo que lleva sigue a lo que es: una toma que pasa a llave, su tecla.
+      ...(boca.en === "muro" ? { modulos: modulosDelSimbolo(nuevo, boca.caja) } : {}),
     });
   return (
     <>
@@ -808,6 +891,11 @@ export function FichaDeBoca({
           alturaDelCentro && <p style={nota}>{boca.simbolo === "piso" ? "Va al piso terminado." : alturaDelCentro}</p>
         )}
       </Seccion>
+      {boca.en === "muro" && boca.simbolo !== "tablero" && (
+        <Seccion titulo="Armado · Cambre">
+          <ModulosDeLaCaja boca={boca} alCambiar={(modulos) => alCambiar({ modulos })} />
+        </Seccion>
+      )}
     </>
   );
 }
@@ -831,6 +919,11 @@ export function MedidasDeElectricidad({
     return <p style={nota}>Todavía no hay bocas. Ponelas con Caja en muro y Centro.</p>;
   }
   const total = bocas.length;
+  // Las piezas de todas las cajas de la planta, por los pisos que es.
+  const piezas = new Map<string, number>();
+  for (const a of armadosEnLista(sumarArmados(bocas, pisos, new Map()))) {
+    for (const p of a.piezas) piezas.set(p.nombre, (piezas.get(p.nombre) ?? 0) + p.cantidad);
+  }
   return (
     <div style={{ display: "grid", gap: 6 }}>
       {grupos.map((g) => (
@@ -855,9 +948,23 @@ export function MedidasDeElectricidad({
         </div>
       ))}
       <p style={nota}>
-        {nBocas(total)} en la planta{pisos > 1 ? `, × ${pisos} pisos = ${nBocas(total * pisos)}` : ""}. Las piezas
-        de cada armado salen de la composición de su tarea, en el Listado de materiales del cómputo.
+        {nBocas(total)} en la planta{pisos > 1 ? `, × ${pisos} pisos = ${nBocas(total * pisos)}` : ""}.
       </p>
+      {piezas.size > 0 && (
+        <>
+          <span style={{ ...detalle, marginTop: 4, fontWeight: 600, color: "#555555" }}>Lo que llevan las cajas</span>
+          {Array.from(piezas, ([nombre, n]) => (
+            <div key={nombre} style={{ ...renglon, gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+              <span>{nombre}</span>
+              <span style={cuanto}>{n} u</span>
+            </div>
+          ))}
+          <p style={nota}>
+            Al pasar al cómputo van al desglose de la tarea de cada caja, por unidad; el resto de su composición queda
+            como está.
+          </p>
+        </>
+      )}
     </div>
   );
 }
@@ -905,6 +1012,30 @@ const simboloBoton = {
 };
 const simboloElegido = { ...simboloBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
 const detalle = { display: "block", fontSize: 11, color: "#888888" };
+const lugarOcupado = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 4,
+  minWidth: 0,
+  padding: "4px 6px",
+  border: `1px solid ${ELECTRICIDAD}`,
+  borderRadius: 4,
+  background: "#fff1ec",
+  color: "#9a2a10",
+  fontSize: 11,
+  cursor: "pointer",
+};
+const lugarLibre = {
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+  padding: "4px 6px",
+  border: "1px dashed #d4d4d4",
+  borderRadius: 4,
+  color: "#aaaaaa",
+  fontSize: 11,
+};
 const campoDeCota = {
   width: "100%",
   height: "100%",
