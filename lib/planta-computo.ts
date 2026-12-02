@@ -26,6 +26,7 @@ import { cantidadEnUnidad, esPorMetro, esPorUnidad, queMide } from "@/lib/avance
 import { cantidadDeElemento, type Forma } from "@/lib/medicion";
 import { nombreDePiso, type Piso } from "@/lib/pisos";
 import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
+import { contarBocas } from "@/lib/planta-electricidad";
 import { medirEstructura } from "@/lib/planta-estructura";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import { cuantoDeBanquina, cuantoDelRevestimiento, medirCaras, type FilaDeCapa } from "@/lib/planta-trazo";
@@ -74,6 +75,8 @@ export type Pendientes = {
   piezasSinTarea: number;
   /** Piezas metálicas: se cotizan en kg, y el plano todavía no da el peso. */
   metalicas: number;
+  /** Bocas de electricidad sin tarea: chicotes que todavía no se sabe qué son. */
+  bocasADefinir: number;
 };
 
 export type LoDelPlano = {
@@ -97,6 +100,7 @@ const ETIQUETAS = {
   pisos: "Pisos",
   cielorrasos: "Cielorrasos",
   banquinas: "Banquinas",
+  bocas: "Bocas",
 } as const;
 
 const alCentimetro = (n: number) => Math.round(n * 100) / 100;
@@ -183,6 +187,7 @@ export function delPlano(
     sinCielorraso: 0,
     piezasSinTarea: 0,
     metalicas: 0,
+    bocasADefinir: 0,
   };
 
   // El lugar de cada piso en el edificio, para ordenar los renglones.
@@ -430,6 +435,26 @@ export function delPlano(
           if (cantidad <= 0) continue;
           renglones.push({ tareaId, nivel, etiqueta: tipo.nombre, ...elemento, cantidad, orden });
         }
+      }
+
+      // Las bocas de electricidad, por tarea: "Boca de tomacorriente doble ·
+      // 2.º piso · Bocas · 14 u". La tarea es el armado, y su composición
+      // lleva las piezas al Listado de materiales. Las que no tienen tarea
+      // son "a definir": no se pasan, se cuentan en los pendientes.
+      for (const grupo of contarBocas(planta.dibujo.electricidad.bocas)) {
+        if (grupo.tarea === null) {
+          pendientes.bocasADefinir += grupo.total * unidades;
+          continue;
+        }
+        const unidad = unidadDe(grupo.tarea);
+        if (unidad === null || !esPorUnidad(unidad)) {
+          noSeMiden.set(grupo.tarea, unidad);
+          continue;
+        }
+        const elemento = { forma: "directo" as const, a: null, b: null, c: grupo.total, unidades };
+        const cantidad = cantidadDeElemento(elemento);
+        if (cantidad <= 0) continue;
+        renglones.push({ tareaId: grupo.tarea, nivel, etiqueta: ETIQUETAS.bocas, ...elemento, cantidad, orden });
       }
     }
   });

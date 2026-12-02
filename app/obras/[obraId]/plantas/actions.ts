@@ -160,7 +160,7 @@ export async function guardarPlanta(
   slug: string,
   plantaId: string,
   datos: PlantaParaGuardar
-): Promise<Resultado> {
+): Promise<Resultado & { aviso?: string }> {
   const nombre = String(datos.nombre ?? "").trim();
   const altura = alturaValida(datos.altura);
   const repeticiones = repeticionesValidas(datos.repeticiones);
@@ -170,6 +170,7 @@ export async function guardarPlanta(
   if (repeticiones === null) return { error: "Los pisos iguales tienen que ser un número entero, de 1 en adelante." };
 
   const supabase = await createClient();
+  const dibujo = leerDibujo(datos.dibujo);
 
   const { data, error } = await supabase
     .from("plantas")
@@ -178,16 +179,44 @@ export async function guardarPlanta(
       altura,
       repeticiones,
       escala: leerEscala(datos.escala) as Json,
-      dibujo: leerDibujo(datos.dibujo) as unknown as Json,
+      dibujo: dibujo as unknown as Json,
     })
     .eq("id", plantaId)
-    .select("id");
+    .select("id, obra_id");
 
   if (error) return { error: error.message };
   if (noTocoNada(data)) return { error: sinPermisoPara("modificar esta planta") };
 
   revalidatePath("/", "layout");
+
+  // Las bocas de electricidad van solas al cómputo (pedido del usuario: "si
+  // creo un tomacorriente, debería ver el rubro con su tarea"). Sólo ellas:
+  // lo demás del plano sigue pasando con el botón. Si esta planta no tiene
+  // bocas, igual hay que pasar cuando el cómputo tiene bocas del plano: se
+  // pudo haber borrado la última.
+  const obraId = data[0].obra_id;
+  if (dibujo.electricidad.bocas.length > 0 || (await tieneBocasDelPlano(obraId))) {
+    const pase = await pasarAlComputo(slug, obraId, true);
+    if (pase.error) {
+      return { aviso: `La planta se guardó, pero las bocas no llegaron al cómputo: ${pase.error}` };
+    }
+  }
   return {};
+}
+
+/** Si el cómputo de la obra tiene renglones de bocas que vinieron del plano. */
+async function tieneBocasDelPlano(obraId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("computo_item_medicion")
+    .select("id, computo_items!inner(obra_id)")
+    .eq("origen", "plano")
+    .eq("etiqueta", "Bocas")
+    .eq("computo_items.obra_id", obraId)
+    .limit(1);
+  // Ante la duda, se pasa: rehacer el pase de las bocas no rompe nada.
+  if (error) return true;
+  return (data ?? []).length > 0;
 }
 
 /**
@@ -485,13 +514,21 @@ const TANDA = 80;
  */
 export async function pasarAlComputo(
   slug: string,
-  obraId: string
+  obraId: string,
+  /**
+   * Sólo las bocas de electricidad: es lo que se pasa solo al guardar una
+   * planta (`guardarPlanta`). Lo demás sigue esperando el botón.
+   */
+  soloBocas = false
 ): Promise<Resultado & { tareas?: number; agregadas?: number }> {
   const resultado = await getPase(obraId);
   if ("error" in resultado) return { error: resultado.error };
   const { pase } = resultado;
 
-  const lineas = pase.lineas.filter((l) => l.cambia || Math.abs(l.hoy - l.queda) > 0.0005);
+  const deBocas = new Set(pase.deBocas);
+  const lineas = pase.lineas
+    .filter((l) => !soloBocas || deBocas.has(l.tareaId))
+    .filter((l) => l.cambia || Math.abs(l.hoy - l.queda) > 0.0005);
   if (lineas.length === 0) return { tareas: 0, agregadas: 0 };
 
   const supabase = await createClient();

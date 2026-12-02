@@ -27,6 +27,27 @@ import {
   SelectorDeTarea,
 } from "@/components/PanelPropiedades";
 import { queMide } from "@/lib/avance-del-plano";
+import {
+  BocasEnElPlano,
+  CotasDeBoca,
+  escalonesDeBocas,
+  type CajaParaEscalonar,
+  FichaDeBoca,
+  MedidasDeElectricidad,
+  type MoldeDeBoca,
+  OpcionesDeBoca,
+  posicionesDeBocas,
+  SimboloDeBoca,
+} from "@/components/ElectricidadDeLaPlanta";
+import {
+  ALTURA_INICIAL,
+  SIMBOLO_INICIAL,
+  cajaDe,
+  puntoDeBoca,
+  tareasDeBoca,
+  type Boca,
+  type BocaEnMuro,
+} from "@/lib/planta-electricidad";
 import { tieneCapasDeAntes } from "@/lib/capas-al-dibujo";
 import {
   type PiezaDeCapa,
@@ -120,6 +141,9 @@ import {
 import {
   type Guia,
   aberturasEnSuLugar,
+  arranqueDe,
+  bocasEnSuLugar,
+  tramoLibreDeCara,
   adentro,
   ajustar,
   carasDeCuerpo,
@@ -172,7 +196,9 @@ type Herramienta =
   | "columna"
   | "viga"
   | "tabique"
-  | "losa";
+  | "losa"
+  | "boca"
+  | "centro";
 
 /**
  * Qué se está dibujando: la arquitectura —muros, ambientes, aberturas— o la
@@ -180,7 +206,7 @@ type Herramienta =
  * que cambia es qué herramientas hay y qué se deja tocar. Lo del otro modo se
  * ve atenuado: la estructura se dibuja mirando los muros.
  */
-type Modo = "arquitectura" | "estructura";
+type Modo = "arquitectura" | "estructura" | "electricidad";
 
 /**
  * Lo que se puede ocultar del plano mientras se dibuja: el PDF de fondo y cada
@@ -196,6 +222,7 @@ const CAPAS_DE_VISTA: { valor: CapaDeVista; nombre: string }[] = [
   { valor: "banquinas", nombre: "Banquinas" },
   { valor: "bunas", nombre: "Buñas" },
   { valor: "estructura", nombre: "Estructura" },
+  { valor: "electricidad", nombre: "Electricidad" },
   { valor: "cotas", nombre: "Cotas" },
 ];
 
@@ -226,7 +253,7 @@ type Seleccion = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
-  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna";
+  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca";
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
@@ -276,6 +303,9 @@ type Agarre =
   // la agarró: lo que se pega a las esquinas es ese punto, no el puntero.
   | { tipo: "columna"; id: string; corrida: Punto }
   | { tipo: "abertura"; id: string }
+  // Una boca de electricidad: la de muro se desliza sobre su muro y puede
+  // pasar a la otra cara; el centro va adonde se lo lleve.
+  | { tipo: "boca"; id: string }
   // Una punta de un tramo de capa: se corre a lo largo de su cara.
   | { tipo: "puntaDeCapa"; capaId: string; tramo: number; fin: "desde" | "hasta"; cara: Cara }
   // Una esquina de una abertura: la abertura se desliza igual, pero la que se
@@ -385,6 +415,15 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     // edificio es el mejor punto guía que hay.
     { valor: "guia", nombre: "Punto guía" },
   ],
+  // Las bocas: la caja en muro se pone como una abertura, con un clic sobre
+  // la cara; el centro, con un clic en el techo del ambiente.
+  electricidad: [
+    { valor: "seleccionar", nombre: "Seleccionar" },
+    { valor: "mover", nombre: "Mover" },
+    { valor: "boca", nombre: "Caja en muro" },
+    { valor: "centro", nombre: "Centro" },
+    { valor: "medir", nombre: "Medir" },
+  ],
 };
 
 /** Una capa de terminación que se puede elegir: una tarea del catálogo del
@@ -485,7 +524,8 @@ export default function EditorPlanta({
       escala: unknown;
       dibujo: unknown;
     }
-  ) => Promise<{ error?: string }>;
+    /** `aviso`: se guardó, pero algo que va detrás —las bocas al cómputo— no. */
+  ) => Promise<{ error?: string; aviso?: string }>;
   eliminar: (formData: FormData) => void;
   /** Las tareas del catálogo del cómputo que sirven de capa: las de m². */
   capasDisponibles: CapaDisponible[];
@@ -596,6 +636,28 @@ export default function EditorPlanta({
     espesor: LOSA_INICIAL.espesor,
     tarea: tareaSugerida(tiposDeMuro, "losas"),
   }));
+  /** Las tareas que puede llevar una boca: las de Instalación Eléctrica por unidad. */
+  const tareasDeLaBoca = useMemo(() => tareasDeBoca(tareasDelCatalogo), [tareasDelCatalogo]);
+  // Con qué sale la próxima caja y el próximo centro. La tarea queda puesta
+  // para las que siguen, como el tipo de muro: casi siempre se ponen varias
+  // iguales seguidas.
+  const [moldeDeBoca, setMoldeDeBoca] = useState<MoldeDeBoca>({
+    tarea: null,
+    caja: "rectangular",
+    altura: ALTURA_INICIAL,
+    simbolo: SIMBOLO_INICIAL.muro,
+  });
+  const [moldeDeCentro, setMoldeDeCentro] = useState<MoldeDeBoca>({
+    tarea: null,
+    caja: "rectangular",
+    altura: ALTURA_INICIAL,
+    simbolo: SIMBOLO_INICIAL.techo,
+  });
+  /** La última caja que se puso con la herramienta: sus cotas quedan a mano
+   *  para corregirlas sin cambiar de herramienta. */
+  const [recienPuesta, setRecienPuesta] = useState<string | null>(null);
+  /** Dónde caería la caja si se hiciera clic ahora. */
+  const [fantasmaDeBoca, setFantasmaDeBoca] = useState<{ muroId: string; t: number; lado: 1 | -1 } | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
   const [tamano, setTamano] = useState<{ w: number; h: number } | null>(null);
 
@@ -1072,6 +1134,7 @@ export default function EditorPlanta({
         return ahora;
       });
     }
+    setRecienPuesta(null);
     // Una herramienta de dibujar muestra sus opciones, no lo que estaba elegido.
     if (h !== "seleccionar" && h !== "mover") setSeleccion(null);
     // Las que traen opciones —el espesor del muro, la sección de la viga— las
@@ -1082,6 +1145,7 @@ export default function EditorPlanta({
     setPunteroDeCapa(null);
     setCursor(null);
     setFantasma(null);
+    setFantasmaDeBoca(null);
     setGuias([]);
     setMedicion(null);
     if (h !== "copiar") setCopiado(null);
@@ -1220,6 +1284,87 @@ export default function EditorPlanta({
     estructura.vigas.filter((v) => v.material === moldeDeViga.material)
   );
   const proximaLosa = nombreQueSigue("L", estructura.losas);
+
+  // ---- La electricidad ------------------------------------------------------
+
+  /** El trazo con las bocas cambiadas. */
+  const conBocas = (bocas: Boca[]): Trazo => ({
+    escala,
+    dibujo: { ...dibujo, electricidad: { ...dibujo.electricidad, bocas } },
+  });
+
+  /**
+   * Las bocas, con los muros como quedaron: una caja no se corre porque su
+   * muro se estire (`bocasEnSuLugar`). `de` es el dibujo de antes del cambio;
+   * `quieto`, el muro que se movió entero, cuyas bocas van con él.
+   */
+  const electricidadConMuros = (de: Dibujo, muros: Muro[], quieto?: string) => ({
+    ...de.electricidad,
+    bocas: bocasEnSuLugar(de.electricidad.bocas, de.muros, muros, mpp, u, quieto),
+  });
+
+  /**
+   * Dónde queda una caja sobre su muro, `t`, pegada al eje de otra caja del
+   * mismo muro si pasa cerca: una toma bajo una llave queda a plomo con ella.
+   * Cuentan las de las dos caras —la de espalda, en el ambiente de al lado,
+   * también se alinea—. `excepto` es la que se está moviendo.
+   */
+  const alineadaConOtras = (muro: Pick<Muro, "id" | "a" | "b">, t: number, excepto?: string) => {
+    const largo = distancia(muro.a, muro.b);
+    if (!(largo > 0)) return t;
+    let mejor = t;
+    let cerca = IMAN_DE_CAJA * u;
+    for (const b of dibujo.electricidad.bocas) {
+      if (b.en !== "muro" || b.muroId !== muro.id || b.id === excepto) continue;
+      const lejos = Math.abs(b.t - t) * largo;
+      if (lejos < cerca) {
+        cerca = lejos;
+        mejor = b.t;
+      }
+    }
+    return mejor;
+  };
+
+  /** Pone una caja sobre la cara del muro que está debajo del puntero. */
+  const colocarBoca = (p: Punto) => {
+    const muro = muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u);
+    if (!muro) return;
+    const boca: BocaEnMuro = {
+      id: crypto.randomUUID(),
+      en: "muro",
+      muroId: muro.id,
+      t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(moldeDeBoca).ancho, mpp)),
+      lado: ladoDe(p, muro),
+      altura: moldeDeBoca.altura,
+      caja: moldeDeBoca.caja,
+      simbolo: moldeDeBoca.simbolo,
+      tarea: moldeDeBoca.tarea,
+    };
+    cambiar(conBocas([...dibujo.electricidad.bocas, boca]));
+    setRecienPuesta(boca.id);
+  };
+
+  const colocarCentro = (p: Punto) =>
+    cambiar(
+      conBocas([...dibujo.electricidad.bocas, { id: crypto.randomUUID(), en: "techo", p, simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }])
+    );
+
+  const cambiarBoca = (
+    id: string,
+    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "t">>
+  ) =>
+    cambiar(
+      conBocas(
+        dibujo.electricidad.bocas.map((b): Boca => {
+          if (b.id !== id) return b;
+          if (b.en === "techo") {
+            const { tarea = b.tarea, simbolo = b.simbolo } = cambios;
+            return { ...b, tarea, simbolo };
+          }
+          return { ...b, ...cambios };
+        })
+      )
+    );
 
   const colocarColumna = (p: Punto) => {
     const { ancho, profundidad, ancla, giro, material, perfil, tarea } = moldeDeColumna;
@@ -1414,6 +1559,11 @@ export default function EditorPlanta({
       setSeleccion(null);
       return;
     }
+    if (tipo === "boca") {
+      cambiar(conBocas(dibujo.electricidad.bocas.filter((b) => b.id !== id)));
+      setSeleccion(null);
+      return;
+    }
     if (tipo === "columna" || tipo === "viga" || tipo === "losa") {
       agregarAEstructura({
         columnas: estructura.columnas.filter((c) => c.id !== id),
@@ -1433,6 +1583,11 @@ export default function EditorPlanta({
               // Las aberturas del muro se van con él: sin muro no están en
               // ningún lado.
               aberturas: dibujo.aberturas.filter((a) => a.muroId !== id),
+              // Lo mismo sus bocas de electricidad.
+              electricidad: {
+                ...dibujo.electricidad,
+                bocas: dibujo.electricidad.bocas.filter((b) => b.en !== "muro" || b.muroId !== id),
+              },
               // Y las capas de sus caras: la clave empieza por el muro.
               caras: sinLasCaras((clave) => clave.startsWith(`${id}|`)),
             }
@@ -2590,6 +2745,7 @@ export default function EditorPlanta({
           ...dibujo,
           muros,
           aberturas: aberturasEnSuLugar(dibujo.aberturas, dibujo.muros, muros, mpp, u),
+          electricidad: electricidadConMuros(dibujo, muros),
         },
       });
       return;
@@ -2609,6 +2765,16 @@ export default function EditorPlanta({
 
     if (herramienta === "columna") {
       colocarColumna(ajustarAlDibujar(aPlano(e)).punto);
+      return;
+    }
+
+    if (herramienta === "boca") {
+      colocarBoca(aPlano(e));
+      return;
+    }
+
+    if (herramienta === "centro") {
+      colocarCentro(ajustarAlDibujar(aPlano(e)).punto);
       return;
     }
 
@@ -2783,6 +2949,7 @@ export default function EditorPlanta({
             aberturas: enSuLugar.map((ab, i) =>
               ab.muroId === muro.id ? base.aberturas[i] : ab
             ),
+            electricidad: electricidadConMuros(base, muros, muro.id),
           },
         });
         setSucio(true);
@@ -2895,6 +3062,40 @@ export default function EditorPlanta({
           dibujo: {
             ...dibujo,
             aberturas: dibujo.aberturas.map((a) => (a.id === abertura.id ? { ...a, t } : a)),
+          },
+        });
+        setSucio(true);
+        return;
+      }
+
+      if (agarrado.tipo === "boca") {
+        const boca = dibujo.electricidad.bocas.find((b) => b.id === agarrado.id);
+        if (!boca) return;
+        let movida: Boca;
+        if (boca.en === "techo") {
+          // El centro se pega a lo que tenga cerca, como un punto que se marca.
+          const ajuste = ajustarAlDibujar(aPlano(e));
+          setGuias(ajuste.guias);
+          movida = { ...boca, p: ajuste.punto };
+        } else {
+          // La caja va por su muro, y de la cara de donde esté el puntero.
+          const muro = murosPorSuCuerpo.find((m) => m.id === boca.muroId);
+          if (!muro) return;
+          const p = aPlano(e);
+          movida = {
+            ...boca,
+            t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(boca).ancho, mpp), boca.id),
+            lado: ladoDe(p, muro),
+          };
+        }
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            electricidad: {
+              ...dibujo.electricidad,
+              bocas: dibujo.electricidad.bocas.map((b) => (b.id === boca.id ? movida : b)),
+            },
           },
         });
         setSucio(true);
@@ -3096,6 +3297,7 @@ export default function EditorPlanta({
             ...dibujo,
             muros,
             aberturas: aberturasEnSuLugar(alEmpezar.aberturas, alEmpezar.muros, muros, mpp, u),
+            electricidad: electricidadConMuros(alEmpezar, muros),
           },
         });
         agarrado.desde = destino;
@@ -3137,6 +3339,7 @@ export default function EditorPlanta({
       herramienta === "ambiente" ||
       herramienta === "medir" ||
       herramienta === "columna" ||
+      herramienta === "centro" ||
       herramienta === "viga" ||
       herramienta === "tabique" ||
       herramienta === "losa" ||
@@ -3146,6 +3349,18 @@ export default function EditorPlanta({
       const ajuste = ajustarAlDibujar(aPlano(e));
       setCursor(ajuste);
       setGuias(ajuste.guias);
+    } else if (herramienta === "boca") {
+      const p = aPlano(e);
+      const muro = muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u);
+      setFantasmaDeBoca(
+        muro
+          ? {
+              muroId: muro.id,
+              t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(moldeDeBoca).ancho, mpp)),
+              lado: ladoDe(p, muro),
+            }
+          : null
+      );
     } else if (herramienta === "capa") {
       setPunteroDeCapa(aPlano(e));
     } else if (herramienta === "cortar") {
@@ -3323,6 +3538,16 @@ export default function EditorPlanta({
             ? { ...ab, t: ab.t / dondeCorta }
             : { ...ab, muroId: segundo.id, t: (ab.t - dondeCorta) / (1 - dondeCorta) };
         }),
+        // Lo mismo las bocas: cada una a la mitad donde estaba.
+        electricidad: {
+          ...dibujo.electricidad,
+          bocas: dibujo.electricidad.bocas.map((b) => {
+            if (b.en !== "muro" || b.muroId !== m.id) return b;
+            return b.t <= dondeCorta
+              ? { ...b, t: b.t / dondeCorta }
+              : { ...b, muroId: segundo.id, t: (b.t - dondeCorta) / (1 - dondeCorta) };
+          }),
+        },
       },
     });
   };
@@ -3427,6 +3652,7 @@ export default function EditorPlanta({
         ...dibujo,
         muros,
         aberturas: enSuLugar.map((ab, i) => (ab.muroId === muro.id ? dibujo.aberturas[i] : ab)),
+        electricidad: electricidadConMuros(dibujo, muros, muro.id),
       },
     });
   };
@@ -3509,7 +3735,8 @@ export default function EditorPlanta({
       if (resultado.error) {
         setError(resultado.error);
       } else {
-        setError(null);
+        // Guardada está: el aviso dice lo que no llegó, sin dejarla sucia.
+        setError(resultado.aviso ?? null);
         setSucio(false);
       }
     });
@@ -3910,7 +4137,8 @@ export default function EditorPlanta({
     herramienta === "banquina";
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
   // mismo imán: el guía se clava en la esquina exacta.
-  const marcando = dibujando || herramienta === "columna" || herramienta === "guia";
+  const marcando =
+    dibujando || herramienta === "columna" || herramienta === "centro" || herramienta === "guia";
   // Las figuras sólo se dejan tocar con Seleccionar: dibujando, un clic sobre
   // un muro es un punto nuevo que se le pega, no una selección. Y sólo las del
   // modo en que se está: las del otro se ven, pero no se tocan.
@@ -3921,6 +4149,89 @@ export default function EditorPlanta({
   const tocableDelCielorraso = enElPlano ? "auto" : "none";
   const tocableDeEstructura =
     herramienta === "seleccionar" && modo === "estructura" ? "auto" : "none";
+
+  // ---- La electricidad, para dibujar y para el panel ----
+  const bocas = dibujo.electricidad.bocas;
+  const posicionesDeLasBocas = posicionesDeBocas(bocas, cuerpos);
+  /** Dónde caería la caja que se está por poner, si cae en algún muro. */
+  const posicionDelFantasma = (() => {
+    if (herramienta !== "boca" || !fantasmaDeBoca) return null;
+    const cuerpo = cuerpos.get(fantasmaDeBoca.muroId);
+    return cuerpo ? puntoDeBoca(fantasmaDeBoca, cuerpo.ejeA, cuerpo.ejeB, cuerpo.grosor) : null;
+  })();
+  // Las cajas que caen en el mismo lugar del muro a distinta altura se
+  // escalonan hacia afuera. La que se está por poner entra en la cuenta: se
+  // ve dónde va a quedar antes del clic.
+  const cajasParaEscalonar: CajaParaEscalonar[] = bocas.flatMap((b) => {
+    const posicion = b.en === "muro" ? posicionesDeLasBocas.get(b.id) : undefined;
+    return b.en === "muro" && posicion ? [{ id: b.id, muroId: b.muroId, lado: b.lado, altura: b.altura, posicion }] : [];
+  });
+  if (fantasmaDeBoca && posicionDelFantasma) {
+    cajasParaEscalonar.push({
+      id: "fantasma",
+      muroId: fantasmaDeBoca.muroId,
+      lado: fantasmaDeBoca.lado,
+      altura: moldeDeBoca.altura,
+      posicion: posicionDelFantasma,
+    });
+  }
+  const escalones = escalonesDeBocas(cajasParaEscalonar, u);
+  /** Hasta dónde llegan los símbolos de una cara: las cotas van más afuera. */
+  const escalonDeCara = (muroId: string, lado: 1 | -1) =>
+    Math.max(0, ...cajasParaEscalonar.filter((c) => c.muroId === muroId && c.lado === lado).map((c) => escalones.get(c.id) ?? 0));
+  const bocaElegida = seleccion?.tipo === "boca" ? bocas.find((b) => b.id === seleccion.id) ?? null : null;
+  /**
+   * Las cotas de una caja en muro: su eje sobre la cara y los dos bordes del
+   * tramo libre de esa cara —las esquinas, los muros que llegan, los vanos
+   * del mismo muro—. Sin escala no hay qué medir.
+   */
+  const cotasDeCaja = (caja: Pick<BocaEnMuro, "muroId" | "t" | "lado">) => {
+    if (mpp === null) return null;
+    const cuerpo = cuerpos.get(caja.muroId);
+    if (!cuerpo) return null;
+    const largoDelEje = distancia(cuerpo.ejeA, cuerpo.ejeB);
+    const largo = distancia(cuerpo.a, cuerpo.b);
+    if (!(largoDelEje > 0) || !(largo > 0)) return null;
+    // Todo a lo largo del cuerpo estirado, desde su punta: es como mide
+    // `tramoLibreDeCara`.
+    const arranque = arranqueDe(cuerpo);
+    const vanos = dibujo.aberturas
+      .filter((ab) => ab.muroId === caja.muroId)
+      .map((ab): [number, number] => {
+        const centro = arranque + ab.t * largoDelEje;
+        return [centro - ab.ancho / mpp / 2, centro + ab.ancho / mpp / 2];
+      });
+    const tramo = tramoLibreDeCara(dibujo.muros, cuerpos, caja.muroId, caja.lado, arranque + caja.t * largoDelEje, vanos, mpp);
+    if (!tramo) return null;
+    const { punto, normal } = puntoDeBoca(caja, cuerpo.ejeA, cuerpo.ejeB, cuerpo.grosor);
+    const d = { x: (cuerpo.b.x - cuerpo.a.x) / largo, y: (cuerpo.b.y - cuerpo.a.y) / largo };
+    const enLaCara = (k: number) => ({
+      x: cuerpo.a.x + d.x * k + (normal.x * cuerpo.grosor) / 2,
+      y: cuerpo.a.y + d.y * k + (normal.y * cuerpo.grosor) / 2,
+    });
+    /** La fracción del muro que deja la caja a `metros` de un borde. */
+    const aDistancia = (borde: "a" | "b", metros: number) => {
+      const k = borde === "a" ? tramo.desde + metros / mpp : tramo.hasta - metros / mpp;
+      return Math.min(1, Math.max(0, (k - arranque) / largoDelEje));
+    };
+    return { caja: punto, a: enLaCara(tramo.desde), b: enLaCara(tramo.hasta), normal, aDistancia };
+  };
+  const cotasDeLaElegida =
+    bocaElegida?.en === "muro" && modo === "electricidad" ? cotasDeCaja(bocaElegida) : null;
+  const laRecienPuesta =
+    herramienta === "boca" ? bocas.find((b): b is BocaEnMuro => b.id === recienPuesta && b.en === "muro") ?? null : null;
+  const cotasDeLaRecienPuesta = laRecienPuesta ? cotasDeCaja(laRecienPuesta) : null;
+  const cotasDelFantasma = herramienta === "boca" && fantasmaDeBoca ? cotasDeCaja(fantasmaDeBoca) : null;
+
+  /** A qué altura queda un centro: el cielorraso suspendido de su ambiente, o el techo. */
+  const alturaDeCentro = (p: Punto) => {
+    const ambiente = dibujo.ambientes.find((a) => adentro(p, a.puntos));
+    const techo = Number(altura);
+    if (ambiente?.alturaCielorraso != null) {
+      return `A ${formatMetros(ambiente.alturaCielorraso)}: el cielorraso suspendido de ${ambiente.nombre || "su ambiente"}.`;
+    }
+    return techo > 0 ? `A ${formatMetros(techo)}: el techo de la planta.` : "Al techo de la planta.";
+  };
 
   const columnaElegida =
     seleccion?.tipo === "columna"
@@ -4403,7 +4714,12 @@ export default function EditorPlanta({
     }));
     cambiar({
       escala,
-      dibujo: { ...dibujo, muros, aberturas: aberturasEnSuLugar(dibujo.aberturas, dibujo.muros, muros, mpp, u) },
+      dibujo: {
+        ...dibujo,
+        muros,
+        aberturas: aberturasEnSuLugar(dibujo.aberturas, dibujo.muros, muros, mpp, u),
+        electricidad: electricidadConMuros(dibujo, muros),
+      },
     });
   };
 
@@ -4444,9 +4760,9 @@ export default function EditorPlanta({
                 key={m.valor}
                 type="button"
                 onClick={() => elegirModo(m.valor)}
-                disabled={m.valor === "estructura" && mpp === null}
+                disabled={m.valor !== "arquitectura" && mpp === null}
                 title={
-                  m.valor === "estructura" && mpp === null ? "Marcá la escala primero" : undefined
+                  m.valor !== "arquitectura" && mpp === null ? "Marcá la escala primero" : undefined
                 }
                 style={modo === m.valor ? botonDeModoActivo : botonDeModo}
               >
@@ -4580,6 +4896,7 @@ export default function EditorPlanta({
               setPunteroDeCapa(null);
               setCursor(null);
               setFantasma(null);
+              setFantasmaDeBoca(null);
               setGuias([]);
             }}
             onDoubleClick={() => {
@@ -4661,7 +4978,7 @@ export default function EditorPlanta({
 
             {/* La arquitectura. En el modo de estructura queda de fondo: se ve,
                 porque la estructura se dibuja mirándola, pero no se toca. */}
-            <g opacity={modo === "estructura" ? 0.4 : 1}>
+            <g opacity={modo === "arquitectura" ? 1 : modo === "estructura" ? 0.4 : 0.6}>
               {ve("ambientes") && dibujo.ambientes.map((a, i) => {
                 const elegido = ambienteElegido?.id === a.id;
                 const color = COLORES[i % COLORES.length];
@@ -5119,7 +5436,7 @@ export default function EditorPlanta({
                 nombres, y no se toca. Las losas van abajo, las vigas encima y
                 las columnas arriba de todo: es el orden en que se tapan. */}
             {mpp !== null && hayEstructura && ve("estructura") && (
-              <g opacity={modo === "estructura" ? 1 : 0.7}>
+              <g opacity={modo === "estructura" ? 1 : modo === "electricidad" ? 0.35 : 0.7}>
                 {estructura.losas.map((l) => {
                   const elegida = losaElegida?.id === l.id;
                   const centro = centroDe(l.puntos);
@@ -5394,6 +5711,81 @@ export default function EditorPlanta({
                     : `Escala: ${formatMetros(escala.metros)}`}
                 </Cota>
               </g>
+            )}
+
+            {/* Las bocas de electricidad. Fuera de su modo se ven atenuadas y
+                no se tocan, como la estructura. */}
+            {mpp !== null && ve("electricidad") && bocas.length > 0 && (
+              <BocasEnElPlano
+                bocas={bocas}
+                posiciones={posicionesDeLasBocas}
+                escalones={escalones}
+                u={u}
+                elegida={bocaElegida?.id ?? null}
+                tocable={herramienta === "seleccionar" && modo === "electricidad"}
+                atenuadas={modo !== "electricidad"}
+                alTocar={(e, b) => {
+                  elegir({ tipo: "boca", id: b.id });
+                  agarrar(e, { tipo: "boca", id: b.id });
+                }}
+              />
+            )}
+            {/* Dónde caería la caja o el centro con un clic. */}
+            {posicionDelFantasma && (
+              <g style={{ pointerEvents: "none" }}>
+                <SimboloDeBoca
+                  boca={{ en: "muro", caja: moldeDeBoca.caja, simbolo: moldeDeBoca.simbolo, tarea: moldeDeBoca.tarea }}
+                  posicion={posicionDelFantasma}
+                  u={u}
+                  adelante={escalones.get("fantasma") ?? 0}
+                  fantasma
+                />
+              </g>
+            )}
+            {herramienta === "centro" && cursor && (
+              <g style={{ pointerEvents: "none" }}>
+                <SimboloDeBoca
+                  boca={{ en: "techo", caja: "rectangular", simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }}
+                  posicion={{ punto: cursor.punto }}
+                  u={u}
+                  fantasma
+                />
+              </g>
+            )}
+
+            {/* Las cotas de la caja: la elegida y la recién puesta se
+                corrigen tocando el número; las de la que se está por poner,
+                más cerca del muro, sólo se miran. */}
+            {mpp !== null && cotasDeLaElegida && bocaElegida && (
+              <CotasDeBoca
+                key={`elegida-${bocaElegida.id}`}
+                {...cotasDeLaElegida}
+                u={u}
+                mpp={mpp}
+                separacion={bocaElegida.en === "muro" ? escalonDeCara(bocaElegida.muroId, bocaElegida.lado) : 0}
+                alCambiar={(borde, metros) => cambiarBoca(bocaElegida.id, { t: cotasDeLaElegida.aDistancia(borde, metros) })}
+              />
+            )}
+            {mpp !== null && cotasDeLaRecienPuesta && laRecienPuesta && (
+              <CotasDeBoca
+                key={`puesta-${laRecienPuesta.id}`}
+                {...cotasDeLaRecienPuesta}
+                u={u}
+                mpp={mpp}
+                separacion={escalonDeCara(laRecienPuesta.muroId, laRecienPuesta.lado) + (cotasDelFantasma ? 18 : 0)}
+                alCambiar={(borde, metros) =>
+                  cambiarBoca(laRecienPuesta.id, { t: cotasDeLaRecienPuesta.aDistancia(borde, metros) })
+                }
+              />
+            )}
+            {mpp !== null && cotasDelFantasma && fantasmaDeBoca && (
+              <CotasDeBoca
+                {...cotasDelFantasma}
+                u={u}
+                mpp={mpp}
+                separacion={escalonDeCara(fantasmaDeBoca.muroId, fantasmaDeBoca.lado)}
+                fantasma
+              />
             )}
 
             {/* El calco: la otra planta en transparencia, llevada a la escala
@@ -6194,6 +6586,42 @@ export default function EditorPlanta({
                 Nada seleccionado. Tocá algo del plano para ver sus datos, o elegí una herramienta
                 para dibujar.
               </p>
+            )}
+
+            {herramienta === "boca" && (
+              <OpcionesDeBoca en="muro" molde={moldeDeBoca} tareas={tareasDeLaBoca} bocas={bocas} alCambiar={setMoldeDeBoca} />
+            )}
+            {herramienta === "centro" && (
+              <OpcionesDeBoca
+                en="techo"
+                molde={moldeDeCentro}
+                tareas={tareasDeLaBoca}
+                bocas={bocas}
+                alCambiar={setMoldeDeCentro}
+              />
+            )}
+            {bocaElegida && (
+              <FichaDeBoca
+                boca={bocaElegida}
+                tareas={tareasDeLaBoca}
+                bocas={bocas}
+                alturaDelCentro={bocaElegida.en === "techo" ? alturaDeCentro(bocaElegida.p) : null}
+                otrasSinTarea={
+                  bocas.filter((b) => b.id !== bocaElegida.id && b.simbolo === bocaElegida.simbolo && b.tarea === null)
+                    .length
+                }
+                alCambiar={(cambios) => cambiarBoca(bocaElegida.id, cambios)}
+                alPonerATodas={() =>
+                  cambiar(
+                    conBocas(
+                      bocas.map((b) =>
+                        b.simbolo === bocaElegida.simbolo && b.tarea === null ? { ...b, tarea: bocaElegida.tarea } : b
+                      )
+                    )
+                  )
+                }
+                alBorrar={borrarSeleccion}
+              />
             )}
 
             {herramienta === "escala" && (
@@ -7400,6 +7828,7 @@ export default function EditorPlanta({
                             ...dibujo,
                             muros,
                             aberturas: aberturasEnSuLugar(dibujo.aberturas, dibujo.muros, muros, mpp, u),
+                            electricidad: electricidadConMuros(dibujo, muros),
                           },
                         });
                       }}
@@ -8265,6 +8694,20 @@ export default function EditorPlanta({
           </div>
 
           <div style={solapa === "medidas" ? contenidoDeSolapa : oculto}>
+            {/* En el modo Electricidad, lo primero son sus bocas: es lo que
+                se está contando. */}
+            {modo === "electricidad" && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Electricidad</h3>
+                <MedidasDeElectricidad
+                  bocas={bocas}
+                  tareas={tareasDeLaBoca}
+                  pisos={
+                    pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Math.max(1, Number(repeticiones) || 1)
+                  }
+                />
+              </section>
+            )}
             {modo === "estructura" && hormigon && (
               <section style={bloque}>
                 <h3 style={tituloBloque}>Estructura</h3>
@@ -10325,6 +10768,10 @@ function muroCercano(p: Punto, muros: Muro[], alcance: number): Muro | null {
  * para que la abertura entre entera: una puerta no puede asomar por la punta
  * del muro. Si es más ancha que el muro, va al medio.
  */
+/** Cuánto se acerca una caja al eje de otra del mismo muro antes de pegarse
+ *  a él, en píxeles de pantalla. */
+const IMAN_DE_CAJA = 8;
+
 function posicionEnMuro(p: Punto, muro: Muro, ancho: number, mpp: number | null): number {
   const dx = muro.b.x - muro.a.x;
   const dy = muro.b.y - muro.a.y;
@@ -10527,7 +10974,14 @@ function pistaDe(
       return copiado
         ? "Clic en cada uno que va igual. Esc para tomar otro."
         : "Clic en un muro, una abertura o un ambiente para tomar sus propiedades.";
+    case "boca":
+      return "Clic sobre la cara del muro donde va la caja. Con Seleccionar se desliza a lo largo del muro y pasa de cara.";
+    case "centro":
+      return "Clic en el techo del ambiente donde va el centro: se pega a las esquinas y las guías.";
     case "seleccionar":
+      if (modo === "electricidad") {
+        return "Clic en una boca para verla y moverla: la caja se desliza por su muro, el centro va adonde lo lleves. Supr borra.";
+      }
       return modo === "estructura"
         ? "Clic en una columna, una viga o una losa para verla y moverla. La punta de una viga se estira derecha; lejos de su línea, gira. Doble clic en un lado de una losa le suma un punto. Supr borra."
         : "Clic en algo para verlo y moverlo. La punta de un muro se estira derecha; lejos de su línea, gira. Doble clic parte un muro o suma un punto a un ambiente. Supr borra.";
@@ -10607,6 +11061,7 @@ const ACERO = "#475569";
 const MODOS: { valor: Modo; nombre: string }[] = [
   { valor: "arquitectura", nombre: "Arquitectura" },
   { valor: "estructura", nombre: "Estructura" },
+  { valor: "electricidad", nombre: "Electricidad" },
 ];
 const COLOR_ABERTURA: Record<TipoAbertura, string> = {
   puerta: "#b45309",

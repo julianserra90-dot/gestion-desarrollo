@@ -30,6 +30,7 @@ import {
   recortar,
 } from "@/lib/planta-estructura";
 import { ladoDeCara, type Composicion } from "@/lib/tipos-de-muro";
+import { cajaDe, type Boca, type BocaEnMuro } from "@/lib/planta-electricidad";
 
 export function mismoPunto(a: Punto, b: Punto) {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
@@ -1238,13 +1239,13 @@ export function mamposteriaDeMuro(
  * del paso anterior: así una abertura que la punta empujó vuelve a su lugar si
  * el muro se alarga otra vez.
  */
-export function aberturasEnSuLugar(
-  aberturas: Abertura[],
+export function aberturasEnSuLugar<T extends Pick<Abertura, "muroId" | "t" | "ancho">>(
+  aberturas: T[],
   antes: Muro[],
   despues: Muro[],
   mpp: number | null,
   u: number
-): Abertura[] {
+): T[] {
   return aberturas.map((abertura) => {
     const viejo = antes.find((m) => m.id === abertura.muroId);
     const nuevo = despues.find((m) => m.id === abertura.muroId);
@@ -1281,6 +1282,83 @@ export function aberturasEnSuLugar(
       t: medio >= 0.5 ? 0.5 : Math.min(1 - medio, Math.max(medio, t)),
     };
   });
+}
+
+/**
+ * El tramo libre de la cara de un muro donde cae el punto `s`: de qué a qué
+ * se acota una caja de electricidad. Lo cortan los otros muros que llegan a
+ * esa cara —la esquina, el encuentro en T— y los vanos del propio muro, que
+ * se dan en `vanos` como [desde, hasta].
+ *
+ * Todo se mide a lo largo del cuerpo estirado del muro, desde su punta `a`,
+ * en píxeles. Si `s` cae en un tramo tapado, se toma el libre más cercano.
+ * Null si el muro no tiene cuerpo.
+ */
+export function tramoLibreDeCara(
+  muros: Muro[],
+  cuerpos: Map<string, Cuerpo>,
+  muroId: string,
+  lado: 1 | -1,
+  s: number,
+  vanos: [number, number][],
+  mpp: number
+): { desde: number; hasta: number } | null {
+  const lista: Cuerpo[] = [];
+  let propio = -1;
+  for (const m of muros) {
+    const c = cuerpos.get(m.id);
+    if (!c) continue;
+    if (m.id === muroId) propio = lista.length;
+    lista.push(c);
+  }
+  if (propio === -1) return null;
+  const cuerpo = lista[propio];
+  const largo = distancia(cuerpo.a, cuerpo.b);
+  if (!(largo > 0)) return null;
+  const dx = (cuerpo.b.x - cuerpo.a.x) / largo;
+  const dy = (cuerpo.b.y - cuerpo.a.y) / largo;
+  // Apenas por delante de la cara, como `carasVisibles`: así la esquina de
+  // afuera, con el otro muro detrás, no corta.
+  const delante = cuerpo.grosor / 2 + Math.max(DELANTE, 0.005 / mpp);
+  const origen = { x: cuerpo.a.x - dy * lado * delante, y: cuerpo.a.y + dx * lado * delante };
+  const libres = loQueSeVe([...tramosTapados(lista, propio, origen, dx, dy, largo), ...vanos], largo);
+  if (libres.length === 0) return null;
+  let mejor = libres[0];
+  let lejos = Infinity;
+  for (const [d, h] of libres) {
+    const cuanto = s < d ? d - s : s > h ? s - h : 0;
+    if (cuanto < lejos) {
+      lejos = cuanto;
+      mejor = [d, h];
+    }
+  }
+  return { desde: mejor[0], hasta: mejor[1] };
+}
+
+/**
+ * Lo mismo con las bocas de electricidad en muro: un muro que se estira no
+ * corre la caja que estaba a 40 cm de la esquina. Los centros no tienen muro
+ * y vuelven tal cual. `quieto` es el muro que se movió entero: sus bocas van
+ * con él, con la fracción que tenían.
+ */
+export function bocasEnSuLugar(
+  bocas: Boca[],
+  antes: Muro[],
+  despues: Muro[],
+  mpp: number | null,
+  u: number,
+  quieto?: string
+): Boca[] {
+  const enMuro = bocas.filter((b): b is BocaEnMuro => b.en === "muro" && b.muroId !== quieto);
+  const movidas = aberturasEnSuLugar(
+    enMuro.map((b) => ({ ...b, ancho: cajaDe(b).ancho })),
+    antes,
+    despues,
+    mpp,
+    u
+  );
+  const fraccion = new Map(movidas.map((b) => [b.id, b.t]));
+  return bocas.map((b) => (b.en === "muro" && fraccion.has(b.id) ? { ...b, t: fraccion.get(b.id)! } : b));
 }
 
 // ---- Los lados de un ambiente ---------------------------------------------

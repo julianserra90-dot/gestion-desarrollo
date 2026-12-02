@@ -1,0 +1,908 @@
+"use client";
+
+/**
+ * Lo de la electricidad en el editor de plantas: cómo se dibujan las bocas en
+ * el plano y lo que se ve de ellas en el panel. Las cuentas y el modelo están
+ * en `lib/planta-electricidad.ts`; el editor decide cuándo se ponen, se eligen
+ * y se arrastran.
+ */
+
+import { useState } from "react";
+
+import {
+  BotonIcono,
+  CampoNumero,
+  Desplegable,
+  Encabezado,
+  Fila,
+  Seccion,
+  SelectorDeTarea,
+} from "@/components/PanelPropiedades";
+import { formatMetros } from "@/lib/format";
+import type { Punto } from "@/lib/planta-dibujo";
+import {
+  ALTURAS_DE_BOCA,
+  CAJAS,
+  contarBocas,
+  nBocas,
+  puntoDeBoca,
+  simboloDe,
+  simbolosDe,
+  tareaSugerida,
+  type Boca,
+  type BocaEnMuro,
+  type Caja,
+  type Simbolo,
+} from "@/lib/planta-electricidad";
+
+/** El rojo de las referencias de instalación eléctrica: todo lo de electricidad
+ *  en el plano —símbolos, líneas y cotas— va en este color, tenga tarea o no. */
+export const ELECTRICIDAD = "#e8401c";
+/** El de la boca elegida: el mismo azul que el resto de lo que se elige. */
+const ELEGIDA = "#2563eb";
+
+export type TareaDeBoca = { id: string; nombre: string; rubro: string; unidad: string };
+
+/** Con qué sale la próxima boca. */
+export type MoldeDeBoca = { tarea: string | null; caja: Caja; altura: number; simbolo: Simbolo };
+
+/** Dónde se dibuja cada boca en muro: el punto de su cara y hacia dónde mira. */
+export type PosicionDeBoca = { punto: Punto; normal: Punto; direccion: Punto };
+
+/**
+ * Dónde queda cada boca en muro sobre el plano, por el cuerpo de su muro.
+ * Una boca cuyo muro no tiene cuerpo no se dibuja.
+ */
+export function posicionesDeBocas(
+  bocas: Boca[],
+  cuerpos: Map<string, { ejeA: Punto; ejeB: Punto; grosor: number }>
+): Map<string, PosicionDeBoca> {
+  const salida = new Map<string, PosicionDeBoca>();
+  for (const b of bocas) {
+    if (b.en !== "muro") continue;
+    const cuerpo = cuerpos.get(b.muroId);
+    if (cuerpo) salida.set(b.id, puntoDeBoca(b, cuerpo.ejeA, cuerpo.ejeB, cuerpo.grosor));
+  }
+  return salida;
+}
+
+// ---- Los símbolos -------------------------------------------------------------
+//
+// Se dibujan en un sistema propio, en píxeles de pantalla: x a lo largo del
+// muro, y hacia afuera de su cara, con el origen sobre la cara. Así cada
+// símbolo se escribe una sola vez y queda de pie contra su muro, gire como
+// gire. Los de techo se dibujan centrados en su punto.
+
+/** Cuánto del símbolo sale del muro: donde se centra lo que se agarra. */
+const ALTO_EN_MURO = 14;
+const K = 0.5523; // Un cuarto de círculo con una Bézier.
+
+/** Media circunferencia hacia afuera, de centro (cx, cy). Con Béziers y no con
+ *  un arco: un arco cambia de lado cuando el símbolo se espeja. */
+function mediaVuelta(cx: number, cy: number, r: number) {
+  return `M${cx - r} ${cy}C${cx - r} ${cy + K * r} ${cx - K * r} ${cy + r} ${cx} ${cy + r}C${cx + K * r} ${cy + r} ${cx + r} ${cy + K * r} ${cx + r} ${cy}`;
+}
+
+/** El brazo de una llave: del punto, inclinado `grados`, con su remate. Con
+ *  `remates` 2 es el de combinación. */
+function brazo(grados: number, remates = 1) {
+  const a = (grados * Math.PI) / 180;
+  const dir = { x: Math.sin(a), y: Math.cos(a) };
+  const perp = { x: -dir.y, y: dir.x };
+  const desde = { x: 0, y: 4 };
+  const punta = { x: desde.x + dir.x * 9, y: desde.y + dir.y * 9 };
+  let d = `M${desde.x} ${desde.y}L${punta.x} ${punta.y}`;
+  for (let i = 0; i < remates; i++) {
+    const p = { x: punta.x - dir.x * 3 * i, y: punta.y - dir.y * 3 * i };
+    d += `M${p.x} ${p.y}L${p.x + perp.x * 4} ${p.y + perp.y * 4}`;
+  }
+  return d;
+}
+
+/** El círculo con una cruz en diagonal: el extractor. */
+function equis(cx: number, cy: number, r: number) {
+  const d = r * Math.SQRT1_2;
+  return `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`;
+}
+
+/**
+ * Los trazos de un símbolo, en su sistema propio. `caja` sólo cuenta para la
+ * caja sin símbolo, que se dibuja del ancho de su tapa.
+ */
+function Trazos({
+  simbolo,
+  en,
+  caja,
+  color,
+  punteado,
+}: {
+  simbolo: Simbolo;
+  en: "muro" | "techo";
+  caja: Caja;
+  color: string;
+  punteado?: string;
+}) {
+  const linea = { fill: "none", stroke: color, strokeWidth: 1.4, strokeDasharray: punteado, strokeLinecap: "round" as const };
+  const lleno = { fill: color, stroke: color, strokeWidth: 1 };
+  const blanco = { ...linea, fill: "#ffffff" };
+  const tallo = <path d="M0 0L0 2" {...linea} />;
+  switch (simbolo) {
+    case "tug":
+    case "tue":
+      return (
+        <>
+          {simbolo === "tue" && <path d={`M0 1.5L6 1.5C6 ${1.5 + K * 6} ${K * 6} 7.5 0 7.5Z`} {...lleno} />}
+          <path d={`M-8 1.5L8 1.5${mediaVuelta(0, 1.5, 6)}M0 7.5L0 11`} {...linea} />
+        </>
+      );
+    case "llave":
+    case "llave2":
+    case "llave3":
+    case "combinacion": {
+      const brazos = { llave: [brazo(15)], llave2: [brazo(-24), brazo(24)], llave3: [brazo(-32), brazo(0), brazo(32)], combinacion: [brazo(18, 2)] }[simbolo];
+      return (
+        <>
+          {simbolo === "combinacion" && <path d="M-5 1L5 1" {...linea} />}
+          <path d={brazos.join("")} {...linea} />
+          <circle cx={0} cy={4} r={2.2} {...lleno} />
+        </>
+      );
+    }
+    case "sensor": {
+      const rayos = [-60, -30, 0, 30, 60]
+        .map((g) => {
+          const a = (g * Math.PI) / 180;
+          return `M${Math.sin(a) * 3} ${2 + Math.cos(a) * 3}L${Math.sin(a) * 11} ${2 + Math.cos(a) * 11}`;
+        })
+        .join("");
+      return (
+        <>
+          <path d={`M-3 2L3 2${rayos}`} {...linea} />
+          <circle cx={0} cy={2} r={1.6} {...lleno} />
+        </>
+      );
+    }
+    case "aplique":
+      return (
+        <>
+          <path d="M0 0L0 3" {...linea} />
+          <circle cx={0} cy={8} r={5} {...lleno} />
+        </>
+      );
+    case "techo":
+      return (
+        <>
+          <path d="M-9 0L9 0M0 -9L0 9" {...linea} />
+          <circle cx={0} cy={0} r={5} {...lleno} />
+        </>
+      );
+    case "piso":
+      return (
+        <>
+          <path d="M0 -10L10 0L0 10L-10 0Z" {...blanco} />
+          <circle cx={0} cy={0} r={5} {...lleno} />
+        </>
+      );
+    case "led":
+      return <path d="M-12 -2.5L12 -2.5L12 2.5L-12 2.5Z" {...blanco} />;
+    case "pulsador":
+      return (
+        <>
+          {tallo}
+          <circle cx={0} cy={7} r={5} {...blanco} />
+          <path d={`${mediaVuelta(0, 7, 5)}Z`} {...lleno} />
+        </>
+      );
+    case "campanilla":
+      return (
+        <>
+          {tallo}
+          <circle cx={0} cy={7} r={5} {...blanco} />
+          <circle cx={0} cy={7} r={1.6} {...lleno} />
+        </>
+      );
+    case "extractor": {
+      const cy = en === "muro" ? 7 : 0;
+      return (
+        <>
+          {en === "muro" && tallo}
+          <circle cx={0} cy={cy} r={5} {...blanco} />
+          <path d={equis(0, cy, 5)} {...linea} />
+        </>
+      );
+    }
+    case "tablero":
+      return (
+        <>
+          <path d="M-9 0L9 0L9 6L-9 6Z" {...blanco} />
+          <path d="M-9 0L9 0L9 6Z" {...lleno} />
+        </>
+      );
+    case "caja": {
+      const medio = caja === "mignon" ? 4.5 : 6.5;
+      return <path d={`M${-medio} 0L${medio} 0L${medio} 7L${-medio} 7Z`} {...(punteado ? blanco : lleno)} strokeDasharray={punteado} />;
+    }
+  }
+}
+
+/** Cuánto más afuera va cada escalón: un símbolo y un respiro. */
+const PASO_ADELANTE = ALTO_EN_MURO + 5;
+/** Más cerca que esto a lo largo del muro, dos símbolos se pisan. En píxeles
+ *  de pantalla, como los símbolos. */
+const ANCHO_DE_SIMBOLO = 20;
+
+/** Una caja en muro, para escalonarla: dónde cae y a qué altura. */
+export type CajaParaEscalonar = { id: string; muroId: string; lado: 1 | -1; altura: number; posicion: PosicionDeBoca };
+
+/**
+ * Cuánto se corre hacia afuera el símbolo de cada caja en muro, en píxeles de
+ * pantalla, para que no se pise con otra.
+ *
+ * En planta, una toma a 0,30 y una llave a 1,10 en el mismo lugar del muro
+ * caen una sobre la otra. Como en un plano a mano, se escalonan hacia afuera
+ * de la cara: **la más baja contra el muro** y cada una de más arriba un
+ * escalón más adelante, con una línea fina hasta su lugar en el muro. Se
+ * juntan las de la misma cara que quedan a menos de un símbolo una de otra
+ * —encadenadas: tres seguidas cuentan como un montón—. Como los símbolos son
+ * de tamaño de pantalla, lo que se pisa depende del zoom.
+ */
+export function escalonesDeBocas(cajas: CajaParaEscalonar[], u: number): Map<string, number> {
+  const porCara = new Map<string, CajaParaEscalonar[]>();
+  for (const c of cajas) {
+    const clave = `${c.muroId}|${c.lado}`;
+    porCara.set(clave, [...(porCara.get(clave) ?? []), c]);
+  }
+  const salida = new Map<string, number>();
+  const sobreElMuro = (c: CajaParaEscalonar) =>
+    c.posicion.punto.x * c.posicion.direccion.x + c.posicion.punto.y * c.posicion.direccion.y;
+  for (const cara of porCara.values()) {
+    const enOrden = [...cara].sort((p, q) => sobreElMuro(p) - sobreElMuro(q));
+    let monton: CajaParaEscalonar[] = [];
+    const cerrar = () => {
+      monton
+        .sort((p, q) => p.altura - q.altura || p.id.localeCompare(q.id))
+        .forEach((c, i) => salida.set(c.id, i * PASO_ADELANTE));
+      monton = [];
+    };
+    let anterior = -Infinity;
+    for (const c of enOrden) {
+      const k = sobreElMuro(c);
+      if (k - anterior > ANCHO_DE_SIMBOLO * u) cerrar();
+      monton.push(c);
+      anterior = k;
+    }
+    cerrar();
+  }
+  return salida;
+}
+
+/** Dónde queda el medio de un símbolo en su sistema propio: lo que se centra
+ *  al dibujarlo en el techo o en un botón, y lo que se rodea al elegirlo. */
+const medioDe = (en: "muro" | "techo") => (en === "muro" ? ALTO_EN_MURO / 2 : 0);
+
+/**
+ * El símbolo de una boca, de tamaño fijo en la pantalla, el de las
+ * referencias de instalación eléctrica. Todo en rojo, como la lámina: una
+ * boca a definir se distingue por el trazo punteado.
+ */
+export function SimboloDeBoca({
+  boca,
+  posicion,
+  u,
+  elegida = false,
+  fantasma = false,
+  adelante = 0,
+}: {
+  boca: { en: Boca["en"]; simbolo: Simbolo; caja: Caja; tarea: string | null };
+  posicion: PosicionDeBoca | { punto: Punto; normal?: undefined; direccion?: undefined };
+  u: number;
+  elegida?: boolean;
+  fantasma?: boolean;
+  /** Cuánto se corre afuera de la cara, en píxeles de pantalla, para no
+   *  pisarse con otra caja (`escalonesDeBocas`). */
+  adelante?: number;
+}) {
+  const { punto, normal, direccion } = posicion;
+  const enMuro = boca.en === "muro" && normal && direccion;
+  // x a lo largo del muro e y hacia afuera; en el techo, y hacia arriba de la
+  // pantalla, para que lo que no es simétrico quede como en las referencias.
+  const matriz = enMuro
+    ? `matrix(${direccion.x * u} ${direccion.y * u} ${normal.x * u} ${normal.y * u} ${punto.x} ${punto.y})`
+    : `matrix(${u} 0 0 ${-u} ${punto.x} ${punto.y})`;
+  const en = enMuro ? "muro" : "techo";
+  const corrido = enMuro ? adelante : 0;
+  const color = ELECTRICIDAD;
+  return (
+    <g transform={matriz} opacity={fantasma ? 0.5 : 1}>
+      {/* La línea que la ata a su lugar en el muro. */}
+      {corrido > 0 && <path d={`M0 0L0 ${corrido}`} stroke={color} strokeWidth={0.8} strokeDasharray="2 2" fill="none" />}
+      {elegida && <circle cx={0} cy={medioDe(en) + corrido} r={13} fill="none" stroke={ELEGIDA} strokeWidth={2} />}
+      <g transform={corrido > 0 ? `translate(0 ${corrido})` : undefined}>
+        <Trazos
+          simbolo={boca.simbolo}
+          en={en}
+          caja={boca.caja}
+          color={color}
+          punteado={boca.tarea === null ? "3 2" : undefined}
+        />
+      </g>
+    </g>
+  );
+}
+
+/** El símbolo suelto, para los botones y las listas del panel. En muro lleva
+ *  un trazo del muro detrás, para que se lea de qué lado está. */
+export function IconoDeSimbolo({
+  simbolo,
+  en,
+  tamano = 24,
+  color = ELECTRICIDAD,
+}: {
+  simbolo: Simbolo;
+  en: "muro" | "techo";
+  tamano?: number;
+  color?: string;
+}) {
+  return (
+    <svg width={tamano} height={tamano} viewBox="-14 -14 28 28" aria-hidden style={{ flex: "none" }}>
+      {en === "muro" && <path d="M-14 8L14 8" stroke="#bbbbbb" strokeWidth={3} />}
+      <g transform={en === "muro" ? "translate(0 7) scale(1 -1)" : "scale(1 -1)"}>
+        <Trazos simbolo={simbolo} en={en} caja="rectangular" color={color} />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Todas las bocas de la planta. Fuera del modo Electricidad se ven atenuadas
+ * y no se tocan, como la estructura en el modo de arquitectura.
+ */
+export function BocasEnElPlano({
+  bocas,
+  posiciones,
+  escalones,
+  u,
+  elegida,
+  tocable,
+  atenuadas,
+  alTocar,
+}: {
+  bocas: Boca[];
+  posiciones: Map<string, PosicionDeBoca>;
+  /** Cuánto se corre afuera cada caja en muro (`escalonesDeBocas`). */
+  escalones: Map<string, number>;
+  u: number;
+  elegida: string | null;
+  tocable: boolean;
+  atenuadas: boolean;
+  alTocar: (e: React.PointerEvent, boca: Boca) => void;
+}) {
+  return (
+    <g opacity={atenuadas ? 0.45 : 1}>
+      {bocas.map((b) => {
+        const enMuro = b.en === "muro" ? posiciones.get(b.id) : undefined;
+        if (b.en === "muro" && !enMuro) return null;
+        const posicion = enMuro ?? { punto: (b as { p: Punto }).p };
+        // Hacia afuera de la cara, medio símbolo y su escalón: su centro.
+        const adelante = escalones.get(b.id) ?? 0;
+        const medio = (medioDe(b.en) + adelante) * u;
+        const agarre = enMuro
+          ? { x: enMuro.punto.x + enMuro.normal.x * medio, y: enMuro.punto.y + enMuro.normal.y * medio }
+          : posicion.punto;
+        return (
+          <g
+            key={b.id}
+            style={{ pointerEvents: tocable ? "auto" : "none", cursor: tocable ? "move" : undefined }}
+            onPointerDown={(e) => {
+              if (!tocable || e.button !== 0) return;
+              e.stopPropagation();
+              alTocar(e, b);
+            }}
+          >
+            {/* Lo que se agarra es más grande que el dibujo: un símbolo de
+                pocos píxeles no se acierta con el mouse. */}
+            {tocable && <circle cx={agarre.x} cy={agarre.y} r={12 * u} fill="transparent" />}
+            <SimboloDeBoca
+              boca={{ en: b.en, simbolo: b.simbolo, tarea: b.tarea, caja: b.en === "muro" ? b.caja : "rectangular" }}
+              posicion={posicion}
+              u={u}
+              elegida={b.id === elegida}
+              adelante={adelante}
+            />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * Las cotas de una caja en muro: de su eje a cada borde del tramo libre de su
+ * cara —la esquina, el muro que llega, el vano de una puerta—, como en un
+ * plano. Con `alCambiar`, cada número se toca y se escribe la medida: la caja
+ * se corre para quedar a esa distancia de ese borde.
+ *
+ * `a` y `b` son los dos bordes sobre la cara, `caja` el eje de la caja sobre
+ * la cara y `normal` hacia dónde mira, todo en el plano.
+ */
+export function CotasDeBoca({
+  caja,
+  a,
+  b,
+  normal,
+  u,
+  mpp,
+  fantasma = false,
+  separacion = 0,
+  alCambiar,
+}: {
+  caja: Punto;
+  a: Punto;
+  b: Punto;
+  normal: Punto;
+  u: number;
+  mpp: number;
+  fantasma?: boolean;
+  /** Cuánto más afuera va, en píxeles de pantalla: dos cadenas de cotas en
+   *  la misma cara no se pisan. */
+  separacion?: number;
+  alCambiar?: (borde: "a" | "b", metros: number) => void;
+}) {
+  const [editando, setEditando] = useState<"a" | "b" | null>(null);
+  const [texto, setTexto] = useState("");
+  const color = ELECTRICIDAD;
+  // Afuera del símbolo, para no taparlo.
+  const afuera = (ALTO_EN_MURO + 9 + separacion) * u;
+  const p = (q: Punto, k = afuera) => ({ x: q.x + normal.x * k, y: q.y + normal.y * k });
+  const tramos = (
+    [
+      ["a", a],
+      ["b", b],
+    ] as const
+  ).map(([borde, extremo]) => ({ borde, extremo, metros: Math.hypot(extremo.x - caja.x, extremo.y - caja.y) * mpp }));
+
+  const aplicar = (borde: "a" | "b") => {
+    const metros = Number(texto.replace(",", ".").replace(/[^\d.]/g, ""));
+    setEditando(null);
+    if (texto.trim() !== "" && Number.isFinite(metros) && metros >= 0) alCambiar?.(borde, metros);
+  };
+
+  // La marca de arquitecto: un trazo a 45° en cada punta de la cota.
+  const largo = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const d = { x: (b.x - a.x) / largo, y: (b.y - a.y) / largo };
+  const marca = (q: Punto) => {
+    const t = 4 * u;
+    const m = { x: (d.x + normal.x) * t, y: (d.y + normal.y) * t };
+    return `M${q.x - m.x} ${q.y - m.y}L${q.x + m.x} ${q.y + m.y}`;
+  };
+  const referencias = [a, caja, b]
+    .map((q) => {
+      const desde = p(q, 3 * u);
+      const hasta = p(q, afuera + 4 * u);
+      return `M${desde.x} ${desde.y}L${hasta.x} ${hasta.y}`;
+    })
+    .join("");
+
+  return (
+    <g opacity={fantasma ? 0.55 : 1}>
+      <g style={{ pointerEvents: "none" }}>
+        <path d={referencias} stroke={color} strokeWidth={0.7 * u} fill="none" />
+        <path
+          d={`M${p(a).x} ${p(a).y}L${p(b).x} ${p(b).y}${marca(p(a))}${marca(p(caja))}${marca(p(b))}`}
+          stroke={color}
+          strokeWidth={0.9 * u}
+          fill="none"
+        />
+      </g>
+      {tramos.map(({ borde, extremo, metros }) => {
+        if (metros < 0.005) return null;
+        const medio = p({ x: (extremo.x + caja.x) / 2, y: (extremo.y + caja.y) / 2 }, afuera + 9 * u);
+        if (editando === borde) {
+          const ancho = 64;
+          const alto = 22;
+          return (
+            <foreignObject
+              key={borde}
+              x={medio.x - (ancho / 2) * u}
+              y={medio.y - (alto / 2) * u}
+              width={ancho * u}
+              height={alto * u}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {/* El campo, de tamaño de pantalla gire el zoom como gire. */}
+              <div style={{ width: ancho, height: alto, transform: `scale(${u})`, transformOrigin: "0 0" }}>
+                <input
+                  autoFocus
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => aplicar(borde)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") aplicar(borde);
+                    if (e.key === "Escape") setEditando(null);
+                  }}
+                  aria-label="Distancia al borde, en metros"
+                  style={campoDeCota}
+                />
+              </div>
+            </foreignObject>
+          );
+        }
+        return (
+          <text
+            key={borde}
+            x={medio.x}
+            y={medio.y + 4 * u}
+            textAnchor="middle"
+            fontSize={11 * u}
+            fontWeight={600}
+            fill={color}
+            stroke="#ffffff"
+            strokeWidth={3 * u}
+            paintOrder="stroke"
+            style={{
+              pointerEvents: alCambiar ? "auto" : "none",
+              cursor: alCambiar ? "text" : undefined,
+              textDecoration: alCambiar ? "underline dotted" : undefined,
+            }}
+            onPointerDown={(e) => {
+              if (!alCambiar || e.button !== 0) return;
+              e.stopPropagation();
+              setTexto(String(Math.round(metros * 100) / 100).replace(".", ","));
+              setEditando(borde);
+            }}
+          >
+            {alCambiar && <title>Tocá para escribir la distancia</title>}
+            {formatMetros(metros)}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
+// ---- En el panel --------------------------------------------------------------
+
+/** Sin tareas de electricidad en el catálogo no hay qué elegir: se dice cómo
+ *  se crean. */
+function SinTareas() {
+  return (
+    <p style={nota}>
+      No hay tareas de Instalación Eléctrica por unidad en el catálogo. Creá una por armado —
+      &quot;Boca de tomacorriente doble · Siglo XXII&quot;— desde el cómputo, con «+ Crear tarea
+      nueva», y cargale su composición: caja, bastidor, módulos, tapa y mano de obra. Mientras
+      tanto, las bocas quedan a definir.
+    </p>
+  );
+}
+
+const CAJAS_EN_LISTA = CAJAS.map((c) => ({ valor: c.valor, nombre: c.nombre }));
+
+/** Los botones de las alturas de todos los días. */
+function AlturasRapidas({ valor, alCambiar }: { valor: number; alCambiar: (altura: number) => void }) {
+  return (
+    <div style={alturas}>
+      {ALTURAS_DE_BOCA.map((a) => (
+        <button
+          key={a.valor}
+          type="button"
+          onClick={() => alCambiar(a.valor)}
+          title={`${a.nombre}: ${formatMetros(a.valor)}`}
+          style={Math.abs(valor - a.valor) < 1e-6 ? alturaElegida : alturaBoton}
+        >
+          {a.nombre} {String(a.valor).replace(".", ",")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Los símbolos de las referencias, para elegir qué es la boca. */
+function SelectorDeSimbolo({
+  en,
+  valor,
+  alElegir,
+}: {
+  en: "muro" | "techo";
+  valor: Simbolo;
+  alElegir: (simbolo: Simbolo) => void;
+}) {
+  return (
+    <div style={simbolos}>
+      {simbolosDe(en).map((s) => (
+        <button
+          key={s.valor}
+          type="button"
+          title={s.nombre}
+          aria-pressed={s.valor === valor}
+          onClick={() => alElegir(s.valor)}
+          style={s.valor === valor ? simboloElegido : simboloBoton}
+        >
+          <IconoDeSimbolo simbolo={s.valor} en={en} />
+          <span style={{ fontSize: 10, lineHeight: 1.1 }}>{s.corto}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * La tarea que le corresponde a un símbolo: la de la última boca de ese
+ * símbolo que ya tiene una o, si no hay, la del catálogo que lo nombra.
+ */
+function tareaDelSimbolo(simbolo: Simbolo, bocas: Boca[], tareas: TareaDeBoca[]) {
+  const ultima = [...bocas].reverse().find((b) => b.simbolo === simbolo && b.tarea !== null);
+  return ultima?.tarea ?? tareaSugerida(simbolo, tareas);
+}
+
+/** Las opciones de la herramienta: con qué sale la próxima boca. */
+export function OpcionesDeBoca({
+  en,
+  molde,
+  tareas,
+  bocas,
+  alCambiar,
+}: {
+  en: "muro" | "techo";
+  molde: MoldeDeBoca;
+  tareas: TareaDeBoca[];
+  /** Las de la planta: de ahí sale la tarea que se repite con cada símbolo. */
+  bocas: Boca[];
+  alCambiar: (molde: MoldeDeBoca) => void;
+}) {
+  return (
+    <>
+      <Encabezado
+        icono={en === "muro" ? "boca" : "centro"}
+        color={ELECTRICIDAD}
+        titulo={simboloDe(molde.simbolo).nombre}
+        detalle={en === "muro" ? "Un clic sobre la cara del muro" : "Un clic en el techo del ambiente"}
+      />
+      <Seccion titulo="Qué es">
+        <SelectorDeSimbolo
+          en={en}
+          valor={molde.simbolo}
+          alElegir={(simbolo) =>
+            alCambiar({
+              ...molde,
+              simbolo,
+              altura: en === "muro" ? simboloDe(simbolo).altura : molde.altura,
+              tarea: tareaDelSimbolo(simbolo, bocas, tareas),
+            })
+          }
+        />
+      </Seccion>
+      <Seccion titulo="Boca">
+        <Fila icono="tarea" nombre="Tarea">
+          <SelectorDeTarea
+            valor={molde.tarea}
+            tareas={tareas}
+            vacio="A definir"
+            alCambiar={(tarea) => alCambiar({ ...molde, tarea })}
+          />
+        </Fila>
+        {en === "muro" && (
+          <>
+            <Fila icono="tipo" nombre="Caja">
+              <Desplegable valor={molde.caja} opciones={CAJAS_EN_LISTA} alCambiar={(caja) => alCambiar({ ...molde, caja })} />
+            </Fila>
+            <Fila icono="altura" nombre="Altura al eje">
+              <CampoNumero
+                valor={molde.altura}
+                unidad="m"
+                paso={0.05}
+                alCambiar={(altura) => altura !== null && alCambiar({ ...molde, altura })}
+              />
+            </Fila>
+            <AlturasRapidas valor={molde.altura} alCambiar={(altura) => alCambiar({ ...molde, altura })} />
+          </>
+        )}
+        {en === "techo" && (
+          <p style={nota}>
+            {molde.simbolo === "piso"
+              ? "Va al piso terminado."
+              : "Va al cielorraso suspendido del ambiente, o al techo de la planta si no tiene."}
+          </p>
+        )}
+      </Seccion>
+      {tareas.length === 0 && <SinTareas />}
+    </>
+  );
+}
+
+/** La ficha de la boca elegida. */
+export function FichaDeBoca({
+  boca,
+  tareas,
+  bocas,
+  alturaDelCentro,
+  otrasSinTarea,
+  alCambiar,
+  alPonerATodas,
+  alBorrar,
+}: {
+  boca: Boca;
+  tareas: TareaDeBoca[];
+  bocas: Boca[];
+  /** A qué altura queda un centro, y por qué: el cielorraso o el techo. */
+  alturaDelCentro: string | null;
+  /** Cuántas otras bocas de su símbolo no tienen tarea. */
+  otrasSinTarea: number;
+  alCambiar: (cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo">>) => void;
+  alPonerATodas: () => void;
+  alBorrar: () => void;
+}) {
+  const nombre = tareas.find((t) => t.id === boca.tarea)?.nombre;
+  const simbolo = simboloDe(boca.simbolo);
+  // Al cambiar de símbolo, la altura sigue al símbolo si estaba en la del
+  // anterior —si alguien la corrigió a mano, se respeta— y una boca sin
+  // tarea toma la que le corresponde al nuevo.
+  const cambiarSimbolo = (nuevo: Simbolo) =>
+    alCambiar({
+      simbolo: nuevo,
+      ...(boca.en === "muro" && Math.abs(boca.altura - simbolo.altura) < 1e-6
+        ? { altura: simboloDe(nuevo).altura }
+        : {}),
+      ...(boca.tarea === null ? { tarea: tareaDelSimbolo(nuevo, bocas, tareas) } : {}),
+    });
+  return (
+    <>
+      <Encabezado
+        icono={boca.en === "muro" ? "boca" : "centro"}
+        color={ELECTRICIDAD}
+        titulo={simbolo.nombre}
+        detalle={boca.tarea === null ? "A definir" : nombre ?? "Tarea que ya no está"}
+      >
+        <BotonIcono icono="borrar" nombre="Eliminar la boca" onClick={alBorrar} peligro />
+      </Encabezado>
+      <Seccion titulo="Qué es">
+        <SelectorDeSimbolo en={boca.en} valor={boca.simbolo} alElegir={cambiarSimbolo} />
+      </Seccion>
+      <Seccion titulo="Boca">
+        <Fila icono="tarea" nombre="Tarea">
+          <SelectorDeTarea
+            valor={boca.tarea}
+            tareas={tareas}
+            vacio="A definir"
+            alCambiar={(tarea) => alCambiar({ tarea })}
+          />
+        </Fila>
+        {boca.tarea !== null && otrasSinTarea > 0 && (
+          <button type="button" onClick={alPonerATodas} style={enlace}>
+            Ponérsela a {otrasSinTarea === 1 ? "la otra boca" : `las otras ${otrasSinTarea} bocas`} de{" "}
+            {simbolo.nombre.toLowerCase()} a definir
+          </button>
+        )}
+        {boca.en === "muro" ? (
+          <>
+            <Fila icono="tipo" nombre="Caja">
+              <Desplegable valor={boca.caja} opciones={CAJAS_EN_LISTA} alCambiar={(caja) => alCambiar({ caja })} />
+            </Fila>
+            <Fila icono="altura" nombre="Altura al eje">
+              <CampoNumero
+                valor={boca.altura}
+                unidad="m"
+                paso={0.05}
+                alCambiar={(altura) => altura !== null && alCambiar({ altura })}
+              />
+            </Fila>
+            <AlturasRapidas valor={boca.altura} alCambiar={(altura) => alCambiar({ altura })} />
+            <button type="button" onClick={() => alCambiar({ lado: boca.lado === 1 ? -1 : 1 })} style={enlace}>
+              Pasarla a la otra cara del muro
+            </button>
+          </>
+        ) : (
+          alturaDelCentro && <p style={nota}>{boca.simbolo === "piso" ? "Va al piso terminado." : alturaDelCentro}</p>
+        )}
+      </Seccion>
+    </>
+  );
+}
+
+/**
+ * Las bocas de la planta por tarea: lo que se pasa al cómputo, una por boca,
+ * por cada piso que es esta planta.
+ */
+export function MedidasDeElectricidad({
+  bocas,
+  tareas,
+  pisos,
+}: {
+  bocas: Boca[];
+  tareas: TareaDeBoca[];
+  /** Cuántos pisos son esta planta. */
+  pisos: number;
+}) {
+  const grupos = contarBocas(bocas);
+  if (grupos.length === 0) {
+    return <p style={nota}>Todavía no hay bocas. Ponelas con Caja en muro y Centro.</p>;
+  }
+  const total = bocas.length;
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      {grupos.map((g) => (
+        <div key={g.tarea ?? "a-definir"} style={renglon}>
+          {(() => {
+            // El símbolo de la primera boca de la tarea: casi siempre todas
+            // las de una tarea son lo mismo.
+            const b = bocas.find((x) => x.tarea === g.tarea);
+            return b ? <IconoDeSimbolo simbolo={b.simbolo} en={b.en} tamano={18} color={ELECTRICIDAD} /> : <span />;
+          })()}
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: "block", color: g.tarea === null ? "#b45309" : undefined }}>
+              {g.tarea === null ? "A definir" : tareas.find((t) => t.id === g.tarea)?.nombre ?? "Tarea que ya no está"}
+            </span>
+            <span style={detalle}>
+              {[g.enMuro > 0 && `${g.enMuro} en muro`, g.centros > 0 && `${g.centros} ${g.centros === 1 ? "centro" : "centros"}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+          <span style={cuanto}>{g.total * pisos} u</span>
+        </div>
+      ))}
+      <p style={nota}>
+        {nBocas(total)} en la planta{pisos > 1 ? `, × ${pisos} pisos = ${nBocas(total * pisos)}` : ""}. Las piezas
+        de cada armado salen de la composición de su tarea, en el Listado de materiales del cómputo.
+      </p>
+    </div>
+  );
+}
+
+const nota = { margin: 0, fontSize: 12, color: "#777777", lineHeight: 1.45 };
+const enlace = {
+  border: "none",
+  background: "none",
+  padding: 0,
+  color: "#1d4ed8",
+  fontSize: 12,
+  cursor: "pointer",
+  textAlign: "left" as const,
+};
+const alturas = { display: "flex", flexWrap: "wrap" as const, gap: 4 };
+const alturaBoton = {
+  border: "1px solid #dddddd",
+  background: "#ffffff",
+  borderRadius: 999,
+  padding: "2px 8px",
+  fontSize: 11,
+  color: "#555555",
+  cursor: "pointer",
+};
+const alturaElegida = { ...alturaBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
+const renglon = {
+  display: "grid",
+  gridTemplateColumns: "18px minmax(0, 1fr) auto",
+  gap: 8,
+  alignItems: "start",
+  fontSize: 13,
+};
+const simbolos = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(52px, 1fr))", gap: 4 };
+const simboloBoton = {
+  display: "flex",
+  flexDirection: "column" as const,
+  alignItems: "center",
+  gap: 2,
+  padding: "4px 2px",
+  border: "1px solid #e5e5e5",
+  borderRadius: 6,
+  background: "#ffffff",
+  color: "#555555",
+  cursor: "pointer",
+};
+const simboloElegido = { ...simboloBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
+const detalle = { display: "block", fontSize: 11, color: "#888888" };
+const campoDeCota = {
+  width: "100%",
+  height: "100%",
+  boxSizing: "border-box" as const,
+  border: `1px solid ${ELECTRICIDAD}`,
+  borderRadius: 4,
+  padding: "0 4px",
+  fontSize: 12,
+  textAlign: "center" as const,
+  background: "#ffffff",
+  color: "#111111",
+  outline: "none",
+};
+const cuanto = { fontVariantNumeric: "tabular-nums" as const, whiteSpace: "nowrap" as const };

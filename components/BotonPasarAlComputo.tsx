@@ -86,6 +86,10 @@ export default function BotonPasarAlComputo({
           (p.piezasSinTarea === 1
             ? "1 pieza de hormigón sin tarea"
             : `${p.piezasSinTarea} piezas de hormigón sin tarea`),
+        p.bocasADefinir > 0 &&
+          (p.bocasADefinir === 1
+            ? "1 boca de electricidad a definir"
+            : `${p.bocasADefinir} bocas de electricidad a definir`),
       ].filter(Boolean)
     : [];
 
@@ -183,7 +187,7 @@ export default function BotonPasarAlComputo({
                 )}
                 {pase.noSeMiden.length > 0 && (
                   <p style={nota}>
-                    No se pasan, porque el plano da m² y m³:{" "}
+                    No se pasan, porque el plano no las mide en esa unidad:{" "}
                     {pase.noSeMiden
                       .map((n) => (n.unidad ? `${n.nombre} (${n.unidad})` : n.nombre))
                       .join(", ")}

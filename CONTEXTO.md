@@ -2410,6 +2410,119 @@ va en gris oscuro, como en la planta, para no confundirse con las capas.
 
 Falta pasar al mismo diseño el ambiente, la abertura y la estructura.
 
+#### Electricidad: las bocas (02/12/2026)
+Pedido del usuario: una solapa "como Arquitectura y Estructura, pero para
+electricidad", para **computar rápido** las bocas y lo que lleva cada una
+(caja, bastidor, módulos, tapa), no para diseñar la instalación. Es el
+tercer modo del editor: **Arquitectura | Estructura | Electricidad**, sobre
+la misma imagen y escala, con lo de los otros modos atenuado. Va en
+`dibujo.electricidad.bocas` (jsonb, sin migración, como la estructura).
+Modelo y cuentas en `lib/planta-electricidad.ts`; lo de pantalla en
+`components/ElectricidadDeLaPlanta.tsx`.
+
+- **Dos clases de boca.** **Caja en muro**: vive en su muro como una
+  abertura (`muroId`, `t`, `lado`), sobre la cara del **cuerpo** del muro
+  (`puntoDeBoca`), a una altura desde el NPT **al eje de la caja**, con caja
+  rectangular (5×10) o mignon (5×5). Hay alturas de un toque: 0,30 toma, 1,10
+  llave, 1,20 mesada, 1,40 tablero, 2,20 aplique. **Centro**: un punto del techo, sin
+  muro y sin altura cargada: va al cielorraso suspendido del ambiente donde
+  cae y, si no tiene, al techo de la planta. Para el cómputo, las dos son una
+  boca.
+- **La tarea es el tipo.** Se había pensado en tipos con nombre (TC1, C1)
+  como las aberturas; se descartó. Cada boca elige una tarea de Instalación
+  Eléctrica por unidad (`tareasDeBoca`), y la tarea es **el armado entero**
+  —"Boca de tomacorriente doble · Siglo XXII"—, con su **composición** del
+  catálogo: caja, bastidor, módulos, tapa, mano de obra. Así el armado se
+  carga una vez, vale para todas las obras, y sus piezas salen solas en el
+  **Listado de materiales** y en el pedido "A cotizar" a la casa de
+  electricidad ("Del cómputo a una sola cotización"). Decidido con el
+  usuario: una tarea por armado y no seis tareas fijas (iluminación,
+  tomacorriente, TV, portería, timbre, extractor) con los materiales mandados
+  sueltos: un toma doble y uno simple compartirían composición, y era un
+  segundo camino al listado, fácil de contar dos veces. Esas seis siguen
+  siendo las clases de boca; cada una puede tener varias tareas.
+- **Una boca sin tarea es "a definir"**: el chicote que se resuelve después.
+  Se dibuja punteada (en rojo, como todo: ver los símbolos), Medidas la cuenta aparte y el pase no la lleva:
+  la nombra en los pendientes. Un chicote que ya se sabe qué es (el del
+  extractor) es una tarea más, con lo que lleva.
+- **El molde guarda la tarea**, como el tipo de muro: se ponen varias
+  iguales seguidas. En la ficha, "Ponérsela a las otras N a definir" (de su
+  clase: cajas o centros), que nunca pisa una elegida.
+- **Con Seleccionar**, la caja se desliza por su muro y pasa a la cara de
+  donde se la suelte; el centro se pega a esquinas y guías. Las cajas siguen
+  a su muro como las aberturas: no se corren al estirarlo
+  (`bocasEnSuLugar`), se reparten al partirlo y se van al borrarlo.
+- **Al cómputo** (`delPlano`): un renglón por tarea y por piso, etiqueta
+  "Bocas", con cuántas hay. Sólo si la tarea se cotiza por unidad; si no, va
+  a "no se pasan".
+- **Las bocas pasan solas al guardar la planta** (pedido del usuario, 02/12:
+  "si creo un tomacorriente debería ver el rubro electricidad en el cómputo
+  con su tarea"). Es una excepción a "Con un botón, no solo al guardar" de
+  "Del plano al cómputo", y **sólo para las bocas**: `guardarPlanta` llama a
+  `pasarAlComputo(…, soloBocas)`, que se queda con las tareas que el plano
+  mide o midió como bocas (`Pase.deBocas`) y no toca el resto. La tarea que
+  falta se agrega al cómputo, y con ella el rubro queda activo. Corre si la
+  planta tiene bocas o si el cómputo tiene renglones de bocas del plano —se
+  pudo haber borrado la última—. Si falla, la planta queda guardada y el
+  editor lo avisa (`aviso`).
+- **En el 3D**, clase `boca`, roja como en el plano, con su casilla **Electricidad** en
+  Filtros (es una capa de vista más, la misma del plano): la caja es su tapa
+  apenas salida de la cara, el centro un cuadrado de 10×10 pegado al techo.
+  Cada boca anota su tarea por unidad, para marcar avance.
+- **Para elegirlas**, cada boca tiene un círculo invisible de 12 px de
+  pantalla: el dibujo de una caja son pocos píxeles y no se acertaba.
+- **Cada boca lleva su símbolo** (02/12, con la lámina de referencias de
+  instalación eléctrica que pasó el usuario): `SIMBOLOS` en
+  `lib/planta-electricidad.ts`. En muro: TUG, TUE, llave de 1, 2 y 3 efectos,
+  combinación, sensor, aplique (boca de iluminación de pared), pulsador,
+  campanilla, extractor, tablero seccional y "caja o chicote" (la boca sin
+  símbolo). En techo: boca de iluminación de techo, de piso (va al piso
+  terminado, también en el 3D), LED, extractor y sensor. Todo en **rojo**,
+  como la lámina, el tablero incluido; una boca a definir, punteada —antes
+  iba en gris; el usuario pidió (02/12) que todo lo de electricidad en el
+  plano sea rojo, también las líneas de escalón y las cotas—;
+  la elegida, con un círculo azul. Se dibujan en un sistema propio —x a lo
+  largo del muro, y hacia afuera de la cara— para que queden de pie contra
+  su muro gire como gire; con Béziers y no con arcos, que cambian de lado al
+  espejarse.
+- **El símbolo es cómo se dibuja; la tarea, lo que se computa.** Se eligió
+  así y no deducir el símbolo del nombre de la tarea: el nombre es libre y
+  la lámina trae alturas propias. Al elegir un símbolo, la altura pasa a la
+  de la lámina (TUG 0,30; llave 1,10; pulsador 1,20; TS 1,40; aplique y
+  extractor 2,20) y la tarea a la de la última boca de ese símbolo o, si no
+  hay, a la única del catálogo cuyo nombre lo nombra (`tareaSugerida`). En
+  la ficha, la altura sólo sigue al símbolo si estaba en la del anterior.
+  "Ponérsela a las otras a definir" va ahora por símbolo, no por clase. Las
+  bocas guardadas antes de los símbolos leen "caja o chicote" (en muro) y
+  "boca de techo" (centro).
+- **Las cajas se acotan solas** (02/12, pedido del usuario: "que detecte las
+  cotas según los bordes de cada muro y que se puedan editar"). Una cadena de
+  cotas sobre la cara, afuera del símbolo: del **eje de la caja** a cada borde
+  del tramo libre de esa cara (`tramoLibreDeCara` en `lib/planta-trazo.ts`),
+  que lo cortan los muros que llegan —como en `carasVisibles`, mirando apenas
+  por delante, así la esquina de afuera no corta— y los vanos del propio
+  muro. Se ve en vivo con la herramienta (tenue), en la última caja puesta
+  (`recienPuesta`, una fila más afuera para no pisarse) y en la elegida. En
+  esas dos, **el número se toca y se escribe**: la caja se corre para quedar a
+  esa distancia de ese borde (`CotasDeBoca`, con un `foreignObject` escalado
+  para que el campo tenga tamaño de pantalla con cualquier zoom).
+- **Las cajas superpuestas se escalonan** (02/12, pedido del usuario: "una toma
+  a 30 cm y otra a 1 m no se pueden pisar; una tiene que verse más adelante").
+  Las de la misma cara a menos de un símbolo una de otra (20 px de pantalla,
+  encadenadas) forman un montón: **la más baja contra el muro** y cada una de
+  más arriba un escalón más afuera, con una línea punteada hasta su lugar en
+  el muro (`escalonesDeBocas`). Es sólo dibujo: la caja sigue donde está. La
+  que se está por poner entra en la cuenta, así se ve dónde va a quedar, y
+  las cotas de esa cara salen afuera del escalón más alto. Como los símbolos
+  son de tamaño de pantalla, lo que se pisa depende del zoom.
+- **Una caja se alinea a plomo con otra** (02/12, pedido del usuario: "que
+  detecte el centro de la otra para que queden alineadas en vertical"). Al
+  ponerla y al arrastrarla, si pasa a menos de 8 px de pantalla del eje de
+  otra caja del mismo muro, toma su misma posición (`alineadaConOtras`).
+  Cuentan las de las dos caras: la de espalda, en el ambiente de al lado,
+  también alinea. Alineadas en la misma cara quedan escalonadas, que es lo
+  que muestra que se pegó.
+
 #### Del plano al cómputo (22/11/2026)
 Botón **Pasar al cómputo** en el listado de Plantas. Lleva lo que el dibujo
 mide a la medición de cada tarea (`computo_item_medicion`), y la cantidad de
@@ -3964,6 +4077,17 @@ acción de borrar el pago del lote viaja como prop.
   y las comparaciones "¿cubrió todo?" tienen tolerancia (ver Ingresos).
 
 ## Pendientes / decisiones abiertas
+
+- **Electricidad, lo que sigue** (ver "Electricidad: las bocas"). Hecho el
+  modo, las bocas, el 3D y el pase. **Falta que el usuario cargue los
+  armados**: las tareas por variante ("Boca de tomacorriente doble · Siglo
+  XXII") con su composición, y las piezas de la línea en el catálogo de
+  Materiales. Hasta entonces sólo están las genéricas de Cifras, sin
+  desglose. **La escritura del pase al guardar no se probó contra la base**:
+  sí la vista previa del botón, que con la boca que guardó el usuario en
+  Andonaegui da "Boca de electricidad · se agrega · 4 un". Para después:
+  circuitos, tablero, metros de cañería, y llevar las bocas de una planta a
+  otra.
 
 - **Capas dibujadas, lo que sigue** (ver "Capas dibujadas sobre las caras").
   Hecho: puntas, quitar tramo, pila y el pase de lo de antes. Falta que el

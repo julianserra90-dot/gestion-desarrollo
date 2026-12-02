@@ -48,6 +48,7 @@ import {
   recortar,
 } from "@/lib/planta-estructura";
 import { anilloDeBuna, contornoDeCielorraso, ladosDeBuna, largoDeBuna } from "@/lib/planta-bunas";
+import { cajaDe, LADO_DE_CENTRO, puntoDeBoca, SALIENTE_DE_TAPA, simboloDe } from "@/lib/planta-electricidad";
 import { piezasDeCapas } from "@/lib/planta-capas";
 import { carasPintables } from "@/lib/planta-pintura";
 import type { Composicion } from "@/lib/tipos-de-muro";
@@ -97,7 +98,9 @@ export type ClaseDeSolido =
   | "losa"
   | "viga"
   | "columna"
-  | "metal";
+  | "metal"
+  /** Una boca de electricidad: la tapa de su caja, o el centro en el techo. */
+  | "boca";
 
 export type Solido = {
   clase: ClaseDeSolido;
@@ -1082,6 +1085,75 @@ export function modeloDePlanta(
     }
   }
 
+  // ---- Las bocas de electricidad -----------------------------------------
+  // Para ver dónde quedan, no para detallarlas: la caja en muro es su tapa,
+  // un rectángulo de 5 × 10 o 5 × 5 apenas salido de la cara, a su altura; el
+  // centro, un cuadrado de 10 × 10 pegado al techo.
+  for (const boca of dibujo.electricidad.bocas) {
+    const objeto = `boca:${boca.id}`;
+    const nombreDeTarea = boca.tarea === null ? "A definir" : tarea(boca.tarea);
+    if (boca.en === "muro") {
+      const muro = dibujo.muros.find((m) => m.id === boca.muroId);
+      if (!muro) continue;
+      const cuerpo = cuerpoDeMuro(muro, dibujo.muros, mpp, 0);
+      const { punto, normal, direccion } = puntoDeBoca(boca, cuerpo.ejeA, cuerpo.ejeB, cuerpo.grosor);
+      const caja = cajaDe(boca);
+      const medio = caja.ancho / mpp / 2;
+      const afuera = SALIENTE_DE_TAPA / mpp;
+      const en = (s: number, n: number): Punto => ({
+        x: punto.x + direccion.x * s + normal.x * n,
+        y: punto.y + direccion.y * s + normal.y * n,
+      });
+      sumar("boca", objeto, objeto, [en(-medio, 0), en(medio, 0), en(medio, afuera), en(-medio, afuera)], boca.altura - caja.alto / 2, boca.altura + caja.alto / 2);
+      objetos[objeto] = {
+        titulo: simboloDe(boca.simbolo).nombre,
+        nombre: nombreDeTarea,
+        renglones: [
+          ["Caja", caja.nombre],
+          ["Altura al eje", formatMetros(boca.altura)],
+        ],
+        campos: [],
+      };
+    } else {
+      const ambiente = dibujo.ambientes.find((a) => dentro(boca.p, a.puntos));
+      // La de piso, apoyada en el piso terminado; las demás, contra el
+      // cielorraso o el techo.
+      const enPiso = boca.simbolo === "piso";
+      const alto = enPiso ? FINO : ambiente?.alturaCielorraso ?? techo;
+      const medio = LADO_DE_CENTRO / mpp / 2;
+      const { x, y } = boca.p;
+      sumar(
+        "boca",
+        objeto,
+        objeto,
+        [
+          { x: x - medio, y: y - medio },
+          { x: x + medio, y: y - medio },
+          { x: x + medio, y: y + medio },
+          { x: x - medio, y: y + medio },
+        ],
+        alto - FINO,
+        alto
+      );
+      objetos[objeto] = {
+        titulo: simboloDe(boca.simbolo).nombre,
+        nombre: nombreDeTarea,
+        renglones: [
+          ["Caja", "Octogonal"],
+          [
+            "Altura",
+            enPiso
+              ? "Piso terminado"
+              : ambiente?.alturaCielorraso != null
+              ? `${formatMetros(alto)} · cielorraso suspendido`
+              : `${formatMetros(alto)} · techo`,
+          ],
+        ],
+        campos: [],
+      };
+    }
+  }
+
   // ---- Las tareas de cada cosa, con lo que mide ---------------------------
   // Con las mismas cuentas que el pase al cómputo: la mampostería sin vanos ni
   // hormigón, cada capa por sus caras, el piso por la superficie del ambiente
@@ -1188,6 +1260,8 @@ export function modeloDePlanta(
       anotar(`abertura:${ab.id}`, tarea, ab.ancho * ab.alto, 0, 2 * (ab.ancho + ab.alto), 1);
     }
   }
+  // Cada boca, una de su tarea: el avance de las bocas se marca de a una.
+  for (const boca of dibujo.electricidad.bocas) anotar(`boca:${boca.id}`, boca.tarea, 0, 0, 0, 1);
   // Las subtareas no se dibujan: van donde va su madre, con lo mismo que
   // ella mide, y se marcan aparte.
   for (const de of porObjeto.values()) {

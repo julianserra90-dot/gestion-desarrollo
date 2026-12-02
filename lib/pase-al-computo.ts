@@ -40,7 +40,16 @@ export type Pase = {
   noSeMiden: { nombre: string; unidad: string | null }[];
   sinEscala: string[];
   pendientes: Pendientes;
+  /**
+   * Las tareas que el plano mide —o midió— como bocas de electricidad. Son
+   * las que se pasan solas al guardar una planta (`pasarAlComputo` con
+   * `soloBocas`), sin tocar el resto del cómputo.
+   */
+  deBocas: string[];
 };
+
+/** La etiqueta de los renglones de bocas (`delPlano`). */
+const BOCAS = "Bocas";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,6 +113,7 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
     const { columnas, vigas, losas } = d.estructura;
     for (const p of [...columnas, ...vigas, ...losas]) if (p.tarea) usadas.add(p.tarea);
     for (const a of d.aberturas) for (const t of a.tareas) usadas.add(t);
+    for (const b of d.electricidad.bocas) if (b.tarea) usadas.add(b.tarea);
   }
   // Las que el cómputo tiene con renglones del plano también hacen falta por
   // su nombre, aunque el dibujo ya no las use.
@@ -197,6 +207,14 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
       })),
       sinEscala: plano.sinEscala,
       pendientes: plano.pendientes,
+      deBocas: [
+        ...new Set([
+          ...plano.renglones.filter((r) => r.etiqueta === BOCAS).map((r) => r.tareaId),
+          ...guardados
+            .filter((i) => i.tareaId && i.medicion.some((m) => m.origen === "plano" && m.etiqueta === BOCAS))
+            .map((i) => i.tareaId!),
+        ]),
+      ],
     },
   };
 }

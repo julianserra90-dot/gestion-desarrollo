@@ -2419,6 +2419,7 @@ const OPCIONES: { clave: CapaDeVista; nombre: string; madre?: CapaDeVista }[] = 
   { clave: "cajones", nombre: "Cajones", madre: "cielorrasos" },
   { clave: "bunas", nombre: "Buñas", madre: "cielorrasos" },
   { clave: "estructura", nombre: "Estructura" },
+  { clave: "electricidad", nombre: "Electricidad" },
 ];
 
 /** Con qué capa de vista se prende y apaga cada clase de sólido. */
@@ -2439,6 +2440,7 @@ const CAPA_DE: Record<ClaseDeSolido, CapaDeVista> = {
   viga: "estructura",
   columna: "estructura",
   metal: "estructura",
+  boca: "electricidad",
 };
 
 const VISTAS: { valor: Vista; nombre: string }[] = [
@@ -2508,6 +2510,8 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   viga: { color: "#9aa1ad", opacidad: 1 },
   columna: { color: "#8a919e", opacidad: 1 },
   metal: { color: "#3f4754", opacidad: 1 },
+  // Amarillo de electricidad: se ven de lejos sobre el blanco de las paredes.
+  boca: { color: "#e8401c", opacidad: 1 },
 };
 
 const marco = {

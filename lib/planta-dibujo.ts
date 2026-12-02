@@ -12,6 +12,9 @@
  * otro. Es el mismo criterio que `lib/medicion.ts`.
  */
 
+// La electricidad vive en su propio archivo, que no importa nada de la base.
+import { ELECTRICIDAD_VACIA, leerElectricidad, type Electricidad } from "@/lib/planta-electricidad";
+
 export type Punto = { x: number; y: number };
 
 /** Dos puntos sobre la regla del plano y cuánto miden de verdad. */
@@ -704,6 +707,8 @@ export type Dibujo = {
    * contra ellas —el punto se pega a la línea y a sus cruces—.
    */
   auxiliares: Auxiliar[];
+  /** Las bocas de electricidad (`lib/planta-electricidad.ts`). */
+  electricidad: Electricidad;
 };
 
 /** Una línea auxiliar: horizontal a la altura `en`, o vertical en esa x. */
@@ -725,6 +730,7 @@ export const DIBUJO_VACIO: Dibujo = {
   guia: null,
   giro: 0,
   auxiliares: [],
+  electricidad: ELECTRICIDAD_VACIA,
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1187,6 +1193,8 @@ export function leerDibujo(valor: unknown): Dibujo {
     guia: punto(crudo.guia),
     giro: GIROS.find((g) => g === numero(crudo.giro)) ?? 0,
     auxiliares: leerAuxiliares(crudo.auxiliares),
+    // Sin migración, como la estructura: un dibujo de antes abre sin bocas.
+    electricidad: leerElectricidad(crudo.electricidad, idsDeMuros),
   };
 }
 
@@ -1270,6 +1278,11 @@ export function planoGirado(
       cajones: dibujo.cajones.map((c) => ({ ...c, puntos: ps(c.puntos) })),
       banquinas: dibujo.banquinas.map((b) => ({ ...b, puntos: ps(b.puntos) })),
       guia: dibujo.guia ? p(dibujo.guia) : null,
+      // Las bocas en muro van con su muro; los centros tienen su punto.
+      electricidad: {
+        ...dibujo.electricidad,
+        bocas: dibujo.electricidad.bocas.map((b) => (b.en === "techo" ? { ...b, p: p(b.p) } : b)),
+      },
       // Girada un cuarto, la horizontal pasa a ser vertical: se gira un punto
       // de ella y se lee la coordenada que le queda fija.
       auxiliares: dibujo.auxiliares.map((l) => {

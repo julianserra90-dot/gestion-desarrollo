@@ -25,6 +25,8 @@ export type NombreHerramienta =
   | "viga"
   | "tabique"
   | "losa"
+  | "boca"
+  | "centro"
   | "deshacer"
   | "encuadrar"
   | "pintura";
@@ -159,6 +161,21 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M3 13l6-5h12l-6 5z" />
       <path d="M3 13v3h12v-3M15 16l6-5V8" />
+    </>
+  ),
+  // La tapa de un toma sobre la cara del muro: el muro, la caja y sus patas.
+  boca: (
+    <>
+      <path d="M3 20h18" />
+      <rect x="8" y="4" width="8" height="13" rx="1" />
+      <path d="M11 8.5v2.5M13 8.5v2.5M10.5 14h3" />
+    </>
+  ),
+  // El centro de techo, como en los planos: un círculo con una cruz.
+  centro: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <path d="M7 7l10 10M17 7L7 17" />
     </>
   ),
   deshacer: (

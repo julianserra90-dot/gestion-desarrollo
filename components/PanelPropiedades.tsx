@@ -41,6 +41,10 @@ const TRAZOS = {
   cajon: "M3 5h18M3 5v8h11V5",
   // El cajón dado vuelta: el piso abajo y la banquina que sube de él.
   banquina: "M3 19h18M5 19v-5h11v5",
+  // La tapa de un toma: el rectángulo y sus dos patas.
+  boca: "M8 3h8v18H8zM11 9v3M13 9v3M10.5 16h3",
+  // El centro de techo, como en los planos: un círculo con una cruz.
+  centro: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M7 7l10 10M17 7L7 17",
 };
 
 export type NombreDeIcono = keyof typeof TRAZOS;
