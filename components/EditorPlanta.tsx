@@ -42,6 +42,8 @@ import {
 import {
   ALTURA_INICIAL,
   SIMBOLO_INICIAL,
+  conTareaEfectiva,
+  tareaEfectiva,
   cajaDe,
   puntoDeBoca,
   tareasDeBoca,
@@ -5717,7 +5719,7 @@ export default function EditorPlanta({
                 no se tocan, como la estructura. */}
             {mpp !== null && ve("electricidad") && bocas.length > 0 && (
               <BocasEnElPlano
-                bocas={bocas}
+                bocas={conTareaEfectiva(bocas, tareasDeLaBoca)}
                 posiciones={posicionesDeLasBocas}
                 escalones={escalones}
                 u={u}
@@ -5734,7 +5736,12 @@ export default function EditorPlanta({
             {posicionDelFantasma && (
               <g style={{ pointerEvents: "none" }}>
                 <SimboloDeBoca
-                  boca={{ en: "muro", caja: moldeDeBoca.caja, simbolo: moldeDeBoca.simbolo, tarea: moldeDeBoca.tarea }}
+                  boca={{
+                    en: "muro",
+                    caja: moldeDeBoca.caja,
+                    simbolo: moldeDeBoca.simbolo,
+                    tarea: tareaEfectiva(moldeDeBoca, tareasDeLaBoca),
+                  }}
                   posicion={posicionDelFantasma}
                   u={u}
                   adelante={escalones.get("fantasma") ?? 0}
@@ -5745,7 +5752,12 @@ export default function EditorPlanta({
             {herramienta === "centro" && cursor && (
               <g style={{ pointerEvents: "none" }}>
                 <SimboloDeBoca
-                  boca={{ en: "techo", caja: "rectangular", simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }}
+                  boca={{
+                    en: "techo",
+                    caja: "rectangular",
+                    simbolo: moldeDeCentro.simbolo,
+                    tarea: tareaEfectiva(moldeDeCentro, tareasDeLaBoca),
+                  }}
                   posicion={{ punto: cursor.punto }}
                   u={u}
                   fantasma
@@ -8700,7 +8712,7 @@ export default function EditorPlanta({
               <section style={bloque}>
                 <h3 style={tituloBloque}>Electricidad</h3>
                 <MedidasDeElectricidad
-                  bocas={bocas}
+                  bocas={conTareaEfectiva(bocas, tareasDeLaBoca)}
                   tareas={tareasDeLaBoca}
                   pisos={
                     pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Math.max(1, Number(repeticiones) || 1)

@@ -28,6 +28,7 @@ import {
   puntoDeBoca,
   simboloDe,
   simbolosDe,
+  tareaEfectiva,
   tareaSugerida,
   type Boca,
   type BocaEnMuro,
@@ -635,6 +636,16 @@ function tareaDelSimbolo(simbolo: Simbolo, bocas: Boca[], tareas: TareaDeBoca[])
   return ultima?.tarea ?? tareaSugerida(simbolo, tareas);
 }
 
+/**
+ * Qué dice la opción vacía del desplegable de tarea: la tarea que sale del
+ * símbolo, si hay una, o "A definir".
+ */
+function sinElegir(simbolo: Simbolo, tareas: TareaDeBoca[]) {
+  const id = tareaEfectiva({ tarea: null, simbolo }, tareas);
+  const nombre = tareas.find((t) => t.id === id)?.nombre;
+  return nombre ? `${nombre} (por el símbolo)` : "A definir";
+}
+
 /** Las opciones de la herramienta: con qué sale la próxima boca. */
 export function OpcionesDeBoca({
   en,
@@ -677,7 +688,7 @@ export function OpcionesDeBoca({
           <SelectorDeTarea
             valor={molde.tarea}
             tareas={tareas}
-            vacio="A definir"
+            vacio={sinElegir(molde.simbolo, tareas)}
             alCambiar={(tarea) => alCambiar({ ...molde, tarea })}
           />
         </Fila>
@@ -732,7 +743,9 @@ export function FichaDeBoca({
   alPonerATodas: () => void;
   alBorrar: () => void;
 }) {
-  const nombre = tareas.find((t) => t.id === boca.tarea)?.nombre;
+  // La que cuenta: la elegida o, sin elegir, la de su símbolo.
+  const efectiva = tareaEfectiva(boca, tareas);
+  const nombre = tareas.find((t) => t.id === efectiva)?.nombre;
   const simbolo = simboloDe(boca.simbolo);
   // Al cambiar de símbolo, la altura sigue al símbolo si estaba en la del
   // anterior —si alguien la corrigió a mano, se respeta— y una boca sin
@@ -751,7 +764,7 @@ export function FichaDeBoca({
         icono={boca.en === "muro" ? "boca" : "centro"}
         color={ELECTRICIDAD}
         titulo={simbolo.nombre}
-        detalle={boca.tarea === null ? "A definir" : nombre ?? "Tarea que ya no está"}
+        detalle={efectiva === null ? "A definir" : nombre ?? "Tarea que ya no está"}
       >
         <BotonIcono icono="borrar" nombre="Eliminar la boca" onClick={alBorrar} peligro />
       </Encabezado>
@@ -763,7 +776,7 @@ export function FichaDeBoca({
           <SelectorDeTarea
             valor={boca.tarea}
             tareas={tareas}
-            vacio="A definir"
+            vacio={sinElegir(boca.simbolo, tareas)}
             alCambiar={(tarea) => alCambiar({ tarea })}
           />
         </Fila>

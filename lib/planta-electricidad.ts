@@ -111,14 +111,46 @@ export function simboloDe(valor: Simbolo) {
   return SIMBOLOS.find((s) => s.valor === valor) ?? SIMBOLOS[0];
 }
 
+/** La tarea de una boca cualquiera: la que se usa para lo que no tiene una
+ *  propia —la llave, el centro, el aplique, el chicote—. */
+const BOCA_EN_GENERAL = /\bboca de (electricidad|luz)\b/i;
+
 /**
- * La tarea del catálogo que le va a un símbolo, por su nombre: sólo si hay
- * una sola que coincide. Con dos o ninguna, mejor no adivinar.
+ * La tarea del catálogo que le va a un símbolo, por su nombre: la que lo
+ * nombra —"Toma de electricidad" para una TUG, "Tablero de electricidad" para
+ * el TS— y, si ninguna lo nombra, la de una boca en general —"Boca de
+ * electricidad"—, que es lo que es una boca de iluminación o una llave
+ * (decidido con el usuario, 02/12: "cada caja va según su tarea"). Sólo si hay
+ * una sola que coincide: con dos, mejor no adivinar.
  */
 export function tareaSugerida<T extends { id: string; nombre: string }>(simbolo: Simbolo, tareas: T[]): string | null {
   const { claves } = simboloDe(simbolo);
-  const coinciden = tareas.filter((t) => claves.test(t.nombre));
-  return coinciden.length === 1 ? coinciden[0].id : null;
+  const propias = tareas.filter((t) => claves.test(t.nombre));
+  if (propias.length === 1) return propias[0].id;
+  if (propias.length > 1) return null;
+  const generales = tareas.filter((t) => BOCA_EN_GENERAL.test(t.nombre));
+  return generales.length === 1 ? generales[0].id : null;
+}
+
+/**
+ * La tarea con que cuenta una boca: la que se le eligió o, si no se le eligió
+ * ninguna, la de su símbolo (`tareaSugerida`). Null sólo si el catálogo no
+ * tiene ninguna que le vaya: ésa queda a definir. Así una caja que se pone sin
+ * tocar la tarea igual llega al cómputo, y si después se carga en el catálogo
+ * la tarea de su símbolo, la toma sola.
+ *
+ * `tareas` son las de electricidad del catálogo (`tareasDeBoca`).
+ */
+export function tareaEfectiva<T extends { id: string; nombre: string }>(
+  boca: Pick<Boca, "tarea" | "simbolo">,
+  tareas: T[]
+): string | null {
+  return boca.tarea ?? tareaSugerida(boca.simbolo, tareas);
+}
+
+/** Las bocas con la tarea con que cuentan puesta (`tareaEfectiva`). */
+export function conTareaEfectiva<B extends Boca, T extends { id: string; nombre: string }>(bocas: B[], tareas: T[]): B[] {
+  return bocas.map((b) => (b.tarea !== null ? b : { ...b, tarea: tareaEfectiva(b, tareas) }));
 }
 
 export type BocaEnMuro = {

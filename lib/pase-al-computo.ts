@@ -19,7 +19,8 @@ import {
   type LineaDelPase,
   type Pendientes,
 } from "@/lib/planta-computo";
-import { getPisos, getPlantas, getSubtareas, getTiposDeMuroDeObra } from "@/lib/plantas";
+import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
+import { getPisos, getPlantas, getSubtareas, getTareasDelCatalogo, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { conSusTipos } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
 
@@ -61,12 +62,13 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
   const supabase = await createClient();
 
   const [
-    plantas,
+    plantasGuardadas,
     pisos,
     tiposDeMuro,
     { data: computo, error: alLeerComputo },
     { data: items, error: alLeerItems },
     subtareas,
+    catalogo,
   ] =
     await Promise.all([
       getPlantas(obraId),
@@ -81,7 +83,24 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
         .eq("obra_id", obraId)
         .order("orden"),
       getSubtareas(),
+      getTareasDelCatalogo(),
     ]);
+
+  // Una caja sin tarea elegida cuenta con la de su símbolo, como en el
+  // editor: la toma como "Toma de electricidad", la llave o el centro como
+  // "Boca de electricidad" (`tareaEfectiva`). Sólo queda a definir la que
+  // no tiene ninguna en el catálogo.
+  const tareasElectricas = tareasDeBoca(catalogo);
+  const plantas = plantasGuardadas.map((p) => ({
+    ...p,
+    dibujo: {
+      ...p.dibujo,
+      electricidad: {
+        ...p.dibujo.electricidad,
+        bocas: conTareaEfectiva(p.dibujo.electricidad.bocas, tareasElectricas),
+      },
+    },
+  }));
 
   if (alLeerComputo) return { error: alLeerComputo.message };
   if (alLeerItems) return { error: alLeerItems.message };

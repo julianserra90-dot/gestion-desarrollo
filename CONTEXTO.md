@@ -2522,6 +2522,19 @@ Modelo y cuentas en `lib/planta-electricidad.ts`; lo de pantalla en
   Cuentan las de las dos caras: la de espalda, en el ambiente de al lado,
   también alinea. Alineadas en la misma cara quedan escalonadas, que es lo
   que muestra que se pegó.
+- **Una caja sin tarea cuenta con la de su símbolo** (02/12, pedido del
+  usuario: "cada caja va según su tarea: si es tomacorriente o iluminación
+  LED, va según su tarea"; "la boca de iluminación va de la mano con la boca
+  de electricidad"). `tareaEfectiva`: la elegida o, si no, `tareaSugerida`
+  —la del catálogo que nombra al símbolo (TUG → "Toma de electricidad", TS
+  → "Tablero de electricidad") y, si ninguna lo nombra, la única "Boca de
+  electricidad"/"Boca de luz" (llaves, centros, apliques, LED, pulsador,
+  chicote)—. No se graba en el dibujo: se resuelve al leer, en el pase
+  (`getPase`), Medidas, el plano, la ficha y el 3D, así una tarea que se
+  carga después en el catálogo la toman sola las cajas que ya estaban. En el
+  desplegable, la opción vacía dice "<tarea> (por el símbolo)". A definir
+  queda sólo la que no tiene ninguna en el catálogo. TV y teléfono todavía
+  no tienen símbolo.
 
 #### Del plano al cómputo (22/11/2026)
 Botón **Pasar al cómputo** en el listado de Plantas. Lleva lo que el dibujo

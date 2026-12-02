@@ -6,6 +6,7 @@ import Volver from "@/components/Volver";
 import * as ui from "@/components/ui";
 import { getObraPorSlug } from "@/lib/obras";
 import { type Modelo, modeloDePlanta } from "@/lib/planta-3d";
+import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
 import {
   getPisos,
   getPlantas,
@@ -62,6 +63,7 @@ export default async function Edificio3DPage({
   // un muro o qué capas lleva un piso al tocarlo.
   const nombres = new Map(tareasDelCatalogo.map((t) => [t.id, t.nombre]));
   // Lo que reviste no se pinta: el bote arranca donde termina.
+  const tareasElectricas = tareasDeBoca(tareasDelCatalogo);
   const revestimientos = new Set(tareasDelCatalogo.filter((t) => t.rubro === "Revestimientos").map((t) => t.id));
 
   // Se apilan por el punto guía sólo si lo tienen todas las que entran al
@@ -77,9 +79,17 @@ export default async function Edificio3DPage({
     if (!suPiso) continue;
     // Los muros con lo de su tipo al día: su revestimiento es la piel que se
     // dibuja delante del hormigón.
+    // Y las cajas sin tarea con la de su símbolo, como en el cómputo.
     const conTipos = {
       ...planta,
-      dibujo: { ...planta.dibujo, muros: conSusTipos(planta.dibujo.muros, mapaDeTipos) },
+      dibujo: {
+        ...planta.dibujo,
+        muros: conSusTipos(planta.dibujo.muros, mapaDeTipos),
+        electricidad: {
+          ...planta.dibujo.electricidad,
+          bocas: conTareaEfectiva(planta.dibujo.electricidad.bocas, tareasElectricas),
+        },
+      },
     };
     const modelo = modeloDePlanta(conTipos, suPiso.altura, nombres, mapaDeTipos, subtareas, revestimientos, porGuia);
     if (modelo && modelo.solidos.length > 0) modelos[planta.id] = modelo;
