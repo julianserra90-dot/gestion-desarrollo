@@ -162,7 +162,9 @@ function ubicacionesDe(planta: PlantaParaComputar, pisos: Piso[]) {
  *   otra no se pasa, y se avisa.
  *
  * Una subtarea —el pastinado del porcelanato— lleva los mismos renglones que
- * su madre, si se cotiza en algo que mide lo mismo.
+ * su madre, si se cotiza en algo que mide lo mismo. Las de una pieza de
+ * estructura se miden cada una en su unidad: la mano de obra de una losa de
+ * hormigón (m³) va por sus m², como se cotiza.
  *
  * Las aberturas van **un renglón por tipo** —"V01 · 2.º piso"—, con cuántas
  * hay: por unidad cuentan una cada una, en m² su vano y en metros su perímetro.
@@ -183,7 +185,9 @@ export function delPlano(
   /** Las subtareas de cada tarea: llevan los renglones de su madre. */
   subtareas: Map<string, string[]> = new Map()
 ): LoDelPlano {
-  const renglones: (RenglonDelPlano & { orden: number })[] = [];
+  // `hijasHechas`: las subtareas de ese renglón ya se midieron en su propia
+  // unidad (las de una pieza de estructura) y no se copian de la madre.
+  const renglones: (RenglonDelPlano & { orden: number; hijasHechas?: true })[] = [];
   const noSeMiden = new Map<string, string | null>();
   const sinEscala: string[] = [];
   const pendientes: Pendientes = {
@@ -278,24 +282,34 @@ export function delPlano(
         } | null,
       ) => {
         if (tareaId === null) return;
-        const unidad = unidadDe(tareaId);
-        const elegidas = unidad === null ? null : medidas(unidad);
-        if (!elegidas) {
-          noSeMiden.set(tareaId, unidad);
-          return;
-        }
-        const elemento = { ...elegidas, unidades };
-        const cantidad = cantidadDeElemento(elemento);
-        // Una pieza que queda entera adentro de otra no tiene hormigón propio.
-        if (cantidad <= 0) return;
-        renglones.push({
-          tareaId,
-          nivel,
-          etiqueta: nombre.trim() || "Sin nombre",
-          ...elemento,
-          cantidad,
-          orden,
-        });
+        // La pieza se mide en la unidad de cada tarea que lleva, la suya y la
+        // de sus subtareas: el hormigón de la losa en m³ y su mano de obra,
+        // que se cotiza por m² de losa, en m². Copiarle a la hija el renglón
+        // de la madre le daría metros cúbicos a una tarea de metros cuadrados.
+        const medir = (id: string, hija: boolean) => {
+          const unidad = unidadDe(id);
+          const elegidas = unidad === null ? null : medidas(unidad);
+          if (!elegidas) {
+            noSeMiden.set(id, unidad);
+            return false;
+          }
+          const elemento = { ...elegidas, unidades };
+          const cantidad = cantidadDeElemento(elemento);
+          // Una pieza que queda entera adentro de otra no tiene hormigón propio.
+          if (cantidad <= 0) return false;
+          renglones.push({
+            tareaId: id,
+            nivel,
+            etiqueta: nombre.trim() || "Sin nombre",
+            ...elemento,
+            cantidad,
+            orden,
+            ...(hija ? {} : { hijasHechas: true as const }),
+          });
+          return true;
+        };
+        if (!medir(tareaId, false)) return;
+        for (const hija of subtareas.get(tareaId) ?? []) medir(hija, true);
       };
 
       if (estructura) {
@@ -313,12 +327,20 @@ export function delPlano(
           if (v.material === "metalica") continue;
           const m = estructura.vigas.find((x) => x.id === v.id);
           if (!m) continue;
-          agregarPieza(v.tarea, v.nombre, (unidad) =>
-            esVolumen(unidad)
-              ? // Un tabique, de losa a losa: su alto es el que le toca, no el de viga.
-                cuentaDePrisma(m, v.ancho, v.tabique ? m.hasta - m.desde : v.alto, m.largo)
-              : null,
-          );
+          agregarPieza(v.tarea, v.nombre, (unidad) => {
+            // Un tabique, de losa a losa: su alto es el que le toca, no el de viga.
+            const alto = v.tabique ? m.hasta - m.desde : v.alto;
+            if (esVolumen(unidad)) return cuentaDePrisma(m, v.ancho, alto, m.largo);
+            // Un tabique también por su cara, largo × alto, una vez: el del
+            // núcleo del ascensor no tiene losa encima ni al lado, así que su
+            // mano de obra no entra en el m² de losa y se cotiza por el suyo.
+            // Sale del volumen ya descontado, sobre el espesor: con el largo
+            // estirado hasta la esquina, las cuatro del núcleo iban dos veces.
+            if (v.tabique && esSuperficie(unidad) && v.ancho > 0) {
+              return { forma: "directo", a: null, b: null, c: alCentimetro(m.neto / v.ancho) };
+            }
+            return null;
+          });
         }
         for (const l of planta.dibujo.estructura.losas) {
           const m = estructura.losas.find((x) => x.id === l.id);
@@ -472,7 +494,7 @@ export function delPlano(
   // mide lo mismo; una en gl no se pasa, y se avisa.
   const conSubtareas = renglones.flatMap((r) => [
     r,
-    ...(subtareas.get(r.tareaId) ?? []).flatMap((hija) => {
+    ...(r.hijasHechas ? [] : subtareas.get(r.tareaId) ?? []).flatMap((hija) => {
       const mide = queMide(unidadDe(hija));
       if (mide === null || mide !== queMide(unidadDe(r.tareaId))) {
         noSeMiden.set(hija, unidadDe(hija));

@@ -2646,6 +2646,61 @@ es como se computa una estructura y se controla contra su planilla.
   igual que los muros de esa planta. Andonaegui la nombra "sobre 1.º" en su
   planilla de Excel: si hace falta que coincidan, es una etiqueta.
 
+**La mano de obra del hormigón, por m² de losa** (03/12/2026, pedido del
+usuario: "tengo cotizado la mano de obra por m² y en el cómputo está el
+hormigón por m³"). El contratista cobra la estructura por **m² de losa en
+planta**, con columnas y vigas incluidas en ese precio (decidido con el
+usuario, frente a m² de encofrado o de superficie cubierta). Se arma con lo que
+ya había: la mano de obra es una tarea en m² **subtarea de la del hormigón de
+losa**. Lo que cambió es que una pieza de estructura mide a cada subtarea **en
+su propia unidad** (`agregarPieza` en `delPlano`): la losa da su volumen a la
+madre en m³ y su superficie —el polígono entero, sin descontar nada— a la hija
+en m². Antes la hija copiaba el renglón de la madre y, como m² no mide lo
+mismo que m³, no se pasaba. Colgada de una columna o una viga, la subtarea en
+m² no tiene qué medir y se avisa como "no se mide". El 3D ya le daba a la losa
+superficie y volumen, así que el avance no cambió. Si el desglose del hormigón
+traía mano de obra por m³, hay que sacarla de ahí para no pagarla dos veces.
+
+- **Cómo dibujar la losa para que los m² den** (pregunta del usuario: "si la
+  superpongo a la viga, ¿se duplica?"). No: la losa le gana a la viga y la
+  viga cede lo tapado, así que los m³ totales son los mismos (paño de control
+  4,00 × 3,00: 2,481 m³ con la losa al eje o encima de la viga). Lo que cambia
+  son los m²: 11,17 hasta la cara interior, 12,00 al eje, 12,85 hasta la cara
+  exterior. Dibujarla **hasta la cara interior** además deja a la viga "sin
+  losa encima", y su cara de arriba baja al fondo de losa de la planta. Se
+  dibuja encima de las vigas de borde y, entre dos losas, que se encuentren en
+  el eje: **losa contra losa no se descuenta**, y superponerlas sí duplica.
+- **En el 3D, cada pieza se dibuja sin lo que le ganan las otras** (el
+  usuario: "si superpongo la losa con la viga queda todo superpuesto, se ve
+  desprolijo"; después, lo mismo con las columnas). Dibujadas enteras, sus
+  caras caían en el mismo plano y se veían a rayas. Ahora el dibujo sigue la
+  misma prioridad que el hormigón (`medirEstructura`): la **losa** sin las
+  columnas y los tabiques; la **viga** sin las columnas, los tabiques, las
+  losas y el nudo con una viga dibujada antes; el **tabique** sin las columnas
+  y los tabiques de antes; la columna y la metálica, enteras.
+  `sinLoQueLeGanan` (en `planta-estructura.ts`) corta la altura de la pieza en
+  tramos donde otra empieza o termina y en cada tramo le resta la huella de
+  las que lo ocupan (`restar`: un convexo menos un polígono cualquiera, en
+  pedazos convexos; lo cóncavo, como una losa en L, se corta en triángulos).
+  Lo que nada pisa va entero y sin partir. Los pedazos son del mismo grupo de
+  aristas, así que se leen como una sola pieza. Sirve también para la viga
+  invertida del borde de un balcón con la losa más baja: arranca sobre la
+  losa en vez de cruzarla. Sólo cambia el dibujo, y se controló así: en
+  Andonaegui, el volumen dibujado de cada una de las 25 piezas es el
+  hormigón que dice su ficha, y dentro de cada planta no queda ningún par de
+  piezas que se pise.
+- **Los tabiques, también en m²** (el del núcleo del ascensor "no tiene losa,
+  en los bordes está separado de la estructura"): no entran en el m² de losa,
+  así que su mano de obra cuelga de la tarea del tabique. Un tabique ahora se
+  mide en m³ y también en m², y la unidad de la tarea elige. Los m² son el
+  **volumen neto sobre el espesor**, no largo × alto: el largo de un tabique
+  está estirado hasta la esquina, y en un núcleo de cuatro las esquinas iban
+  dos veces (2,00 × 2,00 a ejes, 2,60 de alto: 20,80 m², no 22,36). El 3D le
+  da al tabique esa misma superficie, para el avance.
+- **La escalera** (por hacer): donde está no hay losa, así que no suma m² de
+  losa. El contratista la cobra por **m² de proyección en planta**, tramos y
+  descansos.
+
 No va todavía: lo que se mide por perímetro (zócalos) y las aberturas por
 unidad.
 

@@ -241,6 +241,147 @@ export function recortar(sujeto: Punto[], convexo: Punto[]): Punto[] {
   return salida;
 }
 
+/** Dos veces el área con signo: positiva si el polígono va en sentido antihorario. */
+function areaConSigno(puntos: Punto[]): number {
+  let doble = 0;
+  for (let i = 0; i < puntos.length; i++) {
+    const p = puntos[i];
+    const q = puntos[(i + 1) % puntos.length];
+    doble += p.x * q.y - q.x * p.y;
+  }
+  return doble;
+}
+
+/**
+ * Lo que queda de un polígono convexo de un lado de la recta a→b: adentro
+ * (`lado` 1) o afuera (`lado` -1), con el adentro a la izquierda de a→b.
+ */
+function deUnLado(sujeto: Punto[], a: Punto, b: Punto, lado: 1 | -1): Punto[] {
+  const d = (p: Punto) => ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) * lado;
+  const salida: Punto[] = [];
+  for (let k = 0; k < sujeto.length; k++) {
+    const actual = sujeto[k];
+    const anterior = sujeto[(k - 1 + sujeto.length) % sujeto.length];
+    const dActual = d(actual);
+    const dAnterior = d(anterior);
+    if (dActual >= 0 !== dAnterior >= 0) {
+      const t = dAnterior / (dAnterior - dActual);
+      salida.push({ x: anterior.x + (actual.x - anterior.x) * t, y: anterior.y + (actual.y - anterior.y) * t });
+    }
+    if (dActual >= 0) salida.push(actual);
+  }
+  return salida;
+}
+
+/**
+ * Un polígono cualquiera en pedazos convexos: él mismo si ya lo es, y si no
+ * sus triángulos (cortando orejas). Una losa en L son cuatro triángulos.
+ */
+function enConvexos(poligono: Punto[]): Punto[][] {
+  if (poligono.length < 3) return [];
+  // Antihorario, para que "convexo" sea doblar siempre a la izquierda.
+  const ccw = areaConSigno(poligono) >= 0 ? poligono.slice() : poligono.slice().reverse();
+  const giro = (a: Punto, b: Punto, c: Punto) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  if (ccw.every((p, i) => giro(ccw[(i - 1 + ccw.length) % ccw.length], p, ccw[(i + 1) % ccw.length]) >= 0)) {
+    return [ccw];
+  }
+  const adentro = (p: Punto, a: Punto, b: Punto, c: Punto) =>
+    giro(a, b, p) > 0 && giro(b, c, p) > 0 && giro(c, a, p) > 0;
+  const quedan = ccw.slice();
+  const triangulos: Punto[][] = [];
+  // Cada vuelta saca una oreja; si alguna vuelta no encuentra (un polígono
+  // que se cruza a sí mismo), se corta ahí en vez de girar para siempre.
+  while (quedan.length > 3) {
+    let saco = false;
+    for (let i = 0; i < quedan.length; i++) {
+      const a = quedan[(i - 1 + quedan.length) % quedan.length];
+      const b = quedan[i];
+      const c = quedan[(i + 1) % quedan.length];
+      if (giro(a, b, c) <= 0) continue;
+      if (quedan.some((p) => p !== a && p !== b && p !== c && adentro(p, a, b, c))) continue;
+      triangulos.push([a, b, c]);
+      quedan.splice(i, 1);
+      saco = true;
+      break;
+    }
+    if (!saco) break;
+  }
+  if (quedan.length === 3) triangulos.push(quedan);
+  return triangulos;
+}
+
+/**
+ * Lo que queda de un polígono **convexo** afuera de otro de cualquier forma,
+ * en pedazos convexos: la parte de una viga que la losa no tapa. Cada pedazo
+ * de lo que se resta se saca lado por lado: lo de afuera de un lado queda, y
+ * se sigue con lo de adentro.
+ */
+export function restar(convexo: Punto[], otro: Punto[]): Punto[][] {
+  if (convexo.length < 3) return [];
+  const minimo = areaDe(convexo) * 1e-6;
+  let pedazos = [convexo];
+  for (const parte of enConvexos(otro)) {
+    pedazos = pedazos.flatMap((pedazo) => {
+      const quedan: Punto[][] = [];
+      let resto = pedazo;
+      for (let i = 0; i < parte.length && resto.length >= 3; i++) {
+        const a = parte[i];
+        const b = parte[(i + 1) % parte.length];
+        const afuera = deUnLado(resto, a, b, -1);
+        if (afuera.length >= 3 && areaDe(afuera) > minimo) quedan.push(afuera);
+        resto = deUnLado(resto, a, b, 1);
+      }
+      // Si lo de adentro de todos los lados se achicó a nada, el pedazo
+      // quedaba entero afuera de la parte: vuelve entero.
+      return resto.length >= 3 && areaDe(resto) > minimo ? quedan : [pedazo];
+    });
+    if (pedazos.length === 0) break;
+  }
+  return pedazos;
+}
+
+/** Una pieza para dibujar: su huella en planta y entre qué alturas va. */
+export type Tramo = { huella: Punto[]; desde: number; hasta: number };
+
+/**
+ * Lo que se ve de una pieza cuando otras le ganan el lugar —la columna a la
+ * losa, la losa a la viga—, en tramos convexos. La misma regla con que se
+ * mide el hormigón (`tapado`), para el dibujo: la altura se corta donde una de
+ * las que ganan empieza o termina, y en cada tramo se resta la huella de las
+ * que lo ocupan entero. Dibujadas las dos enteras, sus caras caían en el
+ * mismo plano y se veían a rayas.
+ *
+ * Si nada la pisa, vuelve entera y sin partir.
+ */
+export function sinLoQueLeGanan(huella: Punto[], desde: number, hasta: number, ganan: Tramo[], minimo = 0.001): Tramo[] {
+  const entera = [{ huella, desde, hasta }];
+  if (huella.length < 3) return [];
+  const convexos = enConvexos(huella);
+  const pisan = ganan.filter(
+    (g) =>
+      g.huella.length >= 3 &&
+      g.hasta > desde + minimo &&
+      g.desde < hasta - minimo &&
+      convexos.some((c) => areaDe(recortar(g.huella, c)) > 0)
+  );
+  if (pisan.length === 0) return entera;
+
+  const cortes = Array.from(
+    new Set([desde, hasta, ...pisan.flatMap((g) => [g.desde, g.hasta]).filter((z) => z > desde && z < hasta)])
+  ).sort((a, b) => a - b);
+  const tramos: Tramo[] = [];
+  for (let i = 0; i + 1 < cortes.length; i++) {
+    const [abajo, arriba] = [cortes[i], cortes[i + 1]];
+    if (!(arriba - abajo > minimo)) continue;
+    const enEste = pisan.filter((g) => g.desde <= abajo + minimo && g.hasta >= arriba - minimo);
+    // Sin nada que la pise en este tramo va con su huella, sin triángulos.
+    let queda = enEste.length === 0 ? [huella] : convexos;
+    for (const g of enEste) queda = queda.flatMap((p) => restar(p, g.huella));
+    for (const p of queda) tramos.push({ huella: p, desde: abajo, hasta: arriba });
+  }
+  return tramos;
+}
+
 // ---- El plano de corte ----------------------------------------------------
 
 /**

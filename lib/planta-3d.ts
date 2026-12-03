@@ -46,6 +46,8 @@ import {
   medirEstructura,
   prismasDeHormigon,
   recortar,
+  sinLoQueLeGanan,
+  type Tramo,
 } from "@/lib/planta-estructura";
 import { anilloDeBuna, contornoDeCielorraso, ladosDeBuna, largoDeBuna } from "@/lib/planta-bunas";
 import { cajaDe, LADO_DE_CENTRO, puntoDeBoca, SALIENTE_DE_TAPA, simboloDe } from "@/lib/planta-electricidad";
@@ -931,11 +933,47 @@ export function modeloDePlanta(
       `${formatNivel(desde)} a ${formatNivel(hasta)}`,
     ];
 
+    // Quién le gana el lugar a quién, como en el hormigón: la columna (y el
+    // tabique, que va con ellas) a la losa y a la viga; la losa a la viga.
+    // Las metálicas no se quedan con nada.
+    const columnasSolas: Tramo[] = dibujo.estructura.columnas.flatMap((c) => {
+      const mc = medida.columnas.find((x) => x.id === c.id);
+      return mc && c.material === "hormigon" ? [{ huella: huellaDeColumna(c, mpp), desde: mc.desde, hasta: mc.hasta }] : [];
+    });
+    const columnasYTabiques: Tramo[] = [
+      ...columnasSolas,
+      ...dibujo.estructura.vigas.flatMap((v) => {
+        const mv = medida.vigas.find((x) => x.id === v.id);
+        return mv && v.tabique && v.material === "hormigon"
+          ? [{ huella: huellaDeVigaUnida(v, dibujo.estructura.vigas, mpp), desde: mv.desde, hasta: mv.hasta }]
+          : [];
+      }),
+    ];
+    const losasEnteras: Tramo[] = dibujo.estructura.losas.flatMap((l) => {
+      const ml = medida.losas.find((x) => x.id === l.id);
+      return ml ? [{ huella: l.puntos, desde: ml.desde, hasta: ml.hasta }] : [];
+    });
+    /**
+     * Las vigas de hormigón dibujadas antes que esta, las comunes o los
+     * tabiques: entre dos de la misma clase, el nudo es de la primera.
+     */
+    const antes = (id: string, tabiques: boolean): Tramo[] => {
+      const hasta = dibujo.estructura.vigas.findIndex((v) => v.id === id);
+      return dibujo.estructura.vigas.slice(0, Math.max(0, hasta)).flatMap((v) => {
+        const mv = medida.vigas.find((x) => x.id === v.id);
+        return mv && v.tabique === tabiques && v.material === "hormigon"
+          ? [{ huella: huellaDeVigaUnida(v, dibujo.estructura.vigas, mpp), desde: mv.desde, hasta: mv.hasta }]
+          : [];
+      });
+    };
+
     for (const losa of dibujo.estructura.losas) {
       const m = medida.losas.find((l) => l.id === losa.id);
       if (!m) continue;
       const objeto = `losa:${losa.id}`;
-      sumar("losa", objeto, "losa", losa.puntos, m.desde, m.hasta);
+      for (const t of sinLoQueLeGanan(losa.puntos, m.desde, m.hasta, columnasYTabiques)) {
+        sumar("losa", objeto, "losa", t.huella, t.desde, t.hasta);
+      }
       objetos[objeto] = {
         titulo: "Losa",
         nombre: losa.nombre,
@@ -969,14 +1007,26 @@ export function modeloDePlanta(
       if (!m) continue;
       const metalica = viga.material === "metalica";
       const objeto = `viga:${viga.id}`;
-      sumar(
-        metalica ? "metal" : viga.tabique ? "columna" : "viga",
-        objeto,
-        metalica ? objeto : viga.tabique ? "columna" : "viga",
-        huellaDeVigaUnida(viga, dibujo.estructura.vigas, mpp),
-        m.desde,
-        m.hasta
-      );
+      const clase = metalica ? "metal" : viga.tabique ? "columna" : "viga";
+      const grupo = metalica ? objeto : viga.tabique ? "columna" : "viga";
+      const huella = huellaDeVigaUnida(viga, dibujo.estructura.vigas, mpp);
+      // Lo que le ganan, en el orden de `medirEstructura`. Una viga de
+      // hormigón: las columnas, los tabiques, las losas —la que la tapa al
+      // ras, la de un balcón más baja que la viga atraviesa— y el nudo con
+      // otra viga dibujada antes. Un tabique: las columnas y los tabiques de
+      // antes. La metálica va entera.
+      const tramos = metalica
+        ? [{ huella, desde: m.desde, hasta: m.hasta }]
+        : sinLoQueLeGanan(
+            huella,
+            m.desde,
+            m.hasta,
+            viga.tabique
+              ? [...columnasSolas, ...antes(viga.id, true)]
+              : [...columnasYTabiques, ...losasEnteras, ...antes(viga.id, false)],
+            MINIMO
+          );
+      for (const t of tramos) sumar(clase, objeto, grupo, t.huella, t.desde, t.hasta);
       if (viga.tabique) {
         // Un tabique se ve y se lee como una columna larga.
         objetos[objeto] = {
@@ -1247,7 +1297,12 @@ export function modeloDePlanta(
     }
     for (const viga of dibujo.estructura.vigas) {
       const m = medida.vigas.find((v) => v.id === viga.id);
-      if (m && viga.material !== "metalica") anotar(`viga:${viga.id}`, viga.tarea, 0, m.neto);
+      if (m && viga.material !== "metalica") {
+        // El tabique, también por su cara —su volumen sobre el espesor, sin
+        // las esquinas dos veces—, como en el cómputo.
+        const cara = viga.tabique && viga.ancho > 0 ? m.neto / viga.ancho : 0;
+        anotar(`viga:${viga.id}`, viga.tarea, cara, m.neto);
+      }
     }
     for (const columna of dibujo.estructura.columnas) {
       const m = medida.columnas.find((c) => c.id === columna.id);
