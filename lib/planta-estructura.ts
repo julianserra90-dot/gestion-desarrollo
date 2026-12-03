@@ -277,7 +277,7 @@ function deUnLado(sujeto: Punto[], a: Punto, b: Punto, lado: 1 | -1): Punto[] {
  * Un polígono cualquiera en pedazos convexos: él mismo si ya lo es, y si no
  * sus triángulos (cortando orejas). Una losa en L son cuatro triángulos.
  */
-function enConvexos(poligono: Punto[]): Punto[][] {
+export function enConvexos(poligono: Punto[]): Punto[][] {
   if (poligono.length < 3) return [];
   // Antihorario, para que "convexo" sea doblar siempre a la izquierda.
   const ccw = areaConSigno(poligono) >= 0 ? poligono.slice() : poligono.slice().reverse();

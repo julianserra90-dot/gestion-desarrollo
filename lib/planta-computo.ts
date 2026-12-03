@@ -28,6 +28,7 @@ import { nombreDePiso, type Piso } from "@/lib/pisos";
 import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
 import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@/lib/planta-electricidad";
 import { medirEstructura } from "@/lib/planta-estructura";
+import { medirEncofrado } from "@/lib/planta-encofrado";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import { cuantoDeBanquina, cuantoDelRevestimiento, medirCaras, type FilaDeCapa } from "@/lib/planta-trazo";
 
@@ -365,6 +366,43 @@ export function delPlano(
                 }
               : { forma: "directo", a: null, b: null, c: alCentimetroCubico(m.neto) };
           });
+        }
+
+        // El encofrado, en m²: el común y el fenólico de las caras vistas, cada
+        // uno en la tarea que eligió la planta, un renglón por pieza.
+        const { encofrado, encofradoVisto } = planta.dibujo.estructura;
+        if (encofrado !== null || encofradoVisto !== null) {
+          const delEncofrado = medirEncofrado(
+            planta.dibujo.estructura,
+            mpp,
+            planta.altura,
+            lugarDePlanta.pisoAPiso,
+            estructura
+          );
+          for (const [tareaId, cual] of [
+            [encofrado, "comun"],
+            [encofradoVisto, "visto"],
+          ] as const) {
+            if (tareaId === null || !delEncofrado) continue;
+            const unidad = unidadDe(tareaId);
+            if (unidad === null || !esSuperficie(unidad)) {
+              noSeMiden.set(tareaId, unidad);
+              continue;
+            }
+            for (const pieza of delEncofrado.piezas) {
+              const elemento = { forma: "directo" as const, a: null, b: null, c: alCentimetro(pieza[cual]), unidades };
+              const cantidad = cantidadDeElemento(elemento);
+              if (cantidad <= 0) continue;
+              renglones.push({
+                tareaId,
+                nivel,
+                etiqueta: pieza.nombre.trim() || "Sin nombre",
+                ...elemento,
+                cantidad,
+                orden,
+              });
+            }
+          }
         }
       }
 

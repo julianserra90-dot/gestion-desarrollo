@@ -181,6 +181,7 @@ import {
   normalizarGiro,
   puntoDeAncla,
 } from "@/lib/planta-estructura";
+import { medirEncofrado } from "@/lib/planta-encofrado";
 
 type Herramienta =
   | "seleccionar"
@@ -1020,6 +1021,24 @@ export default function EditorPlanta({
       ),
     [estructura.columnas, estructura.vigas, mpp]
   );
+  /**
+   * Las piezas de hormigón con la huella cuyos lados se marcan vistos: el
+   * lado `i` va del punto `i` al que sigue.
+   */
+  const ladosDeEstructura = [
+    ...estructura.losas.map((l) => ({ clase: "losas" as const, id: l.id, huella: l.puntos, vistas: l.vistas })),
+    ...estructura.vigas
+      .filter((v) => v.material === "hormigon")
+      .map((v) => ({ clase: "vigas" as const, id: v.id, huella: huellas.get(v.id) ?? [], vistas: v.vistas })),
+    ...estructura.columnas
+      .filter((c) => c.material === "hormigon")
+      .map((c) => ({ clase: "columnas" as const, id: c.id, huella: huellas.get(c.id) ?? [], vistas: c.vistas })),
+  ];
+  /** El encofrado de la planta, común y visto, pieza por pieza. */
+  const encofrado = useMemo(
+    () => medirEncofrado(estructura, mpp, alturaDePlanta, pisoAPiso, hormigon),
+    [estructura, mpp, alturaDePlanta, pisoAPiso, hormigon]
+  );
   /** Entre qué alturas queda cada viga: dice cómo se la dibuja en planta. */
   const vigasMedidas = new Map((hormigon?.vigas ?? []).map((v) => [v.id, v]));
   const hayEstructura =
@@ -1390,7 +1409,7 @@ export default function EditorPlanta({
           material,
           perfil: material === "metalica" ? perfil.trim() : "",
           tarea: material === "metalica" ? null : tarea,
-          visto: false,
+          vistas: [],
           ancho,
           profundidad,
           // De la losa de abajo al fondo de la de arriba: lo de casi todas.
@@ -1500,6 +1519,8 @@ export default function EditorPlanta({
           tarea: moldeDeLosa.tarea,
           espesor: moldeDeLosa.espesor,
           bajoNpt: null,
+          vistas: [],
+          fondoVisto: false,
         },
       ],
     });
@@ -2606,6 +2627,8 @@ export default function EditorPlanta({
               tabique: true,
               desde: null,
               altura: null,
+              vistas: [],
+              fondoVisto: false,
             },
           ],
         });
@@ -2636,6 +2659,8 @@ export default function EditorPlanta({
               tabique: false,
               desde: null,
               altura: null,
+              vistas: [],
+              fondoVisto: false,
             },
           ],
         });
@@ -3161,7 +3186,12 @@ export default function EditorPlanta({
         setTrazo(
           agarrado.de === "banquina" && lados
             ? conPuntosDeBanquina(agarrado.id, corrido.puntos, () => ladosCorridos(lados, indice, corrido.origen))
-            : conPuntos(agarrado.de, agarrado.id, corrido.puntos)
+            : agarrado.de === "losa" && lados
+              ? conPieza("losas", agarrado.id, {
+                  puntos: corrido.puntos,
+                  vistas: ladosCorridos(lados, indice, corrido.origen),
+                })
+              : conPuntos(agarrado.de, agarrado.id, corrido.puntos)
         );
         setGuias(alineadoCon ? [{ desde: alineadoCon, hasta: corrido.a }] : []);
         setSucio(true);
@@ -3605,10 +3635,13 @@ export default function EditorPlanta({
     }
 
     const puntos = [...amb.puntos.slice(0, indice + 1), nuevo, ...amb.puntos.slice(indice + 1)];
+    const losa = de === "losa" ? estructura.losas.find((l) => l.id === amb.id) : undefined;
     cambiar(
       de === "banquina"
         ? conPuntosDeBanquina(amb.id, puntos, (lados) => ladosConPuntoAgregado(lados, indice))
-        : conPuntos(de, amb.id, puntos)
+        : losa
+          ? conPieza("losas", amb.id, { puntos, vistas: ladosConPuntoAgregado(losa.vistas, indice) })
+          : conPuntos(de, amb.id, puntos)
     );
   };
 
@@ -3627,10 +3660,13 @@ export default function EditorPlanta({
       return;
     }
     const puntos = amb.puntos.filter((_, k) => k !== indice);
+    const losa = de === "losa" ? estructura.losas.find((l) => l.id === amb.id) : undefined;
     cambiar(
       de === "banquina"
         ? conPuntosDeBanquina(amb.id, puntos, (lados) => ladosConPuntoQuitado(lados, indice))
-        : conPuntos(de, amb.id, puntos)
+        : losa
+          ? conPieza("losas", amb.id, { puntos, vistas: ladosConPuntoQuitado(losa.vistas, indice) })
+          : conPuntos(de, amb.id, puntos)
     );
   };
 
@@ -4314,7 +4350,7 @@ export default function EditorPlanta({
             desde: null,
             arriba: null,
             altura: null,
-            visto: false,
+            vistas: [],
           },
           mpp
         )
@@ -5645,6 +5681,30 @@ export default function EditorPlanta({
                     </g>
                   );
                 })}
+
+                {/* Las caras de hormigón visto, con un trazo grueso por
+                    encima de todo: se ve de lejos qué va con fenólico. */}
+                {modo === "estructura" &&
+                  ladosDeEstructura.flatMap((pieza) =>
+                    pieza.vistas.map((i) => {
+                      const p = pieza.huella[i];
+                      const q = pieza.huella[(i + 1) % pieza.huella.length];
+                      if (!p || !q) return null;
+                      return (
+                        <line
+                          key={`visto-${pieza.id}-${i}`}
+                          x1={p.x}
+                          y1={p.y}
+                          x2={q.x}
+                          y2={q.y}
+                          stroke={VISTO}
+                          strokeWidth={3.5 * u}
+                          strokeLinecap="round"
+                          style={{ pointerEvents: "none" }}
+                        />
+                      );
+                    })
+                  )}
               </g>
             )}
 
@@ -6258,7 +6318,9 @@ export default function EditorPlanta({
                         lados:
                           contorno.de === "banquina"
                             ? banquinaElegida?.revestimiento?.lados
-                            : undefined,
+                            : contorno.de === "losa"
+                              ? losaElegida?.vistas
+                              : undefined,
                       });
                     }}
                   />
@@ -6367,6 +6429,52 @@ export default function EditorPlanta({
                   />
                 );
               })}
+
+            {/* Con una pieza de hormigón elegida, un círculo afuera de cada
+                lado dice si esa cara queda vista —va con fenólico—. Un clic
+                la cambia. */}
+            {herramienta === "seleccionar" &&
+              modo === "estructura" &&
+              (() => {
+                const pieza = ladosDeEstructura.find(
+                  (p) => p.id === (columnaElegida?.id ?? vigaElegida?.id ?? losaElegida?.id)
+                );
+                if (!pieza || pieza.huella.length < 3) return null;
+                const centro = centroDe(pieza.huella);
+                return pieza.huella.map((p, i) => {
+                  const q = pieza.huella[(i + 1) % pieza.huella.length];
+                  const largo = distancia(p, q);
+                  if (!(largo > 0)) return null;
+                  const mitad = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+                  // Hacia afuera: la normal del lado que se aleja del centro.
+                  let n = { x: -(q.y - p.y) / largo, y: (q.x - p.x) / largo };
+                  if (n.x * (centro.x - mitad.x) + n.y * (centro.y - mitad.y) > 0) n = { x: -n.x, y: -n.y };
+                  const vista = pieza.vistas.includes(i);
+                  return (
+                    <circle
+                      key={`cara-vista-${i}`}
+                      cx={mitad.x + n.x * 14 * u}
+                      cy={mitad.y + n.y * 14 * u}
+                      r={5 * u}
+                      fill={vista ? VISTO : "#ffffff"}
+                      stroke={VISTO}
+                      strokeWidth={2 * u}
+                      style={{ cursor: "pointer" }}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.stopPropagation();
+                        cambiarPieza(pieza.clase, pieza.id, {
+                          vistas: vista
+                            ? pieza.vistas.filter((l) => l !== i)
+                            : [...pieza.vistas, i].sort((a, b) => a - b),
+                        });
+                      }}
+                    >
+                      <title>{vista ? "Cara vista: va con fenólico" : "Cara común"}</title>
+                    </circle>
+                  );
+                });
+              })()}
 
             {/* Las dos puntas de la viga elegida, y de dónde se agarra la
                 columna elegida: es el punto que se pega al moverla. */}
@@ -8343,16 +8451,13 @@ export default function EditorPlanta({
                   />
                 )}
                 {columnaElegida.material !== "metalica" && (
-                  <label style={casilla}>
-                    <input
-                      type="checkbox"
-                      checked={columnaElegida.visto}
-                      onChange={(e) =>
-                        cambiarPieza("columnas", columnaElegida.id, { visto: e.target.checked })
-                      }
-                    />
-                    Hormigón visto
-                  </label>
+                  <CarasVistas
+                    lados="Todos los lados vistos"
+                    cuantos={4}
+                    vistas={columnaElegida.vistas}
+                    alCambiar={(cambios) => cambiarPieza("columnas", columnaElegida.id, cambios)}
+                    medida={encofrado?.piezas.find((p) => p.id === columnaElegida.id)}
+                  />
                 )}
 
                 <div style={dosCampos}>
@@ -8457,6 +8562,13 @@ export default function EditorPlanta({
                   plural="tabiques"
                   ponerA={(ids, tarea) => cambiarPiezas("vigas", ids, { tarea })}
                 />
+                <CarasVistas
+                  lados="Todas sus caras vistas"
+                  cuantos={4}
+                  vistas={vigaElegida.vistas}
+                  alCambiar={(cambios) => cambiarPieza("vigas", vigaElegida.id, cambios)}
+                  medida={encofrado?.piezas.find((p) => p.id === vigaElegida.id)}
+                />
                 <label style={campo}>
                   <span style={rotulo}>Espesor (m)</span>
                   <CampoMetros
@@ -8555,6 +8667,16 @@ export default function EditorPlanta({
                     )}
                     plural="vigas"
                     ponerA={(ids, tarea) => cambiarPiezas("vigas", ids, { tarea })}
+                  />
+                )}
+                {vigaElegida.material !== "metalica" && (
+                  <CarasVistas
+                    lados="Todas sus caras vistas"
+                    cuantos={4}
+                    vistas={vigaElegida.vistas}
+                    fondoVisto={vigaElegida.fondoVisto}
+                    alCambiar={(cambios) => cambiarPieza("vigas", vigaElegida.id, cambios)}
+                    medida={encofrado?.piezas.find((p) => p.id === vigaElegida.id)}
                   />
                 )}
 
@@ -8661,6 +8783,14 @@ export default function EditorPlanta({
                   )}
                   plural="losas"
                   ponerA={(ids, tarea) => cambiarPiezas("losas", ids, { tarea })}
+                />
+                <CarasVistas
+                  lados="Todos los cantos vistos"
+                  cuantos={losaElegida.puntos.length}
+                  vistas={losaElegida.vistas}
+                  fondoVisto={losaElegida.fondoVisto}
+                  alCambiar={(cambios) => cambiarPieza("losas", losaElegida.id, cambios)}
+                  medida={encofrado?.piezas.find((p) => p.id === losaElegida.id)}
                 />
                 <div style={dosCampos}>
                   <label style={campo}>
@@ -9268,6 +9398,37 @@ export default function EditorPlanta({
                     calcula con el de más abajo.
                   </p>
                 )}
+              </section>
+            )}
+
+            {modo === "estructura" && hayEstructura && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Encofrado</h3>
+                {/* Una tarea para todo el encofrado común de la planta y otra
+                    para el fenólico de las caras vistas, en m². */}
+                {(
+                  [
+                    ["encofrado", "Común", encofrado?.comun ?? 0],
+                    ["encofradoVisto", "Visto (fenólico)", encofrado?.visto ?? 0],
+                  ] as const
+                ).map(([clave, nombre, m2]) => (
+                  <label key={clave} style={campo}>
+                    <span style={rotulo}>
+                      {nombre} · {formatM2(m2)}
+                    </span>
+                    <SelectorDeTipoDeMuro
+                      valor={estructura[clave]}
+                      tipos={tiposDeMuro.filter((t) => esM2(t.unidad))}
+                      alCambiar={(tarea) => agregarAEstructura({ [clave]: tarea })}
+                      primero={["Estructuras"]}
+                      vacio="Sin tarea: no se pasa"
+                    />
+                  </label>
+                ))}
+                <p style={nota}>
+                  Las caras de hormigón contra el molde: los costados, y el fondo de losas y vigas,
+                  sin lo que toca otra pieza. Las vistas se marcan en cada pieza.
+                </p>
               </section>
             )}
 
@@ -10486,6 +10647,68 @@ function TareaDePieza({
 }
 
 /**
+ * Las caras de hormigón visto de una pieza, en su ficha: el atajo para
+ * marcarle todos los lados, su fondo si tiene, y cuánto encofrado lleva. Cada
+ * lado se marca suelto en el plano, con su círculo.
+ */
+function CarasVistas({
+  lados,
+  cuantos,
+  vistas,
+  fondoVisto,
+  alCambiar,
+  medida,
+}: {
+  /** Cómo se llama marcarlos todos: "Todos los cantos vistos". */
+  lados: string;
+  cuantos: number;
+  vistas: number[];
+  /** Sin fondo —una columna, un tabique— no va. */
+  fondoVisto?: boolean;
+  alCambiar: (cambios: { vistas?: number[]; fondoVisto?: boolean }) => void;
+  medida: { comun: number; visto: number } | undefined;
+}) {
+  const todos = Array.from({ length: cuantos }, (_, i) => i);
+  return (
+    <>
+      <div style={campo}>
+        <span style={rotulo}>Hormigón visto (fenólico)</span>
+        <label style={casilla}>
+          <input
+            type="checkbox"
+            checked={vistas.length === cuantos}
+            onChange={(e) => alCambiar({ vistas: e.target.checked ? todos : [] })}
+          />
+          {lados}
+        </label>
+        {fondoVisto !== undefined && (
+          <label style={casilla}>
+            <input
+              type="checkbox"
+              checked={fondoVisto}
+              onChange={(e) => alCambiar({ fondoVisto: e.target.checked })}
+            />
+            Fondo visto
+          </label>
+        )}
+        <span style={nota}>
+          {vistas.length > 0 && vistas.length < cuantos
+            ? `${vistas.length} de ${cuantos} lados vistos. `
+            : ""}
+          Cada lado se marca en el plano, con el círculo de afuera.
+        </span>
+      </div>
+      {medida && medida.comun + medida.visto > 0.005 && (
+        <>
+          <Renglon nombre="Encofrado común">{formatM2(medida.comun)}</Renglon>
+          <Renglon nombre="Encofrado visto">{formatM2(medida.visto)}</Renglon>
+        </>
+      )}
+    </>
+  );
+}
+
+/**
  * Cuánto hay de un tipo de muro, en la unidad en que se cotiza: m³ si su
  * tarea va por volumen, m² si no.
  */
@@ -11072,6 +11295,8 @@ const CELESTE = "#0891b2";
 const AUXILIAR = "#db2777";
 /** El del hormigón: toda la estructura va de un color que no usa nada más. */
 const HORMIGON = "#3730a3";
+/** El de las caras de hormigón visto: van con fenólico. */
+const VISTO = "#0d9488";
 /** Lo que queda por debajo del plano de corte: se ve, en gris claro. */
 const GRIS_BAJO_EL_CORTE = "#b4b4b4";
 const FONDO_BAJO_EL_CORTE = "#ececec";

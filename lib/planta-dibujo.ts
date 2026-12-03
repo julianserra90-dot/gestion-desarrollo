@@ -466,10 +466,13 @@ export type Columna = {
   giro: number;
   material: Material;
   /**
-   * Hormigón visto: no se revoca. El frente que da a la cara de un muro no
-   * lleva sus terminaciones, y si sobresale no hace mochetas de revoque.
+   * Qué lados quedan de **hormigón visto**, por su número en la huella
+   * (`huellaDeColumna`): 0 el de arriba sin girar, 1 el de la derecha, 2 el
+   * de abajo, 3 el de la izquierda. Se encofran con fenólico, y no se
+   * revocan: el frente visto que da a la cara de un muro no lleva sus
+   * terminaciones, y si sobresale no hace mochetas de revoque.
    */
-  visto: boolean;
+  vistas: number[];
   /**
    * Sólo en las metálicas: qué perfil es —"IPN 200", "Tubo 100×100×4"—. Es
    * lo que se le pide al herrero y lo que dice cuánto pesa el metro; vacío,
@@ -563,6 +566,14 @@ export type Viga = {
    * —el de una baranda, un murete de hormigón— lleva la suya.
    */
   altura: number | null;
+  /**
+   * Qué caras quedan de hormigón visto —se encofran con fenólico—, por su
+   * número en la huella (`huellaDeVigaUnida`): 0 el costado de un lado, 1 la
+   * punta de `b`, 2 el otro costado, 3 la punta de `a`.
+   */
+  vistas: number[];
+  /** Si su fondo queda visto. Un tabique no tiene: apoya en la losa. */
+  fondoVisto: boolean;
 };
 
 /** Una losa: se dibuja como un ambiente, por su contorno. */
@@ -584,12 +595,26 @@ export type Losa = {
    * la losa rebajada de un baño o de un balcón. Null: lo de la planta.
    */
   bajoNpt: number | null;
+  /**
+   * Qué cantos quedan de hormigón visto, por su borde: el `i` va del punto
+   * `i` al que sigue.
+   */
+  vistas: number[];
+  /** Si su fondo queda visto: el cielorraso es la losa. */
+  fondoVisto: boolean;
 };
 
 export type Estructura = {
   columnas: Columna[];
   vigas: Viga[];
   losas: Losa[];
+  /**
+   * Las tareas del cómputo del **encofrado**, en m²: el común y el fenólico
+   * de las caras que quedan vistas. Una por planta, para todas sus piezas de
+   * hormigón. Null: no se pasa.
+   */
+  encofrado: string | null;
+  encofradoVisto: string | null;
   /**
    * **Cuánto más abajo que el piso terminado que sostiene queda la cara de
    * arriba de la losa**, en metros: lo que ocupan el contrapiso, la carpeta y
@@ -609,6 +634,8 @@ export const ESTRUCTURA_VACIA: Estructura = {
   vigas: [],
   losas: [],
   bajoNpt: null,
+  encofrado: null,
+  encofradoVisto: null,
 };
 
 /** Con qué arranca cada pieza: las secciones más comunes, para corregir de ahí. */
@@ -1568,7 +1595,8 @@ function leerEstructura(valor: unknown): Estructura {
       // Una columna guardada antes de que existieran: derecha y de hormigón.
       giro: numero(r.giro) ?? 0,
       material: MATERIALES.find((m) => m.valor === r.material)?.valor ?? "hormigon",
-      visto: r.visto === true,
+      // Antes era toda o nada: "visto" eran sus cuatro lados.
+      vistas: Array.isArray(r.vistas) ? lados(r.vistas, 4) : r.visto === true ? [0, 1, 2, 3] : [],
       perfil: typeof r.perfil === "string" ? r.perfil : "",
       tarea: idDeTarea(r.tarea),
       ancho: medida(r.ancho, COLUMNA_INICIAL.ancho),
@@ -1607,6 +1635,8 @@ function leerEstructura(valor: unknown): Estructura {
         const altura = numero(r.altura);
         return altura !== null && altura > 0 ? altura : null;
       })(),
+      vistas: lados(r.vistas, 4),
+      fondoVisto: r.fondoVisto === true && r.tabique !== true,
     });
   }
 
@@ -1625,8 +1655,25 @@ function leerEstructura(valor: unknown): Estructura {
       tarea: idDeTarea(r.tarea),
       espesor: medida(r.espesor, LOSA_INICIAL.espesor),
       bajoNpt: noNegativo(r.bajoNpt),
+      vistas: lados(r.vistas, puntos.length),
+      fondoVisto: r.fondoVisto === true,
     });
   }
 
-  return { columnas, vigas, losas, bajoNpt: noNegativo(crudo.bajoNpt) };
+  return {
+    columnas,
+    vigas,
+    losas,
+    bajoNpt: noNegativo(crudo.bajoNpt),
+    encofrado: idDeTarea(crudo.encofrado),
+    encofradoVisto: idDeTarea(crudo.encofradoVisto),
+  };
+}
+
+/** Los números de lado guardados que existen en una pieza de `cuantos`, sin repetir. */
+function lados(valor: unknown, cuantos: number): number[] {
+  if (!Array.isArray(valor)) return [];
+  return Array.from(
+    new Set(valor.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < cuantos))
+  ).sort((a, b) => a - b);
 }

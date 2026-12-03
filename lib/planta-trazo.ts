@@ -2030,7 +2030,7 @@ class Acumulado {
  * muro pasa por delante con el mismo largo. Si sobresale menos que el
  * revoque, el revoque la absorbe y no hay mocheta.
  *
- * Una columna de **hormigón visto** que llega a la cara no se reviste: se le
+ * Una columna que llega a la cara con su frente de **hormigón visto** no se reviste: se le
  * resta a cada capa el ancho de su frente; y no hace mochetas.
  *
  * Cada ajuste vale `metros` por metro de altura, entre `desde` y `hasta`:
@@ -2040,7 +2040,7 @@ function columnasEnLaCara(
   cara: Cara,
   cuerpo: Cuerpo,
   muro: Muro,
-  columnas: { huella: Punto[]; visto: boolean; desde: number; hasta: number }[],
+  columnas: { huella: Punto[]; vistas: number[]; desde: number; hasta: number }[],
   mpp: number
 ): AjusteDeColumna[] {
   const { ejeA, ejeB, grosor } = cuerpo.nucleo;
@@ -2065,7 +2065,13 @@ function columnasEnLaCara(
 
     const sobresale = (Math.max(...n) - medio) * mpp;
     const en: [number, number] = [Math.min(...a), Math.max(...a)];
-    if (col.visto) {
+    // Su frente es el lado que más avanza hacia la cara: si ése es visto, no
+    // se reviste.
+    let frente = 0;
+    for (let k = 1; k < n.length; k++) {
+      if (n[k] + n[(k + 1) % n.length] > n[frente] + n[(frente + 1) % n.length]) frente = k;
+    }
+    if (col.vistas.includes(frente)) {
       if (sobresale >= -holgura) ajustes.push({ metros: -ancho * mpp, desde: col.desde, hasta: col.hasta, en });
     } else if (sobresale > revestimiento + holgura) {
       ajustes.push({ metros: 2 * sobresale, desde: col.desde, hasta: col.hasta, en });
@@ -2357,7 +2363,7 @@ export function medirCaras(
       const medida = estructuraMedida?.columnas.find((x) => x.id === c.id);
       return {
         huella: huellaDeColumna(c, mpp),
-        visto: c.visto,
+        vistas: c.vistas,
         desde: medida?.desde ?? 0,
         hasta: medida?.hasta ?? alturaDePlanta,
       };

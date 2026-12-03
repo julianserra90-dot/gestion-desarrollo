@@ -2717,6 +2717,34 @@ traía mano de obra por m³, hay que sacarla de ahí para no pagarla dos veces.
 - **La escalera** (por hacer): donde está no hay losa, así que no suma m² de
   losa. El contratista la cobra por **m² de proyección en planta**, tramos y
   descansos.
+- **El encofrado, común y visto, en m²** (el usuario: en las caras que quedan
+  de hormigón visto "se contempla un fenólico para el encofrado que es negro
+  que permite que quede mejor la superficie"; decidió que se computen los dos,
+  y que lo visto se marque en el plano). `lib/planta-encofrado.ts` mide la
+  superficie contra el molde: los costados de cada pieza, de abajo hacia
+  arriba, y el fondo de losas y vigas; no la cara de arriba ni el pie de
+  columnas y tabiques. Lo que toca otro hormigón no va —se mira un punto 5 mm
+  afuera de cada celda de la cara—, así que no depende de quién se queda con
+  el nudo: es la cáscara de todo el hormigón junto. Quién se queda con una
+  cara compartida en el mismo plano sí sigue la prioridad (columna, tabique,
+  losa, viga); el canto de la losa al ras de la viga de borde es de la losa,
+  y es visto si cualquiera de las dos lo marcó.
+  Cada pieza guarda `vistas` (números de lado de su huella: la columna 0 a 3
+  desde arriba en el sentido del reloj, la viga 0 y 2 los costados y 1 y 3 las
+  puntas, la losa el borde `i` del punto `i` al siguiente) y la viga y la losa
+  `fondoVisto`. El `visto: true` de antes de una columna se lee como sus
+  cuatro lados, y el revoque mira ahora si es visto **el lado que da al
+  muro**. En el editor, con la pieza elegida, un círculo afuera de cada lado
+  lo marca; lo visto se dibuja con un trazo verde azulado. Los lados de la
+  losa siguen pegados a su borde al sumarle, sacarle o correrle un punto.
+  Las tareas se eligen **una vez por planta** (`Estructura.encofrado` y
+  `encofradoVisto`, en m²; en Planta → Encofrado), y pasan un renglón por
+  pieza. Si el encofrado común estaba dentro del precio del m³, hay que
+  sacarlo de ese desglose. Controlado con cuentas a mano (columna sola, losa
+  sola, losa con columna, viga de borde) y en Andonaegui: 143,22 m² en la
+  planta tipo, y la L02 cuadra lado por lado (25,31 de fondo; el canto que da
+  a la L01 es sólo los 5 cm que la L02 baja más, sin los frentes de C03 y
+  C04, que son de ellas).
 
 No va todavía: lo que se mide por perímetro (zócalos) y las aberturas por
 unidad.

@@ -49,6 +49,7 @@ import {
   sinLoQueLeGanan,
   type Tramo,
 } from "@/lib/planta-estructura";
+import { medirEncofrado } from "@/lib/planta-encofrado";
 import { anilloDeBuna, contornoDeCielorraso, ladosDeBuna, largoDeBuna } from "@/lib/planta-bunas";
 import { cajaDe, LADO_DE_CENTRO, puntoDeBoca, SALIENTE_DE_TAPA, simboloDe } from "@/lib/planta-electricidad";
 import { piezasDeCapas } from "@/lib/planta-capas";
@@ -1307,6 +1308,16 @@ export function modeloDePlanta(
     for (const columna of dibujo.estructura.columnas) {
       const m = medida.columnas.find((c) => c.id === columna.id);
       if (m && columna.material !== "metalica") anotar(`columna:${columna.id}`, columna.tarea, 0, m.neto);
+    }
+    // El encofrado de cada pieza, común y visto, como en el cómputo: se marca
+    // hecho con la pieza.
+    const { encofrado, encofradoVisto } = dibujo.estructura;
+    if (encofrado !== null || encofradoVisto !== null) {
+      for (const p of medirEncofrado(dibujo.estructura, mpp, planta.altura, pisoAPiso, medida)?.piezas ?? []) {
+        const objeto = p.clase === "columna" ? `columna:${p.id}` : p.clase === "losa" ? `losa:${p.id}` : `viga:${p.id}`;
+        anotar(objeto, encofrado, p.comun, 0);
+        anotar(objeto, encofradoVisto, p.visto, 0);
+      }
     }
   }
   // Cada abertura, una por tarea: su vano en m², su perímetro en metros.
