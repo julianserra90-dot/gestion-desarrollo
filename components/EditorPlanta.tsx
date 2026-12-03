@@ -9429,6 +9429,15 @@ export default function EditorPlanta({
                   Las caras de hormigón contra el molde: los costados, y el fondo de losas y vigas,
                   sin lo que toca otra pieza. Las vistas se marcan en cada pieza.
                 </p>
+                {/* Lo medido sin tarea no llega al cómputo: que se vea por qué. */}
+                {((estructura.encofrado === null && (encofrado?.comun ?? 0) > 0.005) ||
+                  (estructura.encofradoVisto === null && (encofrado?.visto ?? 0) > 0.005)) && (
+                  <p style={alerta}>
+                    Sin tarea elegida, ese encofrado no pasa al cómputo. Si no está en la lista,
+                    creala en el catálogo de tareas, en m² —Encofrado común, Encofrado fenólico (H°
+                    visto)— y elegila acá.
+                  </p>
+                )}
               </section>
             )}
 

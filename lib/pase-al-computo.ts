@@ -110,8 +110,8 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
   if (alLeerComputo) return { error: alLeerComputo.message };
   if (alLeerItems) return { error: alLeerItems.message };
 
-  // Las tareas que el dibujo nombra: el tipo de cada muro, cada capa y la
-  // tarea de cada pieza de la estructura.
+  // Las tareas que el dibujo nombra: el tipo de cada muro, cada capa, la
+  // tarea de cada pieza de la estructura y las del encofrado.
   const usadas = new Set<string>();
   for (const planta of plantas) {
     const d = planta.dibujo;
@@ -134,8 +134,11 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
       if (m.zocalo.exterior) usadas.add(m.zocalo.exterior);
       if (m.zocalo.interior) usadas.add(m.zocalo.interior);
     }
-    const { columnas, vigas, losas } = d.estructura;
+    const { columnas, vigas, losas, encofrado, encofradoVisto } = d.estructura;
     for (const p of [...columnas, ...vigas, ...losas]) if (p.tarea) usadas.add(p.tarea);
+    // El encofrado de la planta, común y visto: sin su unidad no se mide.
+    if (encofrado) usadas.add(encofrado);
+    if (encofradoVisto) usadas.add(encofradoVisto);
     for (const a of d.aberturas) for (const t of a.tareas) usadas.add(t);
     for (const b of d.electricidad.bocas) if (b.tarea) usadas.add(b.tarea);
   }
