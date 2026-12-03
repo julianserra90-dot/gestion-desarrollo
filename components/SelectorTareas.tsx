@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import * as ui from "@/components/ui";
+import { porSubrubro, tituloDeSubrubro } from "@/lib/subrubros";
 
 export type TareaOpcion = {
   id: string;
@@ -95,8 +96,9 @@ export default function SelectorTareas({
 
       <div style={lista}>
         {rubros.map((rubro) => {
-          const visibles = rubro.tareas.filter(
-            (t) => coincide(t.nombre) || coincide(rubro.nombre)
+          // Cada una bajo su subrubro, aunque se haya cargado después.
+          const visibles = porSubrubro(
+            rubro.tareas.filter((t) => coincide(t.nombre) || coincide(rubro.nombre))
           );
           const propiasVisibles = rubro.propias.filter(
             (p) => coincide(p.nombre) || coincide(rubro.nombre)
@@ -141,13 +143,12 @@ export default function SelectorTareas({
                 </div>
 
                 {visibles.map((tarea, i) => {
-                  const nuevoSub =
-                    tarea.subrubro && tarea.subrubro !== visibles[i - 1]?.subrubro;
+                  const titulo = tituloDeSubrubro(visibles, i);
                   const elegida = elegidas.has(tarea.id);
 
                   return (
                     <div key={tarea.id}>
-                      {nuevoSub && <p style={subrubro}>{tarea.subrubro}</p>}
+                      {titulo && <p style={subrubro}>{titulo}</p>}
                       <div style={elegida ? filaElegida : fila}>
                         <input
                           type="checkbox"

@@ -16,6 +16,7 @@ import SignoDelPlano from "@/components/SignoDelPlano";
 import * as ui from "@/components/ui";
 import SelectorUnidad from "@/components/SelectorUnidad";
 import { formatDate, formatMoney } from "@/lib/format";
+import { porSubrubro, tituloDeSubrubro } from "@/lib/subrubros";
 
 export type FilaPlanilla = {
   id: string;
@@ -338,6 +339,10 @@ export default function PlanillaComputo({
           // Escondido y no sacado: ver el filtro, arriba.
           const oculto = filtro !== "" && r.rubroId !== filtro;
 
+          // Cada tarea bajo su subrubro, aunque se haya agregado después; las
+          // sin subrubro, al final, bajo "Otras".
+          const filas = porSubrubro(r.filas);
+
           return (
             <details
               key={r.rubroId}
@@ -361,8 +366,8 @@ export default function PlanillaComputo({
                       `thead` tiene que ir antes del `tbody`, así que no hay
                       forma de meter una fila por encima. Los subrubros que
                       siguen cortan la tabla más abajo, como siempre. */}
-                  {r.filas[0]?.subrubro && (
-                    <caption style={subrubroArriba}>{r.filas[0].subrubro}</caption>
+                  {filas[0]?.subrubro && (
+                    <caption style={subrubroArriba}>{filas[0].subrubro}</caption>
                   )}
                   {/* Anchos fijos: todas las tablas de rubros quedan con las
                       columnas en el mismo lugar. */}
@@ -428,13 +433,12 @@ export default function PlanillaComputo({
                     </tr>
                   </thead>
                   <tbody>
-                    {r.filas.map((f, i) => {
+                    {filas.map((f, i) => {
                       const v = valores[f.id] ?? editableDe(f);
                       const s = subtotal(f);
                       // El del primer grupo no va acá: sube arriba del
                       // encabezado, como título de la tabla (ver `caption`).
-                      const nuevoSub =
-                        i > 0 && f.subrubro && f.subrubro !== r.filas[i - 1]?.subrubro;
+                      const nuevoSub = i > 0 ? tituloDeSubrubro(filas, i) : null;
                       const abierto = abiertos.has(f.id);
                       const midiendoEsta = midiendo.has(f.id);
                       const medida = f.elementosMedidos > 0;
@@ -447,7 +451,7 @@ export default function PlanillaComputo({
                           {nuevoSub && (
                             <tr>
                               <td colSpan={columnas} style={celdaSubrubro}>
-                                {f.subrubro}
+                                {nuevoSub}
                               </td>
                             </tr>
                           )}

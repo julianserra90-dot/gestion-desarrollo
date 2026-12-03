@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { useConfirmacion } from "@/components/Confirmacion";
 import * as ui from "@/components/ui";
 import SelectorUnidad from "@/components/SelectorUnidad";
+import { porSubrubro, tituloDeSubrubro } from "@/lib/subrubros";
 
 export type TareaCatalogo = {
   id: string;
@@ -230,8 +231,9 @@ export default function CatalogoComputo({
 
       <div style={lista}>
         {rubros.map((rubro) => {
-          const visibles = rubro.tareas.filter(
-            (t) => coincide(t.nombre) || coincide(rubro.nombre)
+          // Cada una bajo su subrubro, aunque se haya cargado después.
+          const visibles = porSubrubro(
+            rubro.tareas.filter((t) => coincide(t.nombre) || coincide(rubro.nombre))
           );
           if (visibles.length === 0) return null;
 
@@ -266,11 +268,11 @@ export default function CatalogoComputo({
               </div>
 
               {visibles.map((t, i) => {
-                const nuevoSub = t.subrubro && t.subrubro !== visibles[i - 1]?.subrubro;
+                const titulo = tituloDeSubrubro(visibles, i);
                 const elegida = tildadas.has(t.id);
                 return (
                   <div key={t.id}>
-                    {nuevoSub && <p style={subrubro}>{t.subrubro}</p>}
+                    {titulo && <p style={subrubro}>{titulo}</p>}
                     <label style={elegida ? filaElegida : fila}>
                       <input
                         type="checkbox"

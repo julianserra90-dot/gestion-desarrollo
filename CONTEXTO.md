@@ -549,6 +549,16 @@ antes del `tbody` y no hay forma de meterle una fila encima. Sube el del
 primer grupo; los subrubros que siguen cortan la tabla con su banda, como
 siempre.
 
+**Las tareas van bajo su subrubro aunque se carguen después** (03/12/2026:
+"Mano de Obra - H° A°" y el encofrado visto, creadas sin subrubro, salían
+bajo "Metálica" porque eran las últimas de Estructuras). `lib/subrubros.ts`
+ordena por grupo —en el orden en que aparece cada subrubro, y dentro del
+grupo el de la lista— y lo usan el catálogo del cómputo, el selector, la
+planilla y Rubros → Tareas. Las sin subrubro van al final, bajo "Otras", si
+el rubro tiene subrubros; si no tiene ninguno, sin título. El subrubro de una
+tarea del catálogo se cambia con su lápiz en Rubros → Tareas, y pasa a todas
+las copias del cómputo (en la obra no se edita: es sólo el título del grupo).
+
 **La planilla entra sin desplazador** (pedido del usuario, 25/11: "ese
 desplazador se debería ver completo a pantalla completa"). Eran dos cosas a la
 vez: el tope de 1480px del `AppShell` dejaba 400px de margen vacío a los

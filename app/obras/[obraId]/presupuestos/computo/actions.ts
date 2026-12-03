@@ -645,8 +645,8 @@ export async function editarTareaDelComputo(
 // ============================ El catálogo de tareas ==========================
 
 /**
- * Corrige el nombre o la unidad de una tarea **del catálogo**, que es común a
- * todas las obras.
+ * Corrige el nombre, la unidad o el subrubro de una tarea **del catálogo**,
+ * que es común a todas las obras.
  *
  * Cada obra tiene su copia de la tarea en el cómputo, con su nombre y su
  * unidad, porque se pueden cambiar ahí con el lápiz de la planilla. El
@@ -659,14 +659,18 @@ export async function editarTareaDelComputo(
  *            tienen cantidad ni medición**. Pasar 85 m² a "85 m³" cambiaría
  *            lo que el número dice sin cambiar el número: esas quedan como
  *            están, y se avisa cuántas.
+ *   subrubro pasa a todas: en la obra no se cambia, es sólo el título bajo
+ *            el que la tarea se agrupa en la planilla.
  */
 export async function editarTareaDelCatalogo(
   tareaId: string,
   nombre: string,
-  unidad: string
+  unidad: string,
+  subrubro: string
 ): Promise<Resultado & { aviso?: string }> {
   const n = nombre.trim();
   const u = unidad.trim();
+  const s = subrubro.trim() || null;
   if (!n) return { error: "La tarea necesita un nombre." };
   if (!u) return { error: "Elegí la unidad de la tarea." };
 
@@ -674,16 +678,16 @@ export async function editarTareaDelCatalogo(
 
   const { data: antes, error: alLeer } = await supabase
     .from("tareas")
-    .select("id, nombre, unidad")
+    .select("id, nombre, unidad, subrubro")
     .eq("id", tareaId)
     .maybeSingle();
   if (alLeer) return { error: alLeer.message };
   if (!antes) return { error: "La tarea ya no está en el catálogo." };
-  if (antes.nombre === n && antes.unidad === u) return {};
+  if (antes.nombre === n && antes.unidad === u && antes.subrubro === s) return {};
 
   const { data, error } = await supabase
     .from("tareas")
-    .update({ nombre: n, unidad: u })
+    .update({ nombre: n, unidad: u, subrubro: s })
     .eq("id", tareaId)
     .select("id");
   // El catálogo no repite un nombre dentro de un rubro.
@@ -700,6 +704,14 @@ export async function editarTareaDelCatalogo(
       .eq("tarea_id", tareaId)
       .eq("nombre", antes.nombre);
     if (alRenombrar) return { error: alRenombrar.message };
+  }
+
+  if (antes.subrubro !== s) {
+    const { error: alMover } = await supabase
+      .from("computo_items")
+      .update({ subrubro: s })
+      .eq("tarea_id", tareaId);
+    if (alMover) return { error: alMover.message };
   }
 
   if (antes.unidad !== u) {

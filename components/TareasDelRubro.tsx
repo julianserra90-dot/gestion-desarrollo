@@ -7,6 +7,7 @@ import DesgloseTarea, { type RenglonInicial } from "@/components/DesgloseTarea";
 import { type MaterialOpcion } from "@/components/SelectorMaterial";
 import * as ui from "@/components/ui";
 import SelectorUnidad from "@/components/SelectorUnidad";
+import { porSubrubro, tituloDeSubrubro } from "@/lib/subrubros";
 
 export type TareaDelRubro = {
   id: string;
@@ -60,7 +61,8 @@ export default function TareasDelRubro({
   editar: (
     tareaId: string,
     nombre: string,
-    unidad: string
+    unidad: string,
+    subrubro: string
   ) => Promise<{ error?: string; aviso?: string }>;
   eliminar: (tareaId: string) => Promise<{ error?: string }>;
   leerComposicion: (tareaId: string) => Promise<{
@@ -83,6 +85,7 @@ export default function TareasDelRubro({
     id: string;
     nombre: string;
     unidad: string;
+    subrubro: string;
   } | null>(null);
   const [componiendo, setComponiendo] = useState<TareaDelRubro | null>(null);
   const [nueva, setNueva] = useState({ subrubro: "", nombre: "", unidad: "m²" });
@@ -95,8 +98,12 @@ export default function TareasDelRubro({
   const delRubro = new Set(tareas.map((t) => t.id));
   const hijasDe = (id: string) => tareas.filter((t) => t.madre === id);
   // Sin buscar, cada subtarea va debajo de su madre y no suelta en la lista.
-  const visibles = tareas.filter((t) =>
-    termino ? t.nombre.toLowerCase().includes(termino) : !(t.madre && delRubro.has(t.madre))
+  // Agrupadas por subrubro, aunque una se haya cargado después que el resto
+  // de su grupo; las sin subrubro, al final.
+  const visibles = porSubrubro(
+    tareas.filter((t) =>
+      termino ? t.nombre.toLowerCase().includes(termino) : !(t.madre && delRubro.has(t.madre))
+    )
   );
 
   const alternar = (id: string) =>
@@ -125,9 +132,9 @@ export default function TareasDelRubro({
 
   const confirmarCorreccion = () => {
     if (!corrigiendo) return;
-    const { id, nombre, unidad } = corrigiendo;
+    const { id, nombre, unidad, subrubro } = corrigiendo;
     iniciar(async () => {
-      const r = await editar(id, nombre, unidad);
+      const r = await editar(id, nombre, unidad, subrubro);
       if (r.error) {
         setError(r.error);
         return;
@@ -196,6 +203,23 @@ export default function TareasDelRubro({
           corto
           style={{ ...campoChico, width: "110px" }}
         />
+        <input
+          type="text"
+          list="subrubros-del-rubro"
+          value={enEdicion.subrubro}
+          placeholder="Sin subrubro"
+          aria-label="Subrubro"
+          title="El título bajo el que se agrupa en la planilla y en el catálogo"
+          onChange={(e) => setCorrigiendo({ ...enEdicion, subrubro: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              confirmarCorreccion();
+            }
+            if (e.key === "Escape") setCorrigiendo(null);
+          }}
+          style={{ ...campoChico, width: "200px" }}
+        />
         <button
           type="button"
           onClick={confirmarCorreccion}
@@ -256,10 +280,10 @@ export default function TareasDelRubro({
           type="button"
           onClick={() => {
             limpiar();
-            setCorrigiendo({ id: t.id, nombre: t.nombre, unidad: t.unidad });
+            setCorrigiendo({ id: t.id, nombre: t.nombre, unidad: t.unidad, subrubro: t.subrubro ?? "" });
           }}
           style={botonLapiz}
-          title="Corregir nombre o unidad, o borrar del catálogo"
+          title="Corregir nombre, unidad o subrubro, o borrar del catálogo"
           aria-label={`Corregir ${t.nombre}`}
         >
           ✎
@@ -329,7 +353,7 @@ export default function TareasDelRubro({
         ) : (
           <div>
             {visibles.map((t, i) => {
-              const nuevoSub = t.subrubro && t.subrubro !== visibles[i - 1]?.subrubro;
+              const titulo = tituloDeSubrubro(visibles, i);
               const hijas = t.madre ? [] : hijasDe(t.id);
               // Puede ser subtarea la que no es madre ni hija de nadie.
               const candidatas = tareas.filter(
@@ -337,7 +361,7 @@ export default function TareasDelRubro({
               );
               return (
                 <div key={t.id}>
-                  {nuevoSub && <p style={subrubro}>{t.subrubro}</p>}
+                  {titulo && <p style={subrubro}>{titulo}</p>}
                   {renglonDe(t, t.madre !== null, hijas.length)}
                   {!t.madre && abiertas.has(t.id) && (
                     <>
