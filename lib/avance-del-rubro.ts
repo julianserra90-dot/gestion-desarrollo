@@ -12,6 +12,7 @@
  */
 
 import { cargasDelPlano, hechoDeTarea, type TareaDelRubro } from "@/lib/avance-del-plano";
+import { todasLasFilas } from "@/lib/paginar";
 import { nombreDePiso } from "@/lib/pisos";
 import { getPisos } from "@/lib/plantas";
 import type { createClient } from "@/lib/supabase/server";
@@ -132,15 +133,21 @@ export async function getTareasConAvance(
   const hecho = await hechoDe(supabase, obraId, conCantidad.map((t) => t.tareaId));
   // Las que vienen del plano —alguna de sus mediciones salió de él— y, de esas
   // mediciones, sus pisos: el renglón "1.º piso" es del piso que se llama así.
+  // La medición, de a páginas: pasadas las mil filas, las que quedaban
+  // afuera hacían que su tarea no se viera como del plano.
   const [{ data: delPlano }, pisosDeObra] = await Promise.all([
-    supabase
-      .from("computo_item_medicion")
-      .select("item_id, nivel, cantidad")
-      .eq("origen", "plano")
-      .in(
-        "item_id",
-        conCantidad.flatMap((t) => t.items)
-      ),
+    todasLasFilas((desde, hasta) =>
+      supabase
+        .from("computo_item_medicion")
+        .select("item_id, nivel, cantidad")
+        .eq("origen", "plano")
+        .in(
+          "item_id",
+          conCantidad.flatMap((t) => t.items)
+        )
+        .order("id")
+        .range(desde, hasta)
+    ),
     getPisos(obraId),
   ]);
   const itemsDelPlano = new Set((delPlano ?? []).map((m) => m.item_id));

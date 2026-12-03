@@ -2612,6 +2612,14 @@ Cómo está hecho:
   columnas, losa, tabiques y vigas quedaron con su cantidad y sin renglones).
   Lo de mano no se tocó, y lo perdido sale del dibujo: se recupera pasando el
   plano de nuevo.
+- **La medición se lee de a páginas** (`todasLasFilas`, `lib/paginar.ts`).
+  Supabase da como mucho mil filas por consulta y corta sin error. Una obra
+  grande pasa ese número en `computo_item_medicion`, y lo cortado se veía
+  como si no existiera: tareas medidas con "Medir", el cuadro "Por nivel"
+  sumando una parte, el avance sin reconocer lo del plano y —lo peor— el pase
+  sin borrar los renglones viejos que quedaban afuera, con la medición dos
+  veces. Las cuatro consultas van de a mil, con un orden que termina en el
+  id: con empates, dos páginas pueden repetir una fila y saltearse otra.
 - **`pasarAlComputo`** agrega al cómputo las tareas que faltan (con
   `alternarTarea`, o sea con su desglose de modelo) y crea el cómputo si la
   obra no tenía. Escribe los renglones nuevos **antes** de borrar los viejos:

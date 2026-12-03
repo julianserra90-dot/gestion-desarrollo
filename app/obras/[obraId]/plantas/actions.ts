@@ -6,6 +6,7 @@ import type { Json } from "@/lib/database.types";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { capasAlDibujo, soloNucleo, tieneCapasDeAntes } from "@/lib/capas-al-dibujo";
 import { getPase, type Pase } from "@/lib/pase-al-computo";
+import { todasLasFilas } from "@/lib/paginar";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { leerPisos } from "@/lib/pisos";
 import { escalaHeredada, leerDibujo, leerEscala, leerTiposDeAbertura, metrosPorPixel } from "@/lib/planta-dibujo";
@@ -580,11 +581,17 @@ export async function pasarAlComputo(
   const itemIds = [...new Set(lineas.flatMap((l) => (itemDe.has(l.tareaId) ? [itemDe.get(l.tareaId)!] : [])))];
 
   // Lo que hoy está guardado como del plano en estas tareas: es lo que se va.
-  const { data: viejos, error: alLeerViejos } = await supabase
-    .from("computo_item_medicion")
-    .select("id")
-    .eq("origen", "plano")
-    .in("item_id", itemIds);
+  // De a páginas: si la lista se cortaba en mil, lo viejo que quedaba afuera
+  // no se borraba y la medición salía dos veces.
+  const { data: viejos, error: alLeerViejos } = await todasLasFilas((desde, hasta) =>
+    supabase
+      .from("computo_item_medicion")
+      .select("id")
+      .eq("origen", "plano")
+      .in("item_id", itemIds)
+      .order("id")
+      .range(desde, hasta)
+  );
   if (alLeerViejos) return { error: alLeerViejos.message };
 
   const nuevos = lineas.flatMap((l) =>

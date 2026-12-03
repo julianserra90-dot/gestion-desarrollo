@@ -13,6 +13,7 @@
 import { factorCac, mesDeFecha, type IndiceCac } from "@/lib/cac";
 import { cantidadDesdeConsumo, envaseDelRenglon } from "@/lib/consumo";
 import { getMaterialesCatalogo, getPresentaciones } from "@/lib/materiales";
+import { todasLasFilas } from "@/lib/paginar";
 import {
   aBase,
   compraMinima,
@@ -177,9 +178,18 @@ export async function getComputo(obraId: string): Promise<Computo | null> {
 
   // Cuántos elementos midió cada tarea. Va aparte y después de los items
   // porque necesita sus ids, y trae sólo el id: es un conteo, no la medición.
+  // De a páginas: una obra grande pasa las mil filas que da una consulta, y
+  // las tareas que quedaban afuera se veían sin medir.
   const ids = (items ?? []).map((i) => i.id);
   const { data: medidos, error: alContar } = ids.length
-    ? await supabase.from("computo_item_medicion").select("item_id, origen").in("item_id", ids)
+    ? await todasLasFilas((desde, hasta) =>
+        supabase
+          .from("computo_item_medicion")
+          .select("item_id, origen")
+          .in("item_id", ids)
+          .order("id")
+          .range(desde, hasta)
+      )
     : { data: [] as { item_id: string; origen: string }[], error: null };
 
   // Sin el conteo la planilla muestra las tareas medidas como si su cantidad

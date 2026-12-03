@@ -15,6 +15,7 @@
  */
 
 import type { ItemComputo } from "@/lib/computo";
+import { todasLasFilas } from "@/lib/paginar";
 import { createClient } from "@/lib/supabase/server";
 
 export type TareaMedida = {
@@ -80,14 +81,20 @@ export async function getResumenPorNivel(computo: {
   if (conMedicion.length === 0) return vacio;
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("computo_item_medicion")
-    .select("item_id, nivel, cantidad, orden")
-    .in(
-      "item_id",
-      conMedicion.map((i) => i.id)
-    )
-    .order("orden");
+  // De a páginas, en un orden sin empates: con más de mil renglones el
+  // cuadro sumaba sólo los primeros.
+  const { data } = await todasLasFilas((desde, hasta) =>
+    supabase
+      .from("computo_item_medicion")
+      .select("item_id, nivel, cantidad, orden")
+      .in(
+        "item_id",
+        conMedicion.map((i) => i.id)
+      )
+      .order("orden")
+      .order("id")
+      .range(desde, hasta)
+  );
 
   if (!data?.length) return vacio;
 
