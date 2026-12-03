@@ -573,7 +573,11 @@ export async function pasarAlComputo(
     }
   }
 
-  const itemIds = [...new Set(itemDe.values())];
+  // Sólo las tareas que se reescriben. `itemDe` tiene todas porque el armado
+  // de las bocas las necesita, pero borrar lo del plano de una tarea que no
+  // se vuelve a escribir la deja sin medición: guardar una planta pasa sólo
+  // las bocas, y así se llevaba lo del plano de toda la estructura.
+  const itemIds = [...new Set(lineas.flatMap((l) => (itemDe.has(l.tareaId) ? [itemDe.get(l.tareaId)!] : [])))];
 
   // Lo que hoy está guardado como del plano en estas tareas: es lo que se va.
   const { data: viejos, error: alLeerViejos } = await supabase

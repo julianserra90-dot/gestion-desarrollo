@@ -2603,6 +2603,15 @@ Cómo está hecho:
 - **`lib/pase-al-computo.ts`** (servidor): junta plantas, pisos, cómputo y
   catálogo. Lo usan la vista previa, el pase —que **rehace los números** y no
   toma los del navegador— y el cómputo.
+- **Lo del plano que se borra es sólo lo de las tareas que se reescriben**
+  (03/12/2026). El armado de las cajas (`c44077c`, 02/12) necesitó el item
+  de todas las tareas del pase, y con eso se amplió también qué renglones del
+  plano se borraban, mientras sólo se reescribían los que cambiaban. Como
+  guardar una planta con bocas pasa **sólo las bocas**, cada guardado se
+  llevaba la medición del plano de toda la estructura (en Andonaegui:
+  columnas, losa, tabiques y vigas quedaron con su cantidad y sin renglones).
+  Lo de mano no se tocó, y lo perdido sale del dibujo: se recupera pasando el
+  plano de nuevo.
 - **`pasarAlComputo`** agrega al cómputo las tareas que faltan (con
   `alternarTarea`, o sea con su desglose de modelo) y crea el cómputo si la
   obra no tenía. Escribe los renglones nuevos **antes** de borrar los viejos:
