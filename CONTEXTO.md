@@ -4217,6 +4217,16 @@ al más viejo, con sólo los meses que tienen gastos. La casilla del año tilda 
 destilda todos sus meses y queda a medias si hay unos sí y otros no. Es la
 excepción a "el texto de la celda": la celda dice el día y el filtro el mes.
 
+**Los filtros no se pierden al editar o cargar un gasto** (09/12/2026). El
+buscador, "ocultar anulados" y las casillas de cada columna se guardan en el
+`sessionStorage`, por obra, y la lista abre como se la dejó: vale para volver
+de un formulario y para cualquier vuelta a la solapa mientras dure la pestaña
+del navegador. Entrando por una tarjeta del Balance (`ver`) manda la tarjeta:
+no se recupera ni se pisa lo guardado. El servidor no ve el almacenamiento, así
+que tras una recarga la lista se vuelve a montar ya en el navegador
+(`useSyncExternalStore` + `key`) en vez de leerlo en un efecto, que el linter
+de React 19 no deja.
+
 La columna **Pagó** distingue de qué lado de la cuenta salió el gasto: "Dinero
 en cuenta (dólares)", "(pesos)" o "(mixto)". No es lo mismo haber usado dólares
 que pesos —los dólares hubo que venderlos, y a un cambio que decide el gasto—, y

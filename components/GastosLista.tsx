@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import EtiquetaComprobante from "@/components/EtiquetaComprobante";
 import * as ui from "@/components/ui";
 import { repartirComprobantes } from "@/lib/comprobantes";
@@ -58,6 +58,13 @@ const COLUMNAS_FILTRABLES = [
 ] as const;
 
 type ColumnaFiltrable = (typeof COLUMNAS_FILTRABLES)[number]["clave"];
+
+/** Cómo quedan los filtros en el sessionStorage: los Set, como listas. */
+type FiltrosGuardados = {
+  busqueda?: string;
+  ocultarAnulados?: boolean;
+  filtros?: Partial<Record<ColumnaFiltrable, string[]>>;
+};
 
 const NOMBRES_MES = [
   "Enero",
@@ -160,14 +167,7 @@ function filtroDe(ver: VistaGastos | undefined, comprobantes: string[]) {
   return valores.length > 0 ? { comprobante: new Set(valores) } : {};
 }
 
-export default function GastosLista({
-  gastos,
-  slug,
-  inicioObra,
-  ver,
-  socias,
-  borradores = [],
-}: {
+type PropsLista = {
   gastos: GastoFila[];
   slug: string;
   /** Arranque de la obra: con eso cada fecha sabe en qué semana cae. */
@@ -178,15 +178,102 @@ export default function GastosLista({
   socias: { id: string; nombre: string }[];
   /** Los gastos a medio cargar, del más reciente al más viejo. */
   borradores?: BorradorFila[];
+};
+
+/**
+ * Los filtros sobreviven a editar o cargar un gasto: al volver, el listado
+ * abre como se lo dejó (pedido del usuario, 09/12/2026). Se guardan en el
+ * sessionStorage, por obra, y duran lo que la pestaña del navegador. Entrando
+ * por una tarjeta del Balance (`ver`) manda la tarjeta: ni se recupera ni se
+ * guarda nada.
+ *
+ * El servidor no ve el sessionStorage, así que la primera pasada sale sin
+ * filtros; ya en el navegador la lista se vuelve a montar leyéndolos. Llegando
+ * desde un formulario (navegación del cliente) sale filtrada de entrada.
+ */
+export default function GastosLista(props: PropsLista) {
+  const enNavegador = useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false
+  );
+  const usar = enNavegador && !props.ver;
+
+  return (
+    <ListaGastos
+      key={enNavegador ? "navegador" : "servidor"}
+      {...props}
+      guardado={usar ? leerFiltros(props.slug) : null}
+      guardar={usar}
+    />
+  );
+}
+
+const sinSuscripcion = () => () => {};
+
+const claveFiltros = (slug: string) => `gestion-desarrollo:gastos-filtros:${slug}`;
+
+function leerFiltros(slug: string): FiltrosGuardados | null {
+  try {
+    const crudo = window.sessionStorage.getItem(claveFiltros(slug));
+    return crudo ? (JSON.parse(crudo) as FiltrosGuardados) : null;
+  } catch {
+    // Sin almacenamiento (ventana privada, bloqueado) o roto: arranca limpio.
+    return null;
+  }
+}
+
+function ListaGastos({
+  gastos,
+  slug,
+  inicioObra,
+  ver,
+  socias,
+  borradores = [],
+  guardado,
+  guardar,
+}: PropsLista & {
+  /** Los filtros con que se dejó la pantalla, si hay. */
+  guardado: FiltrosGuardados | null;
+  /** Si se guardan los filtros al cambiar. */
+  guardar: boolean;
 }) {
-  const [busqueda, setBusqueda] = useState("");
-  const [ocultarAnulados, setOcultarAnulados] = useState(false);
+  const [busqueda, setBusqueda] = useState(guardado?.busqueda ?? "");
+  const [ocultarAnulados, setOcultarAnulados] = useState(
+    Boolean(guardado?.ocultarAnulados)
+  );
   const [filtros, setFiltros] = useState<
     Partial<Record<ColumnaFiltrable, Set<string>>>
-  >(() =>
-    filtroDe(ver, [...new Set(gastos.map((g) => valorDe(g, "comprobante")))])
-  );
+  >(() => {
+    if (guardado?.filtros) {
+      const columnas: Partial<Record<ColumnaFiltrable, Set<string>>> = {};
+      for (const col of COLUMNAS_FILTRABLES) {
+        const valores = guardado.filtros[col.clave];
+        if (Array.isArray(valores)) columnas[col.clave] = new Set(valores);
+      }
+      return columnas;
+    }
+    return filtroDe(ver, [
+      ...new Set(gastos.map((g) => valorDe(g, "comprobante"))),
+    ]);
+  });
   const [abierto, setAbierto] = useState<ColumnaFiltrable | null>(null);
+
+  useEffect(() => {
+    if (!guardar) return;
+    const aGuardar: FiltrosGuardados = {
+      busqueda,
+      ocultarAnulados,
+      filtros: Object.fromEntries(
+        Object.entries(filtros).map(([col, valores]) => [col, [...valores]])
+      ),
+    };
+    try {
+      window.sessionStorage.setItem(claveFiltros(slug), JSON.stringify(aGuardar));
+    } catch {
+      // Sin almacenamiento: el filtro vale mientras no se salga de la pantalla.
+    }
+  }, [guardar, slug, busqueda, ocultarAnulados, filtros]);
 
   const opciones = useMemo(() => {
     const mapa = {} as Record<ColumnaFiltrable, string[]>;
