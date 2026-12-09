@@ -706,18 +706,14 @@ export default function GastosLista({
                     <td style={anulado ? tdAnuladoRight : ui.tdRight}>
                       <strong>{formatMoney(gasto.monto)}</strong>
                     </td>
-                    {/* "Ver" abre la ficha, para mirar (la factura, los
-                        materiales). El lápiz va directo a la edición: pasar
-                        siempre por la ficha para corregir un dato era un
-                        paso de más (pedido del usuario, 09/12/2026). */}
+                    {/* El lápiz va directo a la edición. Hubo un "Ver" a la
+                        ficha, pero pasar por ella para corregir un dato era
+                        un paso de más y se sacó (pedido del usuario,
+                        09/12/2026): la factura se abre desde Comprobante, y
+                        la ficha de un acopio, con sus retiros, desde
+                        Materiales. */}
                     <td style={celda}>
                       <span style={accionesFila}>
-                        <Link
-                          href={`/obras/${slug}/gastos/${gasto.id}`}
-                          style={editarLink}
-                        >
-                          Ver
-                        </Link>
                         <Link
                           href={`/obras/${slug}/gastos/${gasto.id}/editar`}
                           style={repetirLink}

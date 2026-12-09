@@ -3280,12 +3280,14 @@ salida que corresponde ahí.
 
 **Editar un pago desde la cuenta de un proveedor (09/12/2026)**. Pedido del
 usuario: en la cuenta corriente se ve todo junto y es donde salta el error,
-pero no había cómo entrar a un pago. Cada fila de Pagos tiene su "Ver" a la
-ficha y un **lápiz ✎ directo a la edición**, los dos con `?volver=` a la
-cuenta. El mismo lápiz está en el listado de Gastos, al lado de "Ver" y ↻:
-pasar siempre por la ficha para corregir un dato era un paso de más —el
-usuario lo pidió así, y la ficha queda para mirar—. La ficha también le pasa
-el `volver` a su botón Editar, y Guardar, Cancelar,
+pero no había cómo entrar a un pago. Cada fila de Pagos tiene un **lápiz ✎
+directo a la edición**, con `?volver=` a la cuenta. El mismo lápiz está en el
+listado de Gastos, al lado de ↻. **El "Ver" a la ficha se sacó de las dos
+listas** (pedido del usuario, el mismo día): con el lápiz no tenía sentido. La
+factura se abre desde la columna Comprobante, y la ficha —que sigue
+existiendo— se alcanza desde Materiales, que es donde hace falta para los
+retiros de un acopio. La ficha todavía le pasa un `volver` a su botón Editar,
+si llega con uno. Guardar, Cancelar,
 Anular, Reactivar y Eliminar vuelven ahí en vez de a Gastos; un error de
 validación lo conserva. `lib/volver.ts` sólo acepta rutas de la misma obra:
 cualquier otra cosa se ignora y se vuelve a Gastos como siempre.

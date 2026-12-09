@@ -33,9 +33,9 @@ const COLUMNAS: readonly ColumnaFiltro<FilaPagoProveedor>[] = [
 /** "Pagos" de la cuenta corriente de un proveedor, con filtro estilo Excel
  *  en Rubro, Tipo, Comprobante y Pagó. El total del pie sigue al filtro.
  *
- *  Cada pago tiene, como en Gastos, "Ver" a su ficha y el lápiz directo a la
- *  edición: acá se ve todo junto y es donde salta el error. Al guardar o
- *  cancelar se vuelve a esta cuenta. */
+ *  Cada pago tiene, como en Gastos, el lápiz directo a la edición: acá se ve
+ *  todo junto y es donde salta el error. Al guardar o cancelar se vuelve a
+ *  esta cuenta. */
 export default function TablaPagosProveedor({
   filas,
   volverHref,
@@ -136,23 +136,15 @@ export default function TablaPagosProveedor({
                 <strong>{formatMoney(f.monto)}</strong>
               </td>
               <td style={ui.td}>
-                <span style={accionesFila}>
-                  <Link
-                    href={`${gastosHref}/${f.id}?volver=${encodeURIComponent(volverHref)}`}
-                    style={verLink}
-                  >
-                    Ver
-                  </Link>
-                  {/* Directo a la edición, y al guardar vuelve acá. */}
-                  <Link
-                    href={`${gastosHref}/${f.id}/editar?volver=${encodeURIComponent(volverHref)}`}
-                    style={lapizLink}
-                    title="Editar este pago"
-                    aria-label="Editar este pago"
-                  >
-                    ✎
-                  </Link>
-                </span>
+                {/* Directo a la edición, y al guardar vuelve acá. */}
+                <Link
+                  href={`${gastosHref}/${f.id}/editar?volver=${encodeURIComponent(volverHref)}`}
+                  style={lapizLink}
+                  title="Editar este pago"
+                  aria-label="Editar este pago"
+                >
+                  ✎
+                </Link>
               </td>
             </tr>
           ))
@@ -183,24 +175,12 @@ const tdTotalRight = {
   textAlign: "right" as const,
 };
 
-// El mismo "Ver" y el mismo lápiz de la fila de Gastos.
-const verLink = {
-  color: "#111111",
-  fontSize: "14px",
-  textDecoration: "underline",
-};
-
+// El mismo lápiz de la fila de Gastos.
 const lapizLink = {
   color: "#111111",
   fontSize: "17px",
   lineHeight: 1,
   textDecoration: "none",
-};
-
-const accionesFila = {
-  display: "inline-flex",
-  alignItems: "baseline",
-  gap: "10px",
 };
 
 const celdaVacia = {
