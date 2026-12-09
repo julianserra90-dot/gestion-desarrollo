@@ -111,6 +111,14 @@ export default function ObraSidebar({
           si no entran; estos dos no. */}
       <div style={separador} />
 
+      {/* El resumen de la obra en una hoja, para guardar en PDF. Va con los
+          fijos de abajo y no entre las secciones: es de toda la obra, no de
+          Economía ni de Obra. */}
+      <Link href={href("/resumen")} style={filaChrome} title="Resumen PDF">
+        <IconoObra nombre="resumen" />
+        {abierta && <span>Resumen PDF</span>}
+      </Link>
+
       <Link href={href("/editar")} style={filaChrome} title="Editar obra">
         <IconoObra nombre="engranaje" />
         {abierta && <span>Editar obra</span>}

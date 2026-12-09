@@ -4,6 +4,7 @@ import GraficoTorta from "@/components/GraficoTorta";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
+import { calcularBalanceSocias, fichasDeBalance } from "@/lib/balance-socias";
 import { getCaja } from "@/lib/caja";
 import { formatMoney, formatUSD } from "@/lib/format";
 import { getLote } from "@/lib/lote";
@@ -97,76 +98,15 @@ export default async function ObraDetalle({
   );
 
   // ------------------------ Balance entre empresas --------------------------
-  // Lo que puso cada socia, en la moneda en que lo puso y sin valuar: los pesos
-  // son pesos y los dólares son dólares, como en toda la app. Cuenta lo que
-  // pagó de su bolsillo (el gasto menos lo que salió de la cuenta), su parte de
-  // los gastos compartidos, lo que metió en la cuenta y los ajustes con la otra
-  // socia. Lo pagado con la cuenta no es de nadie: esa plata ya contó como
-  // aporte el día que entró.
-  //
-  // La diferencia es contra lo que le toca por su porcentaje del total que
-  // pusieron las socias, moneda por moneda. Suma cero entre todas.
-  const fichas = (balance ?? [])
-    .filter((b): b is typeof b & { empresa_id: string } => Boolean(b.empresa_id))
-    .sort((a, b) => (a.empresa ?? "").localeCompare(b.empresa ?? ""))
-    .map((b) => ({
-      empresaId: b.empresa_id,
-      empresa: b.empresa ?? "—",
-      porcentaje: Number(b.porcentaje ?? 0),
-    }));
-
-  const puesto = new Map<string, { ars: number; usd: number }>();
-  const sumarPuesto = (id: string | null, ars: number, usd: number) => {
-    if (!id) return;
-    const actual = puesto.get(id) ?? { ars: 0, usd: 0 };
-    puesto.set(id, { ars: actual.ars + ars, usd: actual.usd + usd });
-  };
-
-  // Un gasto compartido se divide en partes iguales, como en la vista de la
-  // base. Nunca da cero: hay al menos una socia si hay filas.
-  const cantidadSocias = fichas.length || 1;
-
-  for (const g of gastos ?? []) {
-    if (g.estado === "Anulado") continue;
-
-    // Cargado en dólares y pagado sin la cuenta, salió en dólares. Con parte
-    // de la cuenta, la diferencia la puso la socia en pesos.
-    const enUsd = g.moneda === "USD" && Number(g.monto_caja ?? 0) === 0;
-    const bolsilloArs = enUsd ? 0 : Number(g.monto) - Number(g.monto_caja ?? 0);
-    const bolsilloUsd = enUsd ? Number(g.monto_usd ?? 0) : 0;
-
-    if (g.tipo_gasto === "Ajuste de saldo") {
-      // Va de una socia a otra: suma a la que transfirió, resta a la que recibió.
-      sumarPuesto(g.empresa_pagadora_id, bolsilloArs, bolsilloUsd);
-      sumarPuesto(g.empresa_receptora_id, -bolsilloArs, -bolsilloUsd);
-    } else if (g.compartido) {
-      for (const f of fichas) {
-        sumarPuesto(f.empresaId, bolsilloArs / cantidadSocias, bolsilloUsd / cantidadSocias);
-      }
-    } else {
-      sumarPuesto(g.empresa_pagadora_id, bolsilloArs, bolsilloUsd);
-    }
-  }
-
-  for (const i of aportesSocias ?? []) {
-    const esUsd = i.moneda === "USD";
-    sumarPuesto(i.empresa_id, esUsd ? 0 : Number(i.monto), esUsd ? Number(i.monto_usd ?? 0) : 0);
-  }
-
-  const totalPuestoArs = fichas.reduce((acc, f) => acc + (puesto.get(f.empresaId)?.ars ?? 0), 0);
-  const totalPuestoUsd = fichas.reduce((acc, f) => acc + (puesto.get(f.empresaId)?.usd ?? 0), 0);
-  const hayDolares = Math.abs(totalPuestoUsd) >= 0.005;
-
-  const socios = fichas.map((f) => {
-    const suyo = puesto.get(f.empresaId) ?? { ars: 0, usd: 0 };
-    return {
-      ...f,
-      ars: suyo.ars,
-      usd: suyo.usd,
-      diferenciaArs: suyo.ars - (totalPuestoArs * f.porcentaje) / 100,
-      diferenciaUsd: suyo.usd - (totalPuestoUsd * f.porcentaje) / 100,
-    };
-  });
+  // Lo que puso cada socia, en la moneda en que lo puso, y cuánto se aparta de
+  // lo que le toca. La cuenta vive en `lib/balance-socias.ts`, compartida con
+  // el resumen en PDF.
+  const {
+    socias: socios,
+    totalArs: totalPuestoArs,
+    totalUsd: totalPuestoUsd,
+    hayDolares,
+  } = calcularBalanceSocias(fichasDeBalance(balance ?? []), gastos ?? [], aportesSocias ?? []);
 
   // Los saldos de la cuenta, cada uno en su moneda y sólo los que tienen algo.
   // Con la cuenta vacía queda el cero en pesos, que es cómo se lee "no hay".

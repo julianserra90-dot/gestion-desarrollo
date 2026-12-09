@@ -3301,6 +3301,27 @@ va en una barra (editor de plantas, 3D, presupuesto). Donde la cabecera de la
 obra ya pone su volver solo (detalle de rubro, subir fotos) se sacó el
 repetido.
 
+### Resumen de la obra en PDF (09/12/2026)
+Pedido del usuario: una hoja para descargar con lo importante de la obra, sin
+recorrer las solapas. `app/obras/[obraId]/resumen/page.tsx`, con **"Resumen
+PDF"** en la barra lateral, arriba de Editar obra —es de toda la obra, no de
+Economía ni de Obra—. Como el presupuesto del cómputo, es una página sin la
+barra de la app y con `BotonImprimir`: el PDF lo guarda el diálogo de
+impresión del navegador ("Guardar como PDF"). Se eligió así antes que una
+librería de PDF: nada que instalar, se ve en pantalla igual que sale, y la
+plantilla es la misma página.
+
+Trae, en este orden: economía general (total gastado, también en dólares;
+inversión total obra + lote; lo ingresado y el dinero en cuenta, cada moneda
+por su lado; lo que resta pagar de lo cotizado; avance físico y presupuesto
+consumido), gastos por rubro (cotizado, gastado, incidencia), ingresos por
+origen —socias, inversores y **compradores, que son las ventas**—, el lote
+(pactado, pagado, falta, gastos de la operación y lo que puso cada socia), el
+balance entre socias y el beneficio estimado. Cada número sale de la misma
+cuenta que su solapa: el balance entre socias se sacó del Balance a
+`lib/balance-socias.ts` y lo usan los dos (comprobado que el Balance da lo
+mismo que antes).
+
 ### Beneficio estimado (si el negocio cierra)
 La app contestaba cuánto sale la obra, pero no si conviene. La solapa
 **Beneficio** (última de Economía) pone las dos patas juntas:

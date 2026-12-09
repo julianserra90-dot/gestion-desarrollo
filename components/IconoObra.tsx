@@ -32,7 +32,8 @@ export type NombreIcono =
   | "perfil"
   | "salir"
   | "mas"
-  | "tacho";
+  | "tacho"
+  | "resumen";
 
 export default function IconoObra({
   nombre,
@@ -203,6 +204,14 @@ const TRAZOS: Record<NombreIcono, React.ReactNode> = {
       <path d="M9.5 4H6.2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3.3" />
       <path d="M13 8l4 4-4 4" />
       <path d="M17 12H8.5" />
+    </>
+  ),
+  // Una hoja con la punta doblada y sus renglones: el resumen para el PDF.
+  resumen: (
+    <>
+      <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5L14 3.5Z" />
+      <path d="M14 3.5v5h5" />
+      <path d="M8.5 12.5h7M8.5 16h5" />
     </>
   ),
   mas: (
