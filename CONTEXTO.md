@@ -4197,6 +4197,12 @@ volver a tildarlas todas borra el filtro: "sin filtro" es el estado natural de
 la columna. Convive con el buscador de texto —el filtro acota, el buscador
 encuentra— y con "ocultar anulados".
 
+La **Fecha** también filtra, pero por mes y no por día (09/12/2026): el valor
+es `"2026-09"`, y el desplegable agrupa los meses bajo su año, del más reciente
+al más viejo, con sólo los meses que tienen gastos. La casilla del año tilda o
+destilda todos sus meses y queda a medias si hay unos sí y otros no. Es la
+excepción a "el texto de la celda": la celda dice el día y el filtro el mes.
+
 La columna **Pagó** distingue de qué lado de la cuenta salió el gasto: "Dinero
 en cuenta (dólares)", "(pesos)" o "(mixto)". No es lo mismo haber usado dólares
 que pesos —los dólares hubo que venderlos, y a un cambio que decide el gasto—, y

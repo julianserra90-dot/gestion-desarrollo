@@ -47,6 +47,9 @@ export type GastoFila = {
  * Convive con el buscador de texto: el filtro acota, el buscador encuentra.
  */
 const COLUMNAS_FILTRABLES = [
+  // La fecha se filtra por mes y no por día: el desplegable agrupa los meses
+  // bajo su año, y tildar el año tilda todos sus meses.
+  { clave: "mes", rotulo: "Fecha" },
   { clave: "rubro", rotulo: "Rubro" },
   { clave: "tipo", rotulo: "Tipo" },
   { clave: "destino", rotulo: "Destino" },
@@ -56,6 +59,21 @@ const COLUMNAS_FILTRABLES = [
 
 type ColumnaFiltrable = (typeof COLUMNAS_FILTRABLES)[number]["clave"];
 
+const NOMBRES_MES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
 /**
  * El valor de un gasto en cada columna filtrable: el mismo texto que muestra
  * la celda, así el desplegable ofrece exactamente lo que se ve en pantalla.
@@ -64,6 +82,9 @@ function valorDe(g: GastoFila, col: ColumnaFiltrable): string {
   const ajuste = g.tipoGasto === "Ajuste de saldo";
 
   switch (col) {
+    case "mes":
+      // "2026-09": ordena solo y lleva el año adelante para agruparlo.
+      return g.fecha.slice(0, 7);
     case "rubro":
       return g.rubro ?? "—";
     case "tipo":
@@ -174,6 +195,8 @@ export default function GastosLista({
         ...new Set(gastos.map((g) => valorDe(g, col.clave))),
       ].sort((a, b) => a.localeCompare(b));
     }
+    // Los meses, del más reciente al más viejo, como el listado.
+    mapa.mes.reverse();
     return mapa;
   }, [gastos]);
 
@@ -308,6 +331,65 @@ export default function GastosLista({
     setFiltros((prev) => ({ ...prev, [col]: new Set<string>() }));
   };
 
+  // El año tilda o destilda todos sus meses de una: si estaban todos, los
+  // saca; si faltaba alguno, los pone todos.
+  const alternarAnio = (anio: string) => {
+    setFiltros((prev) => {
+      const meses = opciones.mes.filter((m) => m.startsWith(anio));
+      const nuevo = new Set(prev.mes ?? opciones.mes);
+      const todos = meses.every((m) => nuevo.has(m));
+      for (const m of meses) {
+        if (todos) nuevo.delete(m);
+        else nuevo.add(m);
+      }
+
+      const copia = { ...prev };
+      if (nuevo.size === opciones.mes.length) {
+        delete copia.mes;
+      } else {
+        copia.mes = nuevo;
+      }
+      return copia;
+    });
+  };
+
+  const casillasMeses = () => {
+    const anios = [...new Set(opciones.mes.map((m) => m.slice(0, 4)))];
+    const tildado = (m: string) => !filtros.mes || filtros.mes.has(m);
+
+    return anios.map((anio) => {
+      const meses = opciones.mes.filter((m) => m.startsWith(anio));
+      const cuantos = meses.filter(tildado).length;
+
+      return (
+        <div key={anio}>
+          <label style={{ ...opcionFiltro, fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={cuantos === meses.length}
+              // A medias cuando el año tiene unos meses sí y otros no.
+              ref={(el) => {
+                if (el) el.indeterminate = cuantos > 0 && cuantos < meses.length;
+              }}
+              onChange={() => alternarAnio(anio)}
+            />
+            {anio}
+          </label>
+          {meses.map((m) => (
+            <label key={m} style={{ ...opcionFiltro, paddingLeft: "22px" }}>
+              <input
+                type="checkbox"
+                checked={tildado(m)}
+                onChange={() => alternar("mes", m)}
+              />
+              {NOMBRES_MES[Number(m.slice(5, 7)) - 1]}
+            </label>
+          ))}
+        </div>
+      );
+    });
+  };
+
   const thFiltrable = (clave: ColumnaFiltrable) => {
     const col = COLUMNAS_FILTRABLES.find((c) => c.clave === clave)!;
     const activo = Boolean(filtros[clave]);
@@ -350,16 +432,18 @@ export default function GastosLista({
                 </button>
               </div>
 
-              {opciones[clave].map((valor) => (
-                <label key={valor} style={opcionFiltro}>
-                  <input
-                    type="checkbox"
-                    checked={!filtros[clave] || filtros[clave].has(valor)}
-                    onChange={() => alternar(clave, valor)}
-                  />
-                  {valor}
-                </label>
-              ))}
+              {clave === "mes"
+                ? casillasMeses()
+                : opciones[clave].map((valor) => (
+                    <label key={valor} style={opcionFiltro}>
+                      <input
+                        type="checkbox"
+                        checked={!filtros[clave] || filtros[clave].has(valor)}
+                        onChange={() => alternar(clave, valor)}
+                      />
+                      {valor}
+                    </label>
+                  ))}
             </div>
           </>
         )}
@@ -474,7 +558,7 @@ export default function GastosLista({
                   columna (tipo + archivo), así el detalle —que es lo que se
                   escribe largo— se queda con el ancho libre. */}
               <tr>
-                <th style={ui.th}>Fecha</th>
+                {thFiltrable("mes")}
                 {thFiltrable("rubro")}
                 {thFiltrable("tipo")}
                 {thFiltrable("destino")}
