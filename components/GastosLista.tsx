@@ -706,10 +706,10 @@ export default function GastosLista({
                     <td style={anulado ? tdAnuladoRight : ui.tdRight}>
                       <strong>{formatMoney(gasto.monto)}</strong>
                     </td>
-                    {/* A la ficha, no a la edición: desde el listado se va a
-                        mirar un gasto (la factura, los materiales), y una
-                        pantalla llena de campos invita a tocar algo sin
-                        querer. Editar es un botón dentro de la ficha. */}
+                    {/* "Ver" abre la ficha, para mirar (la factura, los
+                        materiales). El lápiz va directo a la edición: pasar
+                        siempre por la ficha para corregir un dato era un
+                        paso de más (pedido del usuario, 09/12/2026). */}
                     <td style={celda}>
                       <span style={accionesFila}>
                         <Link
@@ -717,6 +717,14 @@ export default function GastosLista({
                           style={editarLink}
                         >
                           Ver
+                        </Link>
+                        <Link
+                          href={`/obras/${slug}/gastos/${gasto.id}/editar`}
+                          style={repetirLink}
+                          title="Editar este gasto"
+                          aria-label="Editar este gasto"
+                        >
+                          ✎
                         </Link>
                         {/* Los que vuelven todos los meses —impuestos,
                             honorarios— se cargan de nuevo desde acá, sin

@@ -15,6 +15,7 @@ import {
 import { getProveedoresDeObra } from "@/lib/proveedores";
 import { getRubrosDeObra } from "@/lib/rubros";
 import { createClient } from "@/lib/supabase/server";
+import { volverSeguro } from "@/lib/volver";
 import {
   actualizarGasto,
   anularGasto,
@@ -27,15 +28,18 @@ export default async function EditarGastoPage({
   searchParams,
 }: {
   params: Promise<{ obraId: string; gastoId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; volver?: string }>;
 }) {
   const { obraId, gastoId } = await params;
-  const { error } = await searchParams;
+  const { error, volver: volverPedido } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
   if (!obra) {
     return <AppShell>Obra no encontrada</AppShell>;
   }
+
+  // Entrando desde la cuenta de un proveedor, guardar y cancelar vuelven ahí.
+  const volver = volverSeguro(volverPedido, obra.slug);
 
   const supabase = await createClient();
 
@@ -127,6 +131,7 @@ export default async function EditarGastoPage({
           <form action={restaurarGasto}>
             <input type="hidden" name="gasto_id" value={gasto.id} />
             <input type="hidden" name="slug" value={obra.slug} />
+            {volver && <input type="hidden" name="volver" value={volver} />}
             <button type="submit" style={ui.secondaryButton}>
               Reactivar
             </button>
@@ -167,6 +172,7 @@ export default async function EditarGastoPage({
           comprobanteNombre: f.comprobante_nombre,
         }))}
         textoBoton="Guardar cambios"
+        volver={volver}
       />
 
       <section style={panelRiesgo}>
@@ -184,6 +190,7 @@ export default async function EditarGastoPage({
             <form action={anularGasto}>
               <input type="hidden" name="gasto_id" value={gasto.id} />
               <input type="hidden" name="slug" value={obra.slug} />
+            {volver && <input type="hidden" name="volver" value={volver} />}
               <button type="submit" style={ui.secondaryButton}>
                 Anular gasto
               </button>
@@ -193,6 +200,7 @@ export default async function EditarGastoPage({
           <form action={eliminarGasto}>
             <input type="hidden" name="gasto_id" value={gasto.id} />
             <input type="hidden" name="slug" value={obra.slug} />
+            {volver && <input type="hidden" name="volver" value={volver} />}
             <button type="submit" style={botonPeligro}>
               Eliminar definitivamente
             </button>

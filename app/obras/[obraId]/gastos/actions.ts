@@ -10,6 +10,7 @@ import { guardarDetalleSiCorresponde } from "@/lib/detalles";
 import { camposDelFormulario } from "@/lib/borradores";
 import { leerItems, sumaDeItems } from "@/lib/items-material";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
+import { paramVolver, volverSeguro } from "@/lib/volver";
 import type { ItemMaterial } from "@/lib/items-material";
 import { GASTO_COMPARTIDO, centavos, repartirPago } from "@/lib/reparto";
 import type { Reparto } from "@/lib/reparto";
@@ -880,9 +881,13 @@ export async function actualizarGasto(formData: FormData) {
   const caja = leerCaja(formData, esAjuste);
   const usarCaja = caja.usarCaja;
 
+  // Si se entró desde la cuenta de un proveedor, se vuelve ahí. El error
+  // también lo lleva: si no, un dato mal puesto lo perdía en el camino.
+  const destino = volverSeguro(formData.get("volver"), slug);
+
   const volver = (mensaje: string): never =>
     redirect(
-      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(mensaje)}`
+      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(mensaje)}${paramVolver(destino, "&")}`
     );
 
   if (!usarCaja && !empresaPagadora && !compartido) {
@@ -1096,12 +1101,13 @@ export async function actualizarGasto(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/gastos`);
+  redirect(destino ?? `/obras/${slug}/gastos`);
 }
 
 export async function anularGasto(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const gastoId = String(formData.get("gasto_id") ?? "");
+  const destino = volverSeguro(formData.get("volver"), slug);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -1112,7 +1118,7 @@ export async function anularGasto(formData: FormData) {
 
   if (error) {
     redirect(
-      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}`
+      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}${paramVolver(destino, "&")}`
     );
   }
 
@@ -1122,17 +1128,18 @@ export async function anularGasto(formData: FormData) {
     redirect(
       `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(
         sinPermisoPara("anular este gasto")
-      )}`
+      )}${paramVolver(destino, "&")}`
     );
   }
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/gastos`);
+  redirect(destino ?? `/obras/${slug}/gastos`);
 }
 
 export async function restaurarGasto(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const gastoId = String(formData.get("gasto_id") ?? "");
+  const destino = volverSeguro(formData.get("volver"), slug);
 
   const supabase = await createClient();
 
@@ -1147,7 +1154,7 @@ export async function restaurarGasto(formData: FormData) {
 
   if (error) {
     redirect(
-      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}`
+      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}${paramVolver(destino, "&")}`
     );
   }
 
@@ -1155,17 +1162,18 @@ export async function restaurarGasto(formData: FormData) {
     redirect(
       `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(
         sinPermisoPara("restaurar este gasto")
-      )}`
+      )}${paramVolver(destino, "&")}`
     );
   }
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/gastos`);
+  redirect(destino ?? `/obras/${slug}/gastos`);
 }
 
 export async function eliminarGasto(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const gastoId = String(formData.get("gasto_id") ?? "");
+  const destino = volverSeguro(formData.get("volver"), slug);
 
   const supabase = await createClient();
 
@@ -1192,7 +1200,7 @@ export async function eliminarGasto(formData: FormData) {
 
   if (error) {
     redirect(
-      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}`
+      `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(error.message)}${paramVolver(destino, "&")}`
     );
   }
 
@@ -1204,7 +1212,7 @@ export async function eliminarGasto(formData: FormData) {
     redirect(
       `/obras/${slug}/gastos/${gastoId}/editar?error=${encodeURIComponent(
         `${sinPermisoPara("borrar este gasto")} Podés anularlo: queda en el listado tachado y no suma a ningún total.`
-      )}`
+      )}${paramVolver(destino, "&")}`
     );
   }
 
@@ -1216,7 +1224,7 @@ export async function eliminarGasto(formData: FormData) {
   await Promise.all(enDrive.map((id) => eliminarArchivo(id).catch(() => {})));
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/gastos`);
+  redirect(destino ?? `/obras/${slug}/gastos`);
 }
 
 // ------------------------------ Borradores ---------------------------------

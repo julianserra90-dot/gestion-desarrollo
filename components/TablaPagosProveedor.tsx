@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ColumnaFiltrable from "@/components/ColumnaFiltrable";
 import EtiquetaComprobante from "@/components/EtiquetaComprobante";
 import * as ui from "@/components/ui";
@@ -30,13 +31,20 @@ const COLUMNAS: readonly ColumnaFiltro<FilaPagoProveedor>[] = [
 ];
 
 /** "Pagos" de la cuenta corriente de un proveedor, con filtro estilo Excel
- *  en Rubro, Tipo, Comprobante y Pagó. El total del pie sigue al filtro. */
+ *  en Rubro, Tipo, Comprobante y Pagó. El total del pie sigue al filtro.
+ *
+ *  Cada pago tiene, como en Gastos, "Ver" a su ficha y el lápiz directo a la
+ *  edición: acá se ve todo junto y es donde salta el error. Al guardar o
+ *  cancelar se vuelve a esta cuenta. */
 export default function TablaPagosProveedor({
   filas,
   volverHref,
+  gastosHref,
 }: {
   filas: FilaPagoProveedor[];
   volverHref: string;
+  /** `/obras/<slug>/gastos`, para armar el enlace a la ficha de cada pago. */
+  gastosHref: string;
 }) {
   const { opciones, filtros, abierto, setAbierto, alternar, limpiar, vaciar, coincide } =
     useFiltrosDeColumna(filas, COLUMNAS);
@@ -99,12 +107,13 @@ export default function TablaPagosProveedor({
             onVaciar={() => vaciar("pago")}
           />
           <th style={ui.thRight}>Monto</th>
+          <th style={ui.th}></th>
         </tr>
       </thead>
       <tbody>
         {filtradas.length === 0 ? (
           <tr>
-            <td colSpan={7} style={celdaVacia}>
+            <td colSpan={8} style={celdaVacia}>
               Ningún pago coincide con el filtro.
             </td>
           </tr>
@@ -126,6 +135,25 @@ export default function TablaPagosProveedor({
               <td style={ui.tdRight}>
                 <strong>{formatMoney(f.monto)}</strong>
               </td>
+              <td style={ui.td}>
+                <span style={accionesFila}>
+                  <Link
+                    href={`${gastosHref}/${f.id}?volver=${encodeURIComponent(volverHref)}`}
+                    style={verLink}
+                  >
+                    Ver
+                  </Link>
+                  {/* Directo a la edición, y al guardar vuelve acá. */}
+                  <Link
+                    href={`${gastosHref}/${f.id}/editar?volver=${encodeURIComponent(volverHref)}`}
+                    style={lapizLink}
+                    title="Editar este pago"
+                    aria-label="Editar este pago"
+                  >
+                    ✎
+                  </Link>
+                </span>
+              </td>
             </tr>
           ))
         )}
@@ -136,6 +164,7 @@ export default function TablaPagosProveedor({
             Total pagado
           </td>
           <td style={tdTotalRight}>{formatMoney(totalFiltrado)}</td>
+          <td style={tdTotal}></td>
         </tr>
       </tfoot>
     </table>
@@ -152,6 +181,26 @@ const tdTotal = {
 const tdTotalRight = {
   ...tdTotal,
   textAlign: "right" as const,
+};
+
+// El mismo "Ver" y el mismo lápiz de la fila de Gastos.
+const verLink = {
+  color: "#111111",
+  fontSize: "14px",
+  textDecoration: "underline",
+};
+
+const lapizLink = {
+  color: "#111111",
+  fontSize: "17px",
+  lineHeight: 1,
+  textDecoration: "none",
+};
+
+const accionesFila = {
+  display: "inline-flex",
+  alignItems: "baseline",
+  gap: "10px",
 };
 
 const celdaVacia = {

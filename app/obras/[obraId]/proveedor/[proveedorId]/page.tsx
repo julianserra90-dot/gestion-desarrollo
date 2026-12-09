@@ -172,6 +172,7 @@ export default async function ProveedorDetalle({
               })
             )}
             volverHref={`/obras/${obra.slug}/proveedor/${proveedorId}`}
+            gastosHref={`/obras/${obra.slug}/gastos`}
           />
         )}
       </section>

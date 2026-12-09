@@ -213,6 +213,7 @@ export default function GastoForm({
   camposIniciales,
   accionBorrador,
   accionDescartar,
+  volver,
 }: {
   action: (formData: FormData) => void;
   obraId: string;
@@ -256,6 +257,11 @@ export default function GastoForm({
   accionBorrador?: (formData: FormData) => void;
   /** Tira el borrador que se retoma. */
   accionDescartar?: (formData: FormData) => void;
+  /**
+   * Adónde ir al guardar o cancelar, si no es Gastos: se entró a editar desde
+   * la cuenta corriente de un proveedor y se vuelve ahí.
+   */
+  volver?: string | null;
 }) {
   // Lo que tenía el borrador —o lo que se le precargó—, campo por campo. Al
   // editar un gasto no hay nada de eso: los valores salen de `gasto`.
@@ -696,6 +702,7 @@ export default function GastoForm({
       <input type="hidden" name="obra_id" value={obraId} />
       <input type="hidden" name="slug" value={slug} />
       {gasto && <input type="hidden" name="gasto_id" value={gasto.id} />}
+      {volver && <input type="hidden" name="volver" value={volver} />}
       {!gasto && borrador && (
         <input type="hidden" name="borrador_id" value={borrador.id} />
       )}
@@ -1715,7 +1722,7 @@ export default function GastoForm({
             </span>
           )}
 
-          <Link href={`/obras/${slug}/gastos`} style={ui.secondaryButton}>
+          <Link href={volver ?? `/obras/${slug}/gastos`} style={ui.secondaryButton}>
             Cancelar
           </Link>
 

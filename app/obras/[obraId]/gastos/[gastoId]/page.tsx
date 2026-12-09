@@ -8,6 +8,7 @@ import { getRetirosDeAcopio } from "@/lib/acopios";
 import { formatDate, formatMoney, formatPorcentaje, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
+import { paramVolver, volverSeguro } from "@/lib/volver";
 
 /**
  * La ficha de un gasto: todo lo cargado, sin ningún campo editable.
@@ -19,15 +20,22 @@ import { createClient } from "@/lib/supabase/server";
  */
 export default async function FichaGastoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ obraId: string; gastoId: string }>;
+  searchParams: Promise<{ volver?: string }>;
 }) {
   const { obraId, gastoId } = await params;
+  const { volver: volverPedido } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
   if (!obra) {
     return <AppShell>Obra no encontrada</AppShell>;
   }
+
+  // Abierta desde la cuenta de un proveedor: Editar lleva adónde volver
+  // después de guardar, que es ahí y no Gastos.
+  const volver = volverSeguro(volverPedido, obra.slug);
 
   const supabase = await createClient();
 
@@ -142,7 +150,10 @@ export default async function FichaGastoPage({
         >
           ↻ Repetir gasto
         </Link>
-        <Link href={`${base}/${gasto.id}/editar`} style={ui.button}>
+        <Link
+          href={`${base}/${gasto.id}/editar${paramVolver(volver)}`}
+          style={ui.button}
+        >
           Editar gasto
         </Link>
       </div>
