@@ -2255,6 +2255,67 @@ export default function EditorPlanta({
     setMoldes({ ...moldes, [tipoAbertura]: molde });
   };
 
+  /**
+   * Dónde queda una abertura en el tramo libre de su muro —de la cara de un
+   * muro que llega a la del siguiente, sin los otros vanos, del lado hacia
+   * el que abre—: sus jambas y las dos distancias, para acotarla, y la
+   * posición que la deja en el medio, a la que se pega. Pedido del usuario
+   * (13/12/2026): ver las cotas al colocar una puerta y que detecte el centro
+   * del muro.
+   *
+   * Todo a lo largo del cuerpo estirado del muro, como `tramoLibreDeCara`; `t`
+   * es el de siempre, sobre el eje del cuerpo.
+   */
+  const tramoDeAbertura = (ab: { id?: string; muroId: string; t: number; ancho: number; lado: 1 | -1 }) => {
+    if (mpp === null) return null;
+    const cuerpo = cuerpos.get(ab.muroId);
+    if (!cuerpo) return null;
+    const largoDelEje = distancia(cuerpo.ejeA, cuerpo.ejeB);
+    const largo = distancia(cuerpo.a, cuerpo.b);
+    if (!(largoDelEje > 0) || !(largo > 0)) return null;
+    const arranque = arranqueDe(cuerpo);
+    const medio = ab.ancho / mpp / 2;
+    const vanos = dibujo.aberturas
+      .filter((o) => o.muroId === ab.muroId && o.id !== ab.id)
+      .map((o): [number, number] => {
+        const c = arranque + o.t * largoDelEje;
+        return [c - o.ancho / mpp / 2, c + o.ancho / mpp / 2];
+      });
+    const s = arranque + ab.t * largoDelEje;
+    const tramo = tramoLibreDeCara(dibujo.muros, cuerpos, ab.muroId, ab.lado, s, vanos, mpp);
+    if (!tramo) return null;
+    const d = { x: (cuerpo.b.x - cuerpo.a.x) / largo, y: (cuerpo.b.y - cuerpo.a.y) / largo };
+    const normal = { x: -d.y * ab.lado, y: d.x * ab.lado };
+    const enLaCara = (k: number): Punto => ({
+      x: cuerpo.a.x + d.x * k + (normal.x * cuerpo.grosor) / 2,
+      y: cuerpo.a.y + d.y * k + (normal.y * cuerpo.grosor) / 2,
+    });
+    const aT = (k: number) => Math.min(1, Math.max(0, (k - arranque) / largoDelEje));
+    return {
+      desde: enLaCara(tramo.desde),
+      hasta: enLaCara(tramo.hasta),
+      jambaA: enLaCara(s - medio),
+      jambaB: enLaCara(s + medio),
+      normal,
+      metrosA: (s - medio - tramo.desde) * mpp,
+      metrosB: (tramo.hasta - s - medio) * mpp,
+      /** Si entra en el tramo: si no, no hay medio al que pegarla. */
+      entra: tramo.hasta - tramo.desde >= 2 * medio,
+      alMedio: aT((tramo.desde + tramo.hasta) / 2),
+      cercaDelMedio: Math.abs(s - (tramo.desde + tramo.hasta) / 2) <= IMAN * u,
+      /** La posición que la deja a `metros` de la cara de ese lado. */
+      aDistancia: (borde: "a" | "b", metros: number) =>
+        aT(borde === "a" ? tramo.desde + metros / mpp + medio : tramo.hasta - metros / mpp - medio),
+    };
+  };
+
+  /** Una abertura que se coloca o se arrastra se pega al medio de su tramo
+   *  libre cuando pasa cerca. */
+  const pegadaAlMedio = (ab: { id?: string; muroId: string; t: number; ancho: number; lado: 1 | -1 }) => {
+    const tramo = tramoDeAbertura(ab);
+    return tramo && tramo.entra && tramo.cercaDelMedio ? tramo.alMedio : ab.t;
+  };
+
   const colocarAbertura = (p: Punto) => {
     // Un nombre que ya es un tipo de la planta se pone con las medidas del
     // tipo: dos P1 distintas son un error de carga.
@@ -2308,7 +2369,7 @@ export default function EditorPlanta({
           {
             id: crypto.randomUUID(),
             muroId: muro.id,
-            t: posicionEnMuro(p, muro, ancho, mpp),
+            t: pegadaAlMedio({ muroId: muro.id, t: posicionEnMuro(p, muro, ancho, mpp), ancho, lado: ladoDe(p, muro) }),
             tipo: tipoAbertura,
             nombre: molde.nombre.trim(),
             ancho,
@@ -3348,7 +3409,7 @@ export default function EditorPlanta({
         const abertura = dibujo.aberturas.find((a) => a.id === agarrado.id);
         const muro = murosPorSuCuerpo.find((m) => m.id === abertura?.muroId);
         if (!abertura || !muro) return;
-        const t = posicionEnMuro(aPlano(e), muro, abertura.ancho, mpp);
+        const t = pegadaAlMedio({ ...abertura, t: posicionEnMuro(aPlano(e), muro, abertura.ancho, mpp) });
         setTrazo({
           escala,
           dibujo: {
@@ -3699,7 +3760,11 @@ export default function EditorPlanta({
       const ancho = Number(moldes[tipoAbertura].ancho);
       setFantasma(
         muro && ancho > 0
-          ? { muroId: muro.id, t: posicionEnMuro(p, muro, ancho, mpp), lado: ladoDe(p, muro) }
+          ? {
+              muroId: muro.id,
+              t: pegadaAlMedio({ muroId: muro.id, t: posicionEnMuro(p, muro, ancho, mpp), ancho, lado: ladoDe(p, muro) }),
+              lado: ladoDe(p, muro),
+            }
           : null
       );
     }
@@ -4417,6 +4482,11 @@ export default function EditorPlanta({
   const aberturaElegida =
     seleccion?.tipo === "abertura"
       ? dibujo.aberturas.find((a) => a.id === seleccion.id) ?? null
+      : null;
+  const cotasDeLaAberturaElegida = aberturaElegida ? tramoDeAbertura(aberturaElegida) : null;
+  const cotasDeAberturaPrevia =
+    herramienta === "abertura" && fantasma
+      ? tramoDeAbertura({ ...fantasma, ancho: Number(moldes[tipoAbertura].ancho) || 0 })
       : null;
   // Las cuatro esquinas de la abertura elegida, sobre las dos caras de su
   // muro: de ahí se la agarra para alinearla.
@@ -6053,6 +6123,33 @@ export default function EditorPlanta({
                   />
                 )}
               </g>
+            )}
+
+            {/* Las cotas de la abertura que se está por poner y de la
+                elegida: de cada jamba a la cara del muro de ese lado. Las de
+                la elegida se corrigen escribiendo el número. */}
+            {mpp !== null && herramienta === "abertura" && fantasma && cotasDeAberturaPrevia && (
+              <CotasDeAbertura cotas={cotasDeAberturaPrevia} u={u} fantasma />
+            )}
+            {mpp !== null && herramienta !== "abertura" && aberturaElegida && cotasDeLaAberturaElegida && (
+              <CotasDeAbertura
+                key={aberturaElegida.id}
+                cotas={cotasDeLaAberturaElegida}
+                u={u}
+                alCambiar={(borde, metros) =>
+                  cambiar({
+                    escala,
+                    dibujo: {
+                      ...dibujo,
+                      aberturas: dibujo.aberturas.map((a) =>
+                        a.id === aberturaElegida.id
+                          ? { ...a, t: cotasDeLaAberturaElegida.aDistancia(borde, metros) }
+                          : a
+                      ),
+                    },
+                  })
+                }
+              />
             )}
 
             {medicion && (
@@ -10014,6 +10111,143 @@ function Cota({
     >
       {children}
     </text>
+  );
+}
+
+/**
+ * Las cotas de una abertura sobre su muro: de la cara del muro que corta el
+ * tramo a cada jamba, del lado hacia el que abre. Con `alCambiar`, tocando un
+ * número se lo escribe —con coma o con punto— y la abertura se corre para
+ * quedar a esa distancia.
+ */
+function CotasDeAbertura({
+  cotas,
+  u,
+  alCambiar,
+  fantasma = false,
+}: {
+  cotas: {
+    desde: Punto;
+    hasta: Punto;
+    jambaA: Punto;
+    jambaB: Punto;
+    normal: Punto;
+    metrosA: number;
+    metrosB: number;
+  };
+  u: number;
+  alCambiar?: (borde: "a" | "b", metros: number) => void;
+  fantasma?: boolean;
+}) {
+  const [editando, setEditando] = useState<"a" | "b" | null>(null);
+  const [texto, setTexto] = useState("");
+  const { desde, hasta, jambaA, jambaB, normal } = cotas;
+  const afuera = 16 * u;
+  const p = (q: Punto, k = afuera) => ({ x: q.x + normal.x * k, y: q.y + normal.y * k });
+  const largo = distancia(desde, hasta) || 1;
+  const d = { x: (hasta.x - desde.x) / largo, y: (hasta.y - desde.y) / largo };
+  const marca = (q: Punto) => {
+    const t = 4 * u;
+    const m = { x: (d.x + normal.x) * t, y: (d.y + normal.y) * t };
+    return `M${q.x - m.x} ${q.y - m.y}L${q.x + m.x} ${q.y + m.y}`;
+  };
+  const tramos = [
+    { borde: "a" as const, de: desde, a: jambaA, metros: cotas.metrosA },
+    { borde: "b" as const, de: jambaB, a: hasta, metros: cotas.metrosB },
+  ].filter((tr) => tr.metros >= 0.005);
+  const aplicar = (borde: "a" | "b") => {
+    const metros = Number(texto.trim().replace(",", "."));
+    setEditando(null);
+    if (texto.trim() !== "" && Number.isFinite(metros) && metros >= 0) alCambiar?.(borde, metros);
+  };
+  const campo = { ancho: 64, alto: 22 };
+  return (
+    <g opacity={fantasma ? 0.6 : 1}>
+      <g style={{ pointerEvents: "none" }}>
+        <path
+          d={[desde, jambaA, jambaB, hasta]
+            .map((q) => `M${p(q, 2 * u).x} ${p(q, 2 * u).y}L${p(q, afuera + 4 * u).x} ${p(q, afuera + 4 * u).y}`)
+            .join("")}
+          stroke={ACENTO}
+          strokeWidth={0.7 * u}
+          fill="none"
+        />
+        {tramos.map((tr) => (
+          <path
+            key={tr.borde}
+            d={`M${p(tr.de).x} ${p(tr.de).y}L${p(tr.a).x} ${p(tr.a).y}${marca(p(tr.de))}${marca(p(tr.a))}`}
+            stroke={ACENTO}
+            strokeWidth={0.9 * u}
+            fill="none"
+          />
+        ))}
+      </g>
+      {tramos.map((tr) => {
+        const medio = p({ x: (tr.de.x + tr.a.x) / 2, y: (tr.de.y + tr.a.y) / 2 }, afuera + 9 * u);
+        if (editando === tr.borde) {
+          return (
+            <foreignObject
+              key={tr.borde}
+              x={medio.x - (campo.ancho / 2) * u}
+              y={medio.y - (campo.alto / 2) * u}
+              width={campo.ancho * u}
+              height={campo.alto * u}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <div style={{ width: campo.ancho, height: campo.alto, transform: `scale(${u})`, transformOrigin: "0 0" }}>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => aplicar(tr.borde)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") aplicar(tr.borde);
+                    if (e.key === "Escape") setEditando(null);
+                  }}
+                  aria-label="Distancia a la cara del muro, en metros"
+                  style={campoDeCota}
+                />
+              </div>
+            </foreignObject>
+          );
+        }
+        return (
+          <text
+            key={tr.borde}
+            x={medio.x}
+            y={medio.y + 4 * u}
+            textAnchor="middle"
+            fontSize={11 * u}
+            fontWeight={700}
+            fill={ACENTO}
+            stroke="#ffffff"
+            strokeWidth={3 * u}
+            paintOrder="stroke"
+            style={{
+              pointerEvents: alCambiar ? "auto" : "none",
+              cursor: alCambiar ? "text" : undefined,
+            }}
+            // Se abre al soltar, como la cota del muro: el foco que el lienzo
+            // toma con el clic cerraba el campo en el acto.
+            onPointerDown={(e) => {
+              if (!alCambiar || e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onClick={(e) => {
+              if (!alCambiar) return;
+              e.stopPropagation();
+              setTexto(String(Math.round(tr.metros * 1000) / 1000).replace(".", ","));
+              setEditando(tr.borde);
+            }}
+          >
+            {formatMetros(tr.metros)}
+          </text>
+        );
+      })}
+    </g>
   );
 }
 

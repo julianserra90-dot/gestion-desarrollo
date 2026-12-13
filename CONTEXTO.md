@@ -3947,6 +3947,21 @@ la pintura de la otra cara) y les suma la piel hacia afuera. Verificado con la
 planta tipo guardada (muros fc47ddac y 069efb05): la pintura de los costados
 termina en 3041,09 —el canto del revoque— y no en 3037,29.
 
+### Cotas de la puerta y pegada al medio del muro (13/12/2026)
+Pedido del usuario: "cuando se coloca una puerta también debería mostrar las
+cotas … detectar el centro de los muros".
+- `tramoDeAbertura` (en el editor): el tramo libre de la cara del muro hacia
+  donde abre —con `tramoLibreDeCara`, como las cajas: lo cortan los muros que
+  llegan y los otros vanos—, las jambas y las dos distancias.
+- `CotasDeAbertura`: de la cara de cada muro a cada jamba. Se ven con la
+  previa al colocar (más tenues) y con la abertura elegida; en la elegida el
+  número se toca y se escribe (con coma o punto), y la abertura se corre a esa
+  distancia.
+- `pegadaAlMedio`: al colocar, en la previa y al deslizarla, si el centro
+  pasa a menos del imán del medio del tramo libre, se pega ahí.
+- Probado: P1 de 0,895 en el muro de 0,97 del Pasillo Frente → 0,06 / 0,06
+  pegada al medio; escribiendo 0,10 arriba quedó 0,10 / 0,02.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
