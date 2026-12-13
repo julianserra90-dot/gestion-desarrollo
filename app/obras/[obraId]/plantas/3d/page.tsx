@@ -16,8 +16,6 @@ import {
   getTiposDeMuroDeObra,
 } from "@/lib/plantas";
 import { createClient } from "@/lib/supabase/server";
-import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
-import { COLOR_DE_ESTADO } from "@/lib/unidades-funcionales";
 import { conSusTipos } from "@/lib/tipos-de-muro";
 import { editarEnPlanta, guardarPisos, marcarEnElPlano, pintarEnPlanta } from "../actions";
 
@@ -53,27 +51,13 @@ export default async function Edificio3DPage({
     return <AppShell>Obra no encontrada</AppShell>;
   }
 
-  const [plantas, pisosDeObra, tareasDelCatalogo, tiposDeLaObra, subtareas, unidades] = await Promise.all([
+  const [plantas, pisosDeObra, tareasDelCatalogo, tiposDeLaObra, subtareas] = await Promise.all([
     getPlantas(obra.id),
     getPisos(obra.id),
     getTareasDelCatalogo(),
     getTiposDeMuroDeObra(obra.id),
     getSubtareas(),
-    getUnidadesDeLaObra(obra),
   ]);
-  // Cada superficie de venta de una unidad, en cada piso, con el estado de
-  // la unidad ahí: el 3D la pinta de ese color.
-  const unidadesEnVenta: Record<string, { rotulo: string; estado: string; color: string }> = {};
-  for (const { delPlano, datos } of unidades.enElPlano) {
-    if (!delPlano || delPlano.piso === null) continue;
-    for (const superficie of delPlano.superficies) {
-      unidadesEnVenta[`${delPlano.plantaId}|${delPlano.piso}|superficie:${superficie}`] = {
-        rotulo: delPlano.rotulo,
-        estado: datos.estado,
-        color: COLOR_DE_ESTADO[datos.estado],
-      };
-    }
-  }
   const mapaDeTipos = new Map(tiposDeLaObra.map((t) => [t.id, t]));
   const plantaDeOrigen = desde ? plantas.find((p) => p.id === desde) ?? null : null;
   // Cómo se llama cada tarea del catálogo: es lo que dice de qué está hecho
@@ -303,7 +287,6 @@ export default async function Edificio3DPage({
             pinturas={pinturas}
             pintar={pintarEnPlanta}
             aMano={aMano}
-            unidadesEnVenta={unidadesEnVenta}
             cabecera={cabecera}
             acciones={definirPisos}
             plantaDeOrigen={
