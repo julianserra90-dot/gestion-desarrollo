@@ -6274,6 +6274,7 @@ export default function EditorPlanta({
                     en: "muro",
                     caja: moldeDeBoca.caja,
                     simbolo: moldeDeBoca.simbolo,
+                    modulos: moldeDeBoca.modulos,
                     tarea: tareaEfectiva(moldeDeBoca, tareasDeLaBoca),
                   }}
                   posicion={posicionDelFantasma}

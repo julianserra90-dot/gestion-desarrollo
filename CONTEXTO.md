@@ -4033,6 +4033,21 @@ ahí voy agregando qué llevan".
 - Probado en la herramienta Caja en muro, sin guardar: toma doble llena la
   tapa y apaga lo demás; acostada y gris; tecla + combinación + TV + datos.
 
+### Electricidad: lo que es la caja sale de lo armado (13/12/2026)
+Pedido del usuario: una tecla de un efecto y otra de combinación en la misma
+tapa tienen que verse así en el plano; "más rápido armar lo que dice que es
+desde el gráfico de los módulos".
+- `simboloDelArmado` (lib/planta-electricidad.ts): sólo teclas → llave de
+  tantos efectos (la de combinación sola, "Comb."); sólo tomas → TUG, o TUE si
+  hay una de 20 A; sólo pulsadores → pulsador. Si mezcla o lleva TV/datos, o
+  la caja es de otra cosa (aplique, sensor), queda lo que era. Al cambiar, la
+  altura y la tarea siguen como al elegir el símbolo a mano.
+- El símbolo de llave dibuja un brazo por tecla de la tapa y el de
+  combinación con doble remate (`Trazos` recibe `modulos`); hasta 4 brazos.
+- `nombreDeBoca`: el título dice "Llave de 2 efectos · 1 de combinación".
+- Probado con Caja en muro, sin guardar: tecla + combinación → 2 ef. con un
+  brazo de combinación; sacar la tecla → Comb.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**

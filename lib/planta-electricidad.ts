@@ -348,6 +348,38 @@ export function moduloDe(valor: Modulo) {
   return MODULOS.find((m) => m.valor === valor) ?? MODULOS[0];
 }
 
+/** Los símbolos que salen de lo armado: tomas, llaves y pulsador. */
+const SIMBOLOS_DEL_ARMADO: readonly Simbolo[] = ["tug", "tue", "llave", "llave2", "llave3", "combinacion", "pulsador", "caja"];
+
+/**
+ * Qué es una caja por lo que lleva su tapa (pedido del usuario, 13/12/2026:
+ * "armar lo que dice que es desde el gráfico de los módulos"): sólo teclas,
+ * la llave de tantos efectos —la de combinación sola, la suya—; sólo tomas,
+ * la TUG, o la TUE si hay una de 20 A; sólo pulsadores, el pulsador. Si
+ * mezcla —una toma con una tecla— o lleva otra cosa (TV, datos), o la caja
+ * es de otra cosa (un aplique, un sensor), null: queda lo que era.
+ */
+export function simboloDelArmado(modulos: readonly Modulo[], actual: Simbolo): Simbolo | null {
+  if (modulos.length === 0 || !SIMBOLOS_DEL_ARMADO.includes(actual)) return null;
+  const todas = (valores: readonly Modulo[]) => modulos.every((m) => valores.includes(m));
+  if (todas(["tecla", "combinacion"])) {
+    if (modulos.length === 1) return modulos[0] === "combinacion" ? "combinacion" : "llave";
+    return modulos.length === 2 ? "llave2" : "llave3";
+  }
+  if (todas(["toma", "tomaDoble", "toma20"])) return modulos.includes("toma20") ? "tue" : "tug";
+  if (todas(["pulsador"])) return "pulsador";
+  return null;
+}
+
+/** Cómo se nombra una caja: el nombre de su símbolo y, si es una llave con
+ *  teclas de combinación entre otras, cuántas. */
+export function nombreDeBoca(boca: { simbolo: Simbolo; modulos?: readonly Modulo[] }): string {
+  const nombre = simboloDe(boca.simbolo).nombre;
+  const combinaciones = (boca.modulos ?? []).filter((m) => m === "combinacion").length;
+  if (!["llave2", "llave3"].includes(boca.simbolo) || combinaciones === 0) return nombre;
+  return `${nombre} · ${combinaciones === 1 ? "1 de combinación" : `${combinaciones} de combinación`}`;
+}
+
 /** Los símbolos cuya caja tapa un artefacto —el aplique, el extractor—: sin
  *  módulos no llevan tapa ciega. */
 const LO_TAPA_UN_ARTEFACTO: readonly Simbolo[] = ["aplique", "sensor", "campanilla", "extractor"];

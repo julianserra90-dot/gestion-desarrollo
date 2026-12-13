@@ -34,6 +34,8 @@ import {
   contarBocas,
   modulosDelSimbolo,
   moduloDe,
+  nombreDeBoca,
+  simboloDelArmado,
   sumarArmados,
   nBocas,
   puntoDeBoca,
@@ -121,6 +123,9 @@ function brazo(grados: number, remates = 1) {
   return d;
 }
 
+/** Hacia dónde va cada brazo de una llave, según cuántas teclas tiene. */
+const ABANICO_DE_BRAZOS = [[15], [-24, 24], [-32, 0, 32], [-39, -13, 13, 39]];
+
 /** El círculo con una cruz en diagonal: el extractor. */
 function equis(cx: number, cy: number, r: number) {
   const d = r * Math.SQRT1_2;
@@ -135,12 +140,15 @@ function Trazos({
   simbolo,
   en,
   caja,
+  modulos,
   color,
   punteado,
 }: {
   simbolo: Simbolo;
   en: "muro" | "techo";
   caja: Caja;
+  /** Lo que lleva la tapa: una llave se dibuja con un brazo por tecla. */
+  modulos?: readonly Modulo[];
   color: string;
   punteado?: string;
 }) {
@@ -161,10 +169,19 @@ function Trazos({
     case "llave2":
     case "llave3":
     case "combinacion": {
-      const brazos = { llave: [brazo(15)], llave2: [brazo(-24), brazo(24)], llave3: [brazo(-32), brazo(0), brazo(32)], combinacion: [brazo(18, 2)] }[simbolo];
+      // Un brazo por tecla de la tapa, y el de combinación con su doble
+      // remate (pedido del usuario, 13/12/2026: una de un efecto y otra de
+      // combinación se tienen que ver así en el plano). Sin teclas armadas,
+      // los del símbolo.
+      const teclas = (modulos ?? []).filter((m) => m === "tecla" || m === "combinacion");
+      const deCombinacion =
+        teclas.length > 0 ? teclas.map((m) => m === "combinacion") : { llave: [false], llave2: [false, false], llave3: [false, false, false], combinacion: [true] }[simbolo];
+      const n = Math.min(deCombinacion.length, ABANICO_DE_BRAZOS.length);
+      const angulos = n === 1 ? [deCombinacion[0] ? 18 : 15] : ABANICO_DE_BRAZOS[n - 1];
+      const brazos = angulos.map((g, i) => brazo(g, deCombinacion[i] ? 2 : 1));
       return (
         <>
-          {simbolo === "combinacion" && <path d="M-5 1L5 1" {...linea} />}
+          {deCombinacion.some(Boolean) && <path d="M-5 1L5 1" {...linea} />}
           <path d={brazos.join("")} {...linea} />
           <circle cx={0} cy={4} r={2.2} {...lleno} />
         </>
@@ -315,7 +332,7 @@ export function SimboloDeBoca({
   fantasma = false,
   adelante = 0,
 }: {
-  boca: { en: Boca["en"]; simbolo: Simbolo; caja: Caja; tarea: string | null };
+  boca: { en: Boca["en"]; simbolo: Simbolo; caja: Caja; tarea: string | null; modulos?: readonly Modulo[] };
   posicion: PosicionDeBoca | { punto: Punto; normal?: undefined; direccion?: undefined };
   u: number;
   elegida?: boolean;
@@ -344,6 +361,7 @@ export function SimboloDeBoca({
           simbolo={boca.simbolo}
           en={en}
           caja={boca.caja}
+          modulos={boca.modulos}
           color={color}
           punteado={boca.tarea === null ? "3 2" : undefined}
         />
@@ -425,7 +443,13 @@ export function BocasEnElPlano({
                 pocos píxeles no se acierta con el mouse. */}
             {tocable && <circle cx={agarre.x} cy={agarre.y} r={12 * u} fill="transparent" />}
             <SimboloDeBoca
-              boca={{ en: b.en, simbolo: b.simbolo, tarea: b.tarea, caja: b.en === "muro" ? b.caja : "rectangular" }}
+              boca={{
+                en: b.en,
+                simbolo: b.simbolo,
+                tarea: b.tarea,
+                caja: b.en === "muro" ? b.caja : "rectangular",
+                modulos: b.en === "muro" ? b.modulos : undefined,
+              }}
               posicion={posicion}
               u={u}
               elegida={b.id === elegida}
@@ -921,12 +945,28 @@ export function OpcionesDeBoca({
   bocas: Boca[];
   alCambiar: (molde: MoldeDeBoca) => void;
 }) {
+  /** Al armar la tapa, lo que es la sigue: una tecla y una de combinación,
+   *  llave de 2 efectos. La altura y la tarea, como al elegir el símbolo. */
+  const cambiarArmado = (cambios: { modulos?: Modulo[]; horizontal?: boolean; color?: Color }) => {
+    const simbolo = cambios.modulos ? simboloDelArmado(cambios.modulos, molde.simbolo) : null;
+    alCambiar(
+      simbolo && simbolo !== molde.simbolo
+        ? {
+            ...molde,
+            ...cambios,
+            simbolo,
+            altura: Math.abs(molde.altura - simboloDe(molde.simbolo).altura) < 1e-6 ? simboloDe(simbolo).altura : molde.altura,
+            tarea: tareaDelSimbolo(simbolo, bocas, tareas),
+          }
+        : { ...molde, ...cambios }
+    );
+  };
   return (
     <>
       <Encabezado
         icono={en === "muro" ? "boca" : "centro"}
         color={ELECTRICIDAD}
-        titulo={simboloDe(molde.simbolo).nombre}
+        titulo={nombreDeBoca(molde)}
         detalle={en === "muro" ? "Un clic sobre la cara del muro" : "Un clic en el techo del ambiente"}
       />
       <Seccion titulo="Qué es">
@@ -983,7 +1023,7 @@ export function OpcionesDeBoca({
       </Seccion>
       {en === "muro" && molde.simbolo !== "tablero" && (
         <Seccion titulo="Armado · Cambre">
-          <ArmadoDeLaCaja boca={molde} alCambiar={(cambios) => alCambiar({ ...molde, ...cambios })} />
+          <ArmadoDeLaCaja boca={molde} alCambiar={cambiarArmado} />
         </Seccion>
       )}
       {tareas.length === 0 && <SinTareas />}
@@ -1032,12 +1072,27 @@ export function FichaDeBoca({
       // Lo que lleva sigue a lo que es: una toma que pasa a llave, su tecla.
       ...(boca.en === "muro" ? { modulos: modulosDelSimbolo(nuevo, boca.caja) } : {}),
     });
+  /** Al armar la tapa, lo que es la sigue, con la altura y la tarea como al
+   *  elegir el símbolo; lo armado queda como se armó. */
+  const cambiarArmado = (cambios: { modulos?: Modulo[]; horizontal?: boolean; color?: Color }) => {
+    const nuevo = cambios.modulos ? simboloDelArmado(cambios.modulos, boca.simbolo) : null;
+    if (!nuevo || nuevo === boca.simbolo || boca.en !== "muro") {
+      alCambiar(cambios);
+      return;
+    }
+    alCambiar({
+      ...cambios,
+      simbolo: nuevo,
+      ...(Math.abs(boca.altura - simbolo.altura) < 1e-6 ? { altura: simboloDe(nuevo).altura } : {}),
+      ...(boca.tarea === null ? { tarea: tareaDelSimbolo(nuevo, bocas, tareas) } : {}),
+    });
+  };
   return (
     <>
       <Encabezado
         icono={boca.en === "muro" ? "boca" : "centro"}
         color={ELECTRICIDAD}
-        titulo={simbolo.nombre}
+        titulo={nombreDeBoca(boca.en === "muro" ? boca : { simbolo: boca.simbolo })}
         detalle={efectiva === null ? "A definir" : nombre ?? "Tarea que ya no está"}
       >
         <BotonIcono icono="borrar" nombre="Eliminar la boca" onClick={alBorrar} peligro />
@@ -1084,7 +1139,7 @@ export function FichaDeBoca({
       </Seccion>
       {boca.en === "muro" && boca.simbolo !== "tablero" && (
         <Seccion titulo="Armado · Cambre">
-          <ArmadoDeLaCaja boca={boca} alCambiar={alCambiar} />
+          <ArmadoDeLaCaja boca={boca} alCambiar={cambiarArmado} />
         </Seccion>
       )}
     </>
