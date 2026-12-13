@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cerrarSesion } from "@/app/login/actions";
 import IconoObra, { type NombreIcono } from "@/components/IconoObra";
+import MenuEnCelular from "@/components/MenuEnCelular";
 import { ANCHO_SIDEBAR_CERRADO } from "@/lib/layout";
 
 export type ItemSidebar = {
@@ -27,10 +28,18 @@ export default function AppSidebarRail({
   const [abierta, setAbierta] = useState(false);
 
   return (
+    <>
+    <MenuEnCelular abierta={abierta} alCambiar={setAbierta} />
     <aside
+      className="barra-lateral"
+      data-abierta={abierta || undefined}
       style={abierta ? { ...rail, width: ANCHO_ABIERTO } : rail}
       onMouseEnter={() => setAbierta(true)}
       onMouseLeave={() => setAbierta(false)}
+      onClick={(e) => {
+        // En el celular, elegir un destino cierra el menú.
+        if ((e.target as HTMLElement).closest("a")) setAbierta(false);
+      }}
     >
       <nav style={itemsNav}>
         {items.map((item) => (
@@ -53,6 +62,7 @@ export default function AppSidebarRail({
         </button>
       </form>
     </aside>
+    </>
   );
 }
 

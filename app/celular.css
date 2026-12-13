@@ -1,0 +1,253 @@
+/*
+ * La app en la tablet y en el celular (pedido del usuario, 13/12/2026: "no
+ * es lo más cómodo visualmente y no se ve muy amigable").
+ *
+ * Los estilos de la app van inline, en objetos al final de cada archivo, y
+ * una media query no se puede escribir en un objeto: por eso vive acá, con
+ * `!important` para ganarle al inline. Varias reglas reconocen un estilo por
+ * cómo lo escribe React en el atributo (`[style*="…"]`): así se ajusta todo
+ * lo que comparte un mismo estilo sin tocar pantalla por pantalla.
+ *
+ * Tres tamaños: hasta 1024px (tablet), hasta 900px (tablet parada) y hasta
+ * 700px (celular). En la PC no cambia nada.
+ *
+ * Las mesas de trabajo —el editor de plantas y el 3D (`marco-completo`)—
+ * tienen su propio armado y quedan afuera de estas reglas generales: sólo
+ * pierden el lugar de la barra en el celular.
+ */
+
+/* ---- Tablet -------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  /* Una tabla más ancha que la pantalla se corre de costado dentro de su
+     lugar, en vez de agrandar la página: si la página es más ancha que la
+     pantalla, el teléfono la achica entera y todo se lee chiquito. */
+  .marco-de-pantalla:not(.marco-completo) table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Gastos: cada gasto, una tarjeta en vez de una fila de nueve columnas que
+     no entra. Arriba a quién y cuánto; abajo lo escrito; y al pie, chico, la
+     fecha, el rubro, el tipo, el comprobante y quién pagó. Los filtros del
+     encabezado quedan en una fila que baja de línea. Las columnas, en el orden
+     de `GastosLista`: fecha, rubro, tipo, destino, detalle, comprobante,
+     pago, monto y los botones. */
+  .marco-de-pantalla:not(.marco-completo) table.tabla-de-gastos {
+    display: block;
+    overflow: visible;
+  }
+
+  .tabla-de-gastos thead,
+  .tabla-de-gastos tbody {
+    display: block;
+  }
+
+  .tabla-de-gastos thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eeeeee;
+  }
+
+  .tabla-de-gastos th {
+    display: block;
+    padding: 6px 0 !important;
+    border: none !important;
+  }
+
+  .tabla-de-gastos th:empty,
+  .tabla-de-gastos thead th:nth-child(5),
+  .tabla-de-gastos thead th:nth-child(8) {
+    display: none;
+  }
+
+  .tabla-de-gastos tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eeeeee;
+  }
+
+  .tabla-de-gastos td {
+    display: block;
+    padding: 0 !important;
+    border: none !important;
+  }
+
+  .tabla-de-gastos td:empty {
+    display: none;
+  }
+
+  .tabla-de-gastos tbody td:nth-child(4) {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  .tabla-de-gastos tbody td:nth-child(8) {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .tabla-de-gastos tbody td:nth-child(5) {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .tabla-de-gastos tbody td:nth-child(1),
+  .tabla-de-gastos tbody td:nth-child(2),
+  .tabla-de-gastos tbody td:nth-child(3),
+  .tabla-de-gastos tbody td:nth-child(6),
+  .tabla-de-gastos tbody td:nth-child(7) {
+    order: 4;
+    font-size: 13px;
+    color: #777777;
+  }
+
+  .tabla-de-gastos tbody td:nth-child(9) {
+    order: 5;
+    margin-left: auto;
+  }
+
+  .tabla-de-gastos tbody td[colspan] {
+    flex-basis: 100%;
+  }
+}
+
+/* ---- Tablet parada ------------------------------------------------------- */
+@media (max-width: 900px) {
+  /* Lo que va en fila —un título y sus botones, una tarjeta al lado de otra—
+     baja a la línea siguiente cuando no entra, en vez de salirse. */
+  .marco-de-pantalla:not(.marco-completo) :not(table *) {
+    flex-wrap: wrap !important;
+  }
+
+  /* El formulario con su resumen al costado (Nuevo gasto), uno abajo del otro. */
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:1fr 360px"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:minmax(0, 1fr) 280px"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:auto minmax(0, 1fr) 320px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Presupuestos: cada fila de un rubro —el nombre, tres montos y sus
+     acciones— va en dos columnas, con el nombre arriba. */
+  .resumen-de-rubro {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .resumen-de-rubro > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- Celular ------------------------------------------------------------- */
+@media (max-width: 700px) {
+  /* La barra lateral no ocupa lugar: queda escondida a la izquierda y la abre
+     el botón de tres rayas (`MenuEnCelular`), con los nombres a la vista. */
+  .boton-del-menu {
+    display: flex !important;
+  }
+
+  .telon-del-menu {
+    display: block !important;
+  }
+
+  .barra-lateral {
+    transform: translateX(-100%);
+    transition: transform 0.2s ease !important;
+    box-shadow: none !important;
+  }
+
+  .barra-lateral[data-abierta] {
+    transform: none;
+    width: 264px !important;
+    box-shadow: 4px 0 24px rgba(17, 17, 17, 0.12) !important;
+  }
+
+  /* Las filas del menú, más altas: se tocan con el dedo. */
+  .barra-lateral a,
+  .barra-lateral button {
+    padding-top: 13px !important;
+    padding-bottom: 13px !important;
+  }
+
+  /* El marco de cada pantalla deja de reservarle los 64px a la barra y usa
+     márgenes chicos; arriba queda lugar para el botón del menú. */
+  .marco-de-pantalla {
+    padding: 64px 16px 64px !important;
+  }
+
+  .marco-completo {
+    padding: 60px 8px 8px !important;
+  }
+
+  /* Las grillas de dos o más columnas anchas —un formulario a dos columnas,
+     tres tarjetas en fila— van en una sola columna. Las de columnas chicas
+     (un ícono, un número y un botón) quedan como están. */
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(2, 1fr)"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(3, 1fr)"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(4, 1fr)"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(3, minmax(0, 1fr))"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:1fr 1fr"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:180px 1fr"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:minmax(0, 1fr) minmax(0, 1fr)"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:minmax(0, 2fr) minmax(0, 1fr)"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(auto-fill, minmax(300px, 1fr))"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr))"],
+  .marco-de-pantalla:not(.marco-completo) [style*="grid-template-columns:repeat(3, 1fr)"] {
+    gap: 10px !important;
+  }
+
+  /* Las tarjetas y paneles (`components/ui.ts`: radio de 18px y 26px × 28px
+     de relleno) van más apretados, y los títulos grandes, un poco menos. */
+  .marco-de-pantalla:not(.marco-completo) [style*="border-radius:18px;padding:26px 28px"] {
+    padding: 16px 18px !important;
+  }
+
+  .marco-de-pantalla:not(.marco-completo) [style*="font-size:36px"],
+  .marco-de-pantalla:not(.marco-completo) [style*="font-size:40px"],
+  .marco-de-pantalla:not(.marco-completo) [style*="font-size:42px"] {
+    font-size: 28px !important;
+  }
+
+  /* Una tarjeta de un solo número (`ui.statCard` con su `ui.statNumber`)
+     va en una línea: lo que es a la izquierda y el número a la derecha. Así
+     las cuatro de arriba de cada pantalla no ocupan la pantalla entera. */
+  .marco-de-pantalla:not(.marco-completo) [style*="border-radius:18px;padding:26px 28px"]:has(> [style*="font-size:20px;font-weight:600"]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding: 14px 18px !important;
+  }
+
+  .marco-de-pantalla:not(.marco-completo) [style*="border-radius:18px;padding:26px 28px"] > [style*="font-size:20px;font-weight:600"] {
+    margin: 0 !important;
+    font-size: 18px !important;
+  }
+
+  .marco-de-pantalla:not(.marco-completo) input,
+  .marco-de-pantalla:not(.marco-completo) select,
+  .marco-de-pantalla:not(.marco-completo) textarea,
+  .marco-de-pantalla:not(.marco-completo) img {
+    max-width: 100%;
+  }
+
+  /* Los campos, con letra de 16px: con menos, el iPhone agranda la página al
+     tocarlos y no la vuelve a su tamaño. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

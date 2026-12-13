@@ -33,7 +33,8 @@ export type NombreIcono =
   | "salir"
   | "mas"
   | "tacho"
-  | "resumen";
+  | "resumen"
+  | "menu";
 
 export default function IconoObra({
   nombre,
@@ -212,6 +213,14 @@ const TRAZOS: Record<NombreIcono, React.ReactNode> = {
       <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5L14 3.5Z" />
       <path d="M14 3.5v5h5" />
       <path d="M8.5 12.5h7M8.5 16h5" />
+    </>
+  ),
+  // Tres rayas: abre el menú en el celular.
+  menu: (
+    <>
+      <path d="M4.5 7h15" />
+      <path d="M4.5 12h15" />
+      <path d="M4.5 17h15" />
     </>
   ),
   mas: (

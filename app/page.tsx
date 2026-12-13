@@ -49,7 +49,7 @@ export default async function Home({
   );
 
   return (
-    <main style={page}>
+    <main style={page} className="marco-de-pantalla">
       <AppSidebar activo="obras" />
 
       <header style={header}>

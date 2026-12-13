@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cerrarSesion } from "@/app/login/actions";
 import IconoObra, { type NombreIcono } from "@/components/IconoObra";
+import MenuEnCelular from "@/components/MenuEnCelular";
 import { SECCIONES } from "@/components/ObraHeader";
 import { ANCHO_SIDEBAR_CERRADO } from "@/lib/layout";
 
@@ -62,11 +63,19 @@ export default function ObraSidebar({
     ) ?? SECCIONES[0];
 
   return (
+    <>
+    <MenuEnCelular abierta={abierta} alCambiar={setAbierta} />
     <aside
       data-no-imprimir
+      className="barra-lateral"
+      data-abierta={abierta || undefined}
       style={abierta ? { ...rail, width: ANCHO_ABIERTO } : rail}
       onMouseEnter={() => setAbierta(true)}
       onMouseLeave={() => setAbierta(false)}
+      onClick={(e) => {
+        // En el celular, elegir un destino cierra el menú.
+        if ((e.target as HTMLElement).closest("a")) setAbierta(false);
+      }}
     >
       <Link href="/" style={filaChrome} title="Volver a obras">
         <IconoObra nombre="grid" />
@@ -131,6 +140,7 @@ export default function ObraSidebar({
         </button>
       </form>
     </aside>
+    </>
   );
 }
 

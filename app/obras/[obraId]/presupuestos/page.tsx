@@ -275,7 +275,7 @@ export default async function PresupuestosPage({
                           los números arranquen en la misma vertical en todos
                           los rubros. */}
                       <summary style={resumenTipo}>
-                        <span style={contenidoResumen}>
+                        <span style={contenidoResumen} className="resumen-de-rubro">
                           <span style={tituloTipo}>
                             {tipo}
                             <span style={cuentaCotizaciones}>

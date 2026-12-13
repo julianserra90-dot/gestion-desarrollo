@@ -638,7 +638,7 @@ function ListaGastos({
           {/* La tabla —con los desplegables de filtro en el encabezado— se
               queda siempre, aunque el filtro deje 0 resultados: si desaparece
               con la tabla, "Ninguno" no deja forma de volver a tildar nada. */}
-          <table style={ui.table}>
+          <table style={ui.table} className="tabla-de-gastos">
             <thead>
               {/* "Destino" y no "Proveedor / Contratista": es adónde fue la
                   plata, valga quien valga. El comprobante va en una sola

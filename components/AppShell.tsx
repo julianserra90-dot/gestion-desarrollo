@@ -41,6 +41,7 @@ export default function AppShell({
       {sidebar}
 
       <section
+        className={pantallaCompleta ? "marco-de-pantalla marco-completo" : "marco-de-pantalla"}
         style={{
           maxWidth: pantallaCompleta || aLoAncho ? "none" : "1480px",
           margin: "0 auto",

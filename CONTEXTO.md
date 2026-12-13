@@ -3977,6 +3977,36 @@ hecha tenía que verse en amarillo: ahí falta terminar algo.
   curso"; tildado el látex, verde y 25 % al instante con el servidor todavía
   guardando; destildado, quedó como estaba (sin marcas de látex en la base).
 
+### La app en la tablet y el celular: menú y pantallas (13/12/2026)
+Pedido del usuario: desde el celular "no es lo más cómodo visualmente". La
+página medía 678px en una pantalla de 375px y el teléfono la achicaba entera.
+- `app/celular.css` (importado en `app/layout.tsx`): las media queries, con
+  `!important` porque los estilos van inline. Muchas reglas reconocen un
+  estilo por cómo React lo escribe en el atributo (`[style*="…"]`), así se
+  ajusta todo lo que comparte un estilo de `components/ui.ts` sin tocar
+  pantalla por pantalla. Tres tamaños:
+  - ≤1024px: las tablas se corren de costado dentro de su lugar; la lista de
+    Gastos (`.tabla-de-gastos`) pasa a tarjetas —destino y monto arriba, el
+    detalle, y al pie fecha, rubro, tipo, comprobante y pago—, con los
+    filtros en una fila.
+  - ≤900px: lo que va en fila baja de línea cuando no entra; el formulario
+    con su resumen al costado, uno abajo del otro; Presupuestos
+    (`.resumen-de-rubro`) en dos columnas.
+  - ≤700px: la barra lateral se esconde y la abre un botón de tres rayas
+    (`MenuEnCelular`, en `ObraSidebar` y `AppSidebarRail`; tocar un destino
+    o afuera la cierra); márgenes chicos (`.marco-de-pantalla`, que pone
+    `AppShell` y la lista de obras); grillas anchas a una columna; tarjetas
+    de un número en una línea; títulos de 28px; campos de 16px (el iPhone
+    agranda la página con menos).
+- El editor de plantas y el 3D (`.marco-completo`) quedan afuera de las
+  reglas generales: tienen su propio armado. El 3D en el celular queda para
+  después.
+- Ojo: el servidor de prueba no tomaba los cambios de `globals.css` sin
+  reiniciarse; por eso las reglas viven en su propio archivo.
+- Probado: 27 pantallas en 375px y 23 en 768px sin pasarse del ancho; el
+  menú abre, navega y se cierra; los filtros de Gastos se abren; en 1366px
+  todo igual que antes.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
