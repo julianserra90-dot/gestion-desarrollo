@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import InputMonto from "@/components/InputMonto";
+import * as ui from "@/components/ui";
+import { formatM2, formatUSD } from "@/lib/format";
+import {
+  COLOR_DE_ESTADO,
+  ESTADOS_DE_UNIDAD,
+  precioCalculado,
+  TIPOS_DE_UNIDAD,
+  type DatosDeUnidad,
+  type EstadoDeUnidad,
+  type MedidaDeUnidad,
+  type TipoDeUnidad,
+} from "@/lib/unidades-funcionales";
+
+type Datos = Omit<DatosDeUnidad, "id"> & { id: string | null };
+
+export type FilaDeLaTabla = {
+  clave: string;
+  rotulo: string;
+  /** Null: ya no está en el plano. */
+  medida: MedidaDeUnidad | null;
+  datos: Datos;
+};
+
+type Comprador = { id: string; nombre: string; aportadoUsd: number; restaUsd: number; sinCompromiso: boolean };
+
+/**
+ * La tabla de las unidades: lo que mide cada una sale del plano y no se
+ * toca acá; el tipo, el precio, el estado y el comprador se cambian en la
+ * fila y se guardan solos.
+ */
+export default function TablaDeUnidades({
+  obraId,
+  obraSlug,
+  valorM2,
+  filas,
+  fuera,
+  compradores,
+  guardar,
+  borrar,
+}: {
+  obraId: string;
+  obraSlug: string;
+  valorM2: number | null;
+  filas: FilaDeLaTabla[];
+  fuera: FilaDeLaTabla[];
+  compradores: Comprador[];
+  guardar: (obraId: string, datos: Datos) => Promise<{ error?: string; id?: string }>;
+  borrar: (id: string) => Promise<{ error?: string }>;
+}) {
+  const router = useRouter();
+  const [ocupado, iniciar] = useTransition();
+  const [error, setError] = useState("");
+  // Lo cambiado en esta visita, por clave, para verlo enseguida.
+  const [cambios, setCambios] = useState<Record<string, Datos>>({});
+  // El precio mientras se escribe: se guarda al salir del campo.
+  const [precios, setPrecios] = useState<Record<string, string>>({});
+
+  const datosDe = (f: FilaDeLaTabla) => cambios[f.clave] ?? f.datos;
+
+  const cambiar = (f: FilaDeLaTabla, parte: Partial<Datos>) => {
+    const antes = datosDe(f);
+    const nuevos = { ...antes, ...parte };
+    // Con comprador, una unidad disponible pasa a vendida: es lo que pasó.
+    if (parte.compradorId && nuevos.estado === "Disponible") nuevos.estado = "Vendida";
+    setCambios((c) => ({ ...c, [f.clave]: nuevos }));
+    iniciar(async () => {
+      const r = await guardar(obraId, nuevos);
+      if (r.error) {
+        setError(r.error);
+        setCambios((c) => ({ ...c, [f.clave]: antes }));
+        return;
+      }
+      setError("");
+      if (r.id) setCambios((c) => ({ ...c, [f.clave]: { ...nuevos, id: r.id! } }));
+      router.refresh();
+    });
+  };
+
+  const guardarPrecio = (f: FilaDeLaTabla) => {
+    const texto = precios[f.clave];
+    if (texto === undefined) return;
+    setPrecios((p) => {
+      const resto = { ...p };
+      delete resto[f.clave];
+      return resto;
+    });
+    const precioUsd = texto.trim() === "" ? null : Number(texto);
+    if (precioUsd !== datosDe(f).precioUsd) cambiar(f, { precioUsd });
+  };
+
+  const quitar = (f: FilaDeLaTabla) => {
+    const id = datosDe(f).id;
+    if (!id) return;
+    iniciar(async () => {
+      const r = await borrar(id);
+      if (r.error) return setError(r.error);
+      setError("");
+      router.refresh();
+    });
+  };
+
+  const renglon = (f: FilaDeLaTabla) => {
+    const d = datosDe(f);
+    const calculado = precioCalculado(f.medida, valorM2);
+    const comprador = compradores.find((c) => c.id === d.compradorId) ?? null;
+    return (
+      <tr key={f.clave}>
+        <td style={{ ...ui.td, fontWeight: 600, whiteSpace: "nowrap" }}>{f.rotulo}</td>
+        <td style={celdaCampo}>
+          <select
+            value={d.tipo}
+            onChange={(e) => cambiar(f, { tipo: e.target.value as TipoDeUnidad })}
+            aria-label={`Qué es ${f.rotulo}`}
+            style={campo}
+          >
+            {TIPOS_DE_UNIDAD.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </td>
+        {f.medida ? (
+          <>
+            <td style={ui.tdRight}>{m2(f.medida.cubierta.area)}</td>
+            <td style={ui.tdRight}>{m2(f.medida.semicubierta.area)}</td>
+            <td style={ui.tdRight}>{m2(f.medida.descubierta.area)}</td>
+            <td style={{ ...ui.tdRight, fontWeight: 600 }}>{formatM2(f.medida.venta)}</td>
+          </>
+        ) : (
+          <td colSpan={4} style={{ ...ui.td, ...apagado, textAlign: "center" }}>
+            ya no está en el plano
+          </td>
+        )}
+        <td style={celdaCampo} onBlur={() => guardarPrecio(f)}>
+          <InputMonto
+            value={precios[f.clave] ?? (d.precioUsd === null ? "" : String(d.precioUsd))}
+            onChange={(limpio) => setPrecios((p) => ({ ...p, [f.clave]: limpio }))}
+            placeholder={calculado === null ? "—" : new Intl.NumberFormat("es-AR").format(calculado)}
+            style={{ ...campo, width: "120px", textAlign: "right" }}
+          />
+        </td>
+        <td style={celdaCampo}>
+          <span style={{ ...punto, background: COLOR_DE_ESTADO[d.estado] }} />
+          <select
+            value={d.estado}
+            onChange={(e) => cambiar(f, { estado: e.target.value as EstadoDeUnidad })}
+            aria-label={`Estado de ${f.rotulo}`}
+            style={{ ...campo, color: COLOR_DE_ESTADO[d.estado], fontWeight: 600 }}
+          >
+            {ESTADOS_DE_UNIDAD.map((e) => (
+              <option key={e}>{e}</option>
+            ))}
+          </select>
+        </td>
+        <td style={celdaCampo}>
+          <select
+            value={d.compradorId ?? ""}
+            onChange={(e) => cambiar(f, { compradorId: e.target.value || null })}
+            aria-label={`Comprador de ${f.rotulo}`}
+            style={{ ...campo, maxWidth: "190px" }}
+          >
+            <option value="">—</option>
+            {compradores.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td style={ui.tdRight}>
+          {comprador ? (
+            <Link href={`/obras/${obraSlug}/inversores/${comprador.id}`} style={enlace}>
+              {formatUSD(comprador.aportadoUsd)}
+              {!comprador.sinCompromiso && comprador.restaUsd > 0 && (
+                <span style={{ ...apagado, display: "block" }}>resta {formatUSD(comprador.restaUsd)}</span>
+              )}
+            </Link>
+          ) : (
+            <span style={apagado}>—</span>
+          )}
+        </td>
+        <td style={{ ...ui.td, width: "28px" }}>
+          {!f.medida && (
+            <button
+              type="button"
+              onClick={() => quitar(f)}
+              disabled={ocupado}
+              title="Borrar lo cargado de esta unidad"
+              aria-label={`Borrar ${f.rotulo}`}
+              style={botonBorrar}
+            >
+              ×
+            </button>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
+  const encabezado = (
+    <thead>
+      <tr>
+        <th style={ui.th}>Unidad</th>
+        <th style={{ ...ui.th, ...centrado }}>Tipo</th>
+        <th style={ui.thRight}>Cubierta</th>
+        <th style={ui.thRight}>Semicub.</th>
+        <th style={ui.thRight}>Descub.</th>
+        <th style={ui.thRight}>Venta</th>
+        <th style={{ ...ui.th, ...centrado }}>Precio US$</th>
+        <th style={{ ...ui.th, ...centrado }}>Estado</th>
+        <th style={{ ...ui.th, ...centrado }}>Comprador</th>
+        <th style={ui.thRight}>Cobrado</th>
+        <th style={ui.th}></th>
+      </tr>
+    </thead>
+  );
+
+  return (
+    <>
+      {error && <p style={textoError}>{error}</p>}
+      <section style={{ ...ui.panel, overflowX: "auto" }}>
+        {filas.length === 0 ? (
+          <p style={ui.vacio}>
+            Todavía no hay unidades. En Plantas, modo Venta, cada superficie dice de qué unidad es.
+          </p>
+        ) : (
+          <table style={ui.table}>
+            {encabezado}
+            <tbody>{filas.map(renglon)}</tbody>
+          </table>
+        )}
+      </section>
+
+      {fuera.length > 0 && (
+        <>
+          <h3 style={{ ...ui.sectionTitle, marginTop: "24px" }}>Ya no están en el plano</h3>
+          <section style={{ ...ui.panel, overflowX: "auto" }}>
+            <table style={ui.table}>
+              {encabezado}
+              <tbody>{fuera.map(renglon)}</tbody>
+            </table>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Los m², sin nada en cero: una cochera no tiene semicubierta. */
+function m2(valor: number) {
+  return valor > 0.005 ? formatM2(valor) : <span style={apagado}>—</span>;
+}
+
+const centrado = { textAlign: "center" as const };
+
+const celdaCampo = { ...ui.td, padding: "6px", textAlign: "center" as const, whiteSpace: "nowrap" as const };
+
+const campo = {
+  ...ui.input,
+  padding: "6px 8px",
+  fontSize: "13px",
+  width: "auto",
+};
+
+const punto = {
+  display: "inline-block",
+  width: "8px",
+  height: "8px",
+  borderRadius: "50%",
+  marginRight: "6px",
+  verticalAlign: "middle",
+};
+
+const apagado = { color: "#999999", fontSize: "12px" };
+
+const enlace = { color: "inherit", textDecoration: "none" };
+
+const botonBorrar = {
+  background: "none",
+  border: "none",
+  color: "#999999",
+  fontSize: "16px",
+  cursor: "pointer",
+};
+
+const textoError = { color: ui.ROJO, fontSize: "14px", margin: "0 0 12px" };

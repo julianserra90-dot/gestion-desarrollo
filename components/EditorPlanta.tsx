@@ -190,6 +190,7 @@ import {
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import {
+  claveDeUnidad,
   medirSuperficies,
   TIPOS_DE_SUPERFICIE,
   type PorcentajesDeVenta,
@@ -828,10 +829,11 @@ export default function EditorPlanta({
     fondo: null,
     capas: [],
   });
-  /** Con qué sale la próxima superficie de venta: su tipo y, si se escribe, su nombre. */
-  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string }>({
+  /** Con qué sale la próxima superficie de venta: su tipo, su unidad y, si se escribe, su nombre. */
+  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string; unidad: string }>({
     tipo: "cubierta",
     nombre: "",
+    unidad: "",
   });
   /** Si ya se avisó, en esta visita, que lo marcado reemplaza lo cargado a mano. */
   const yaAvisoManual = useRef(false);
@@ -1644,11 +1646,19 @@ export default function EditorPlanta({
         ...dibujo,
         superficies: [
           ...dibujo.superficies,
-          { id, nombre: moldeDeSuperficie.nombre.trim(), tipo: moldeDeSuperficie.tipo, puntos, porcentaje: null },
+          {
+            id,
+            nombre: moldeDeSuperficie.nombre.trim(),
+            unidad: moldeDeSuperficie.unidad.trim(),
+            tipo: moldeDeSuperficie.tipo,
+            puntos,
+            porcentaje: null,
+          },
         ],
       },
     });
-    // El nombre era de ésta; el tipo sigue: se marcan varias iguales seguidas.
+    // El nombre era de ésta; el tipo y la unidad siguen: se marcan seguidas
+    // las de una misma unidad —el depto y su balcón—.
     setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: "" });
     setEnCurso([]);
     elegir({ tipo: "superficie", id });
@@ -4359,6 +4369,19 @@ export default function EditorPlanta({
   const medidaDeLaSuperficie = superficieElegida
     ? medidasDeVenta?.superficies.find((m) => m.id === superficieElegida.id) ?? null
     : null;
+  /** Las unidades ya escritas en esta planta, para elegir sin tipear. */
+  const unidadesDeLaPlanta = [
+    ...new Map(
+      dibujo.superficies.filter((s) => s.unidad.trim()).map((s) => [claveDeUnidad(s.unidad), s.unidad.trim()])
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  /** Lo que se vende de la unidad de la superficie elegida, en un piso. */
+  const ventaDeSuUnidad =
+    superficieElegida && superficieElegida.unidad.trim() && medidasDeVenta
+      ? dibujo.superficies
+          .filter((s) => claveDeUnidad(s.unidad) === claveDeUnidad(superficieElegida.unidad))
+          .reduce((t, s) => t + (medidasDeVenta.superficies.find((m) => m.id === s.id)?.venta ?? 0), 0)
+      : null;
   /** Cuántos pisos son esta planta: lo que multiplica lo que se vende. */
   const pisosDeVenta =
     pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Math.max(1, Number(repeticiones) || 1);
@@ -6328,7 +6351,9 @@ export default function EditorPlanta({
                       paintOrder="stroke"
                       style={{ pointerEvents: "none" }}
                     >
-                      {s.nombre || NOMBRE_DE_TIPO[s.tipo]}
+                      {s.unidad.trim()
+                        ? `${s.unidad.trim()} · ${s.nombre || NOMBRE_DE_TIPO[s.tipo]}`
+                        : s.nombre || NOMBRE_DE_TIPO[s.tipo]}
                       {medida && (
                         <tspan x={centro.x} dy={14 * u} fontWeight={400}>
                           {`${formatM2(medida.area)} · ${formatPorcentaje(medida.porcentaje)}`}
@@ -7974,6 +7999,14 @@ export default function EditorPlanta({
               </section>
             )}
 
+            {modo === "venta" && (
+              <datalist id="unidades-de-la-planta">
+                {unidadesDeLaPlanta.map((u) => (
+                  <option key={u} value={u} />
+                ))}
+              </datalist>
+            )}
+
             {herramienta === "superficie" && !superficieElegida && (
               <section style={bloqueDePanel}>
                 <Encabezado
@@ -7990,6 +8023,17 @@ export default function EditorPlanta({
                       placeholder="Depto 1A"
                       onChange={(e) => setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: e.target.value })}
                       aria-label="Nombre de la superficie"
+                      style={textoEnPastilla}
+                    />
+                  </Fila>
+                  <Fila icono="ambiente" nombre="Unidad">
+                    <input
+                      type="text"
+                      value={moldeDeSuperficie.unidad}
+                      placeholder="Común"
+                      list="unidades-de-la-planta"
+                      onChange={(e) => setMoldeDeSuperficie({ ...moldeDeSuperficie, unidad: e.target.value })}
+                      aria-label="Unidad de la superficie"
                       style={textoEnPastilla}
                     />
                   </Fila>
@@ -8025,6 +8069,18 @@ export default function EditorPlanta({
                       style={textoEnPastilla}
                     />
                   </Fila>
+                  <Fila icono="ambiente" nombre="Unidad">
+                    <input
+                      type="text"
+                      value={superficieElegida.unidad}
+                      placeholder="Común"
+                      list="unidades-de-la-planta"
+                      onChange={(e) => cambiarSuperficie(superficieElegida.id, { unidad: e.target.value }, false)}
+                      onBlur={(e) => cambiarSuperficie(superficieElegida.id, { unidad: e.target.value.trim() })}
+                      aria-label="Unidad de la superficie"
+                      style={textoEnPastilla}
+                    />
+                  </Fila>
                   <Fila icono="tipo" nombre="Tipo">
                     <Desplegable
                       valor={superficieElegida.tipo}
@@ -8054,6 +8110,9 @@ export default function EditorPlanta({
                       { valor: formatM2(medidaDeLaSuperficie.area), nombre: "entera" },
                       { valor: formatPorcentaje(medidaDeLaSuperficie.porcentaje), nombre: "se vende" },
                       { valor: formatM2(medidaDeLaSuperficie.venta), nombre: "de venta" },
+                      ...(ventaDeSuUnidad !== null
+                        ? [{ valor: formatM2(ventaDeSuUnidad), nombre: "su unidad" }]
+                        : []),
                     ]}
                   />
                 )}

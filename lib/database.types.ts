@@ -2826,6 +2826,53 @@ export type Database = {
           },
         ]
       }
+      unidades: {
+        Row: {
+          comprador_id: string | null
+          creado_en: string
+          estado: string
+          id: string
+          nombre: string
+          obra_id: string
+          observaciones: string | null
+          piso: number | null
+          precio_usd: number | null
+          tipo: string
+        }
+        Insert: {
+          comprador_id?: string | null
+          creado_en?: string
+          estado?: string
+          id?: string
+          nombre: string
+          obra_id: string
+          observaciones?: string | null
+          piso?: number | null
+          precio_usd?: number | null
+          tipo?: string
+        }
+        Update: {
+          comprador_id?: string | null
+          creado_en?: string
+          estado?: string
+          id?: string
+          nombre?: string
+          obra_id?: string
+          observaciones?: string | null
+          piso?: number | null
+          precio_usd?: number | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unidades_comprador_id_fkey"
+            columns: ["comprador_id"]
+            isOneToOne: false
+            referencedRelation: "inversores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       obra_balance: {

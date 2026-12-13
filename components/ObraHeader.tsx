@@ -36,6 +36,9 @@ export const SECCIONES: (Solapa & { hijas?: Solapa[] })[] = [
       // Al lado de Ingresos porque es su otra mitad: Ingresos dice qué entró,
       // Inversores dice cuánto falta que entre.
       { key: "inversores", label: "Inversores", path: "/inversores" },
+      // Lo que se vende: cada unidad sale del plano, y su comprador es una
+      // ficha de Inversores.
+      { key: "unidades", label: "Unidades", path: "/unidades" },
       { key: "flujo", label: "Flujo", path: "/flujo" },
       { key: "lote", label: "Lote", path: "/lote" },
       { key: "dolares", label: "Dólares", path: "/dolares" },

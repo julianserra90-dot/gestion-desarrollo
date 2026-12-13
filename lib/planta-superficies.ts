@@ -35,6 +35,14 @@ export type Superficie = {
   id: string;
   /** Lo que es: "Depto 1A", "Balcón", "Hall". "" sin nombre. */
   nombre: string;
+  /**
+   * De qué unidad funcional es: "A", "Cochera 3". El depto y su balcón
+   * llevan la misma, y la unidad los suma. "" es de nadie —el hall, la
+   * circulación—: suma a la obra y no a una unidad. En una planta tipo, la
+   * "A" es una unidad por cada piso que la repite (pedido del usuario,
+   * 13/12/2026: las unidades salen del plano).
+   */
+  unidad: string;
   tipo: TipoDeSuperficie;
   /** El contorno, sin repetir el primer punto al final. */
   puntos: Punto[];
@@ -67,6 +75,11 @@ export function porcentajesDeLaObra(o: {
     semicubierta: uno(o.venta_pct_semicubierta, PORCENTAJES_INICIALES.semicubierta),
     descubierta: uno(o.venta_pct_descubierta, PORCENTAJES_INICIALES.descubierta),
   };
+}
+
+/** Cómo se reconoce una unidad: "A", " a" y "A " son la misma. */
+export function claveDeUnidad(unidad: string): string {
+  return unidad.trim().toLocaleLowerCase("es");
 }
 
 /** A cuánto se vende una superficie: el suyo, o el de su tipo. */
@@ -190,6 +203,7 @@ export function leerSuperficies(valor: unknown): Superficie[] {
       {
         id: r.id,
         nombre: typeof r.nombre === "string" ? r.nombre : "",
+        unidad: typeof r.unidad === "string" ? r.unidad : "",
         tipo: TIPOS_DE_SUPERFICIE.find((t) => t.valor === r.tipo)?.valor ?? "cubierta",
         puntos,
         porcentaje:

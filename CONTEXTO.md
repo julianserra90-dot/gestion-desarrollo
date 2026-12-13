@@ -4853,3 +4853,46 @@ Pedido del usuario: ordenar a mano las tareas del catálogo de un rubro.
   pantalla y el cómputo.
 - Probado: bajar "Artefacto de iluminación" y volver a subirlo; el orden
   quedó como estaba.
+
+### Unidades funcionales que salen del plano (13/12/2026)
+Pedido del usuario: la app apunta a administrar desarrollos en CABA y provincia
+"tipo BIM, que todo esté vinculado"; lo primero que eligió fue las unidades
+funcionales. Propuesta aceptada: las unidades salen de las superficies de
+venta de las plantas; lo que el plano no sabe se carga en una tabla.
+- **En el plano**: cada superficie de venta tiene `unidad` ("A", "Cochera 3";
+  vacío = común, suma a la obra y no a una unidad). El depto y su balcón llevan
+  la misma. La unidad del molde sigue después de cerrar una superficie, para
+  marcar seguidas las de un depto. Se reconoce sin mayúsculas ni espacios
+  (`claveDeUnidad`). El rótulo del plano dice "A · Cubierta" y el panel suma
+  "su unidad".
+- **Por piso** (`lib/unidades-funcionales.ts`, `unidadesDelPlano`): la "A" de
+  una planta tipo es una unidad por cada piso de la definición que usa esa
+  planta (1.º A … 4.º A). Una planta fuera de la definición se toma por sus
+  pisos iguales, sin piso: "A (1)", "A (2)", al final de la lista. Lo que mide
+  cada una es la suma de sus superficies, por tipo, y la de venta con sus
+  porcentajes. Los m² no se guardan: se calculan de los dibujos.
+- **La tabla `unidades`** (migración `20261214100000_unidades_funcionales`,
+  **falta `db push`**): una fila por unidad que se tocó, reconocida por piso
+  y nombre (índice único sin mayúsculas). Tipo (Departamento, Cochera, Local,
+  Oficina, Baulera, Otro; la primera vez se adivina por el nombre), estado
+  (Disponible, Reservada, Vendida, No a la venta), `precio_usd` (null = m² de
+  venta × `valor_venta_m2_usd` de la obra), `comprador_id` → la ficha de
+  Inversores (tipo Comprador; `on delete set null`) y observaciones. Lee
+  quien ve la obra, escribe el administrador, como los inversores.
+- **Pantalla Unidades** (Economía, al lado de Inversores): tarjetas Vendidas
+  (x de n, m² de venta), Vendido, Cobrado de lo vendido (lo aportado por los
+  compradores de las vendidas) y Por vender (disponibles y reservadas). Cada
+  fila se cambia en el lugar y se guarda sola (`guardarUnidad`); el precio, al
+  salir del campo, y vacío vuelve al calculado (que se ve de placeholder).
+  Elegir comprador en una disponible la pasa a vendida. Lo cobrado de la fila
+  es lo de la ficha del comprador (con lo que resta), y lleva a ella.
+- Si una unidad desaparece del plano (se borró o se renombró su superficie),
+  su fila no se pierde: va a "Ya no están en el plano", con × para borrarla.
+- Pozo: `lib/unidades.ts` ya existía (las unidades de medida del catálogo de
+  materiales); por eso éstas viven en `unidades-funcionales.ts`.
+- Pendiente: pintar en el 3D cada unidad por su estado. Las piezas del 3D se
+  funden por planta y se copian por piso, así que hace falta armar las
+  láminas de venta piso por piso.
+- Probado: el armado por piso con datos de ejemplo (el balcón al 50 % suma a
+  su depto, el hall no es de nadie), el campo Unidad en el editor sin guardar
+  y la tabla con filas de ejemplo en una página temporal ya borrada.

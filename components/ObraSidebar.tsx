@@ -15,6 +15,7 @@ const ICONOS: Record<string, NombreIcono> = {
   gastos: "gastos",
   ingresos: "ingresos",
   inversores: "inversores",
+  unidades: "plantas",
   flujo: "flujo",
   lote: "lote",
   dolares: "dolares",
