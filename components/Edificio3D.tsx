@@ -100,7 +100,15 @@ export default function Edificio3D({
   pinturas = SIN_PINTURAS,
   pintar,
   aMano = SIN_CARGAS,
+  unidadesEnVenta = SIN_UNIDADES,
 }: {
+  /**
+   * La unidad de cada superficie de venta en cada piso, por
+   * "planta|piso|objeto": cómo se llama ("1.º A"), su estado y su color. La
+   * lámina se pinta del color del estado y la ficha lo dice (pedido del
+   * usuario, 13/12/2026: ver en el edificio qué está vendido).
+   */
+  unidadesEnVenta?: Record<string, { rotulo: string; estado: string; color: string }>;
   /**
    * Lo cargado a mano de cada tarea en la solapa de Avances, en su unidad, por
    * piso ("" sin piso). En cada piso, lo hecho es el mayor de eso y lo marcado
@@ -995,7 +1003,16 @@ export default function Edificio3D({
       /** No es del rubro mirado: se ve de refilón y no se toca. */
       insinuada: boolean;
     };
-    const plantas = new Map<string, { piezas: Pieza[]; aristas: THREE.LineSegments[] }>();
+    /** Una lámina de venta de una unidad, sin fundir. */
+    type Lamina = { clase: ClaseDeSolido; objeto: string; geometria: THREE.BufferGeometry };
+    /** Las superficies que son de alguna unidad, por "planta|objeto". */
+    const conUnidad = new Set(
+      Object.keys(unidadesEnVenta).map((clave) => {
+        const [planta, , objeto] = clave.split("|");
+        return `${planta}|${objeto}`;
+      })
+    );
+    const plantas = new Map<string, { piezas: Pieza[]; aristas: THREE.LineSegments[]; laminas: Lamina[] }>();
     for (const [id, modelo] of Object.entries(modelos)) {
       const porGrupo = new Map<
         string,
@@ -1008,9 +1025,16 @@ export default function Edificio3D({
           objetos: string[];
         }
       >();
+      const laminas: Lamina[] = [];
       for (const solido of modelo.solidos) {
         if (!visibles(solido.clase)) continue;
         const insinuada = hayRubro && !esDelRubro(modelo, solido);
+        // Una lámina de una unidad va aparte: cada piso la pinta del estado
+        // que tiene ahí —1.º A vendida, 2.º A disponible—.
+        if (!insinuada && CLASES_DE_VENTA.has(solido.clase) && conUnidad.has(`${id}|${solido.objeto}`)) {
+          laminas.push({ clase: solido.clase, objeto: solido.objeto, geometria: geometriaDe(solido) });
+          continue;
+        }
         /** La última pintura que lleva —la que queda a la vista—; una subtarea
          *  (el enduido) sólo si va sola. */
         const colorDeCielorraso = (tareas: string[]) => {
@@ -1086,7 +1110,8 @@ export default function Edificio3D({
         descartables.push(geometria);
         aristas.push(new THREE.LineSegments(geometria, filo));
       }
-      plantas.set(id, { piezas, aristas });
+      for (const l of laminas) descartables.push(l.geometria);
+      plantas.set(id, { piezas, aristas, laminas });
     }
 
     // Y se repite en cada piso que la tiene, a su cota.
@@ -1252,6 +1277,35 @@ export default function Edificio3D({
         mallas.push(copia);
       }
       for (const lineas of planta.aristas) nivel.add(lineas.clone());
+      // Las láminas de las unidades, del color del estado de cada una en
+      // este piso: una malla por color.
+      const porColor = new Map<string, { clase: ClaseDeSolido; geometrias: THREE.BufferGeometry[]; objetos: string[] }>();
+      for (const l of planta.laminas) {
+        const color = unidadesEnVenta[`${piso.planta}|${piso.numero}|${l.objeto}`]?.color ?? ASPECTO[l.clase].color;
+        const grupo = porColor.get(color) ?? { clase: l.clase, geometrias: [], objetos: [] };
+        grupo.geometrias.push(l.geometria);
+        grupo.objetos.push(l.objeto);
+        porColor.set(color, grupo);
+      }
+      for (const [color, { clase, geometrias, objetos }] of porColor) {
+        const hasta: number[] = [];
+        let triangulos = 0;
+        for (const g of geometrias) {
+          triangulos += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+          hasta.push(triangulos);
+        }
+        const fundida = mergeGeometries(geometrias);
+        if (!fundida) continue;
+        descartables.push(fundida);
+        const malla = new THREE.Mesh(fundida, materialDe(clase, color));
+        const datos: DatosDeMalla = { planta: piso.planta, piso: piso.numero, clase, objetos, hasta };
+        malla.userData = datos;
+        nivel.add(malla);
+        mallas.push(malla);
+        const bordes = new THREE.EdgesGeometry(fundida, 25);
+        descartables.push(bordes);
+        nivel.add(new THREE.LineSegments(bordes, filo));
+      }
       edificio.add(nivel);
     }
     // El rayo las necesita con su lugar ya calculado.
@@ -1335,6 +1389,7 @@ export default function Edificio3D({
     aManoDeLaTarea,
     unidadEnAvance,
     conNiveles,
+    unidadesEnVenta,
   ]);
 
   // ---- Lo elegido, resaltado ----------------------------------------------
@@ -1411,13 +1466,21 @@ export default function Edificio3D({
    * lo que la cosa **es** y se muestra siempre.
    */
   const delRubroMirado = new Set(tareasDelRubro ? tareasDelRubro.split(",") : []);
-  const renglonesDeLaFicha = (ficha?.renglones ?? []).flatMap(
-    ([que, cuanto, partes]): [string, string][] => {
+  /** La unidad de la superficie de venta elegida, en su piso. */
+  const unidadElegida = elegido ? unidadesEnVenta[`${elegido.planta}|${elegido.piso}|${elegido.objeto}`] : undefined;
+  const renglonesDeLaFicha = [
+    ...(unidadElegida
+      ? ([
+          ["Unidad", unidadElegida.rotulo],
+          ["Estado", unidadElegida.estado],
+        ] as [string, string][])
+      : []),
+    ...(ficha?.renglones ?? []).flatMap(([que, cuanto, partes]): [string, string][] => {
       if (delRubroMirado.size === 0 || !partes) return [[que, cuanto]];
       const suyas = partes.filter((p) => p.tarea !== null && delRubroMirado.has(p.tarea));
       return suyas.length > 0 ? [[que, suyas.map((p) => p.texto).join(" + ")]] : [];
-    }
-  );
+    }),
+  ];
   const camposDeLaFicha = (ficha?.campos ?? []).filter(
     (c) =>
       delRubroMirado.size === 0 || !c.tareas || c.tareas.some((id) => delRubroMirado.has(id))
@@ -2201,6 +2264,9 @@ function Menu({
  */
 /** Sin cargas a mano: siempre el mismo objeto. */
 const SIN_CARGAS: Record<string, Record<string, number>> = {};
+const SIN_UNIDADES: Record<string, { rotulo: string; estado: string; color: string }> = {};
+/** Las clases de las láminas de venta. */
+const CLASES_DE_VENTA = new Set<ClaseDeSolido>(["ventaCubierta", "ventaSemicubierta", "ventaDescubierta"]);
 const SIN_MARCAS: MarcaDeAvance[] = [];
 
 /** Qué marca es: una tarea en una cosa de una planta, en un piso. */

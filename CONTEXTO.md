@@ -4890,9 +4890,18 @@ venta de las plantas; lo que el plano no sabe se carga en una tabla.
   su fila no se pierde: va a "Ya no están en el plano", con × para borrarla.
 - Pozo: `lib/unidades.ts` ya existía (las unidades de medida del catálogo de
   materiales); por eso éstas viven en `unidades-funcionales.ts`.
-- Pendiente: pintar en el 3D cada unidad por su estado. Las piezas del 3D se
-  funden por planta y se copian por piso, así que hace falta armar las
-  láminas de venta piso por piso.
+- **En el 3D, cada unidad por su estado** (pedido del usuario, mismo día):
+  la página arma `unidadesEnVenta` ("planta|piso|superficie:id" → rótulo,
+  estado y color de `COLOR_DE_ESTADO`) y `Edificio3D` aparta las láminas de
+  venta que son de una unidad: no se funden con el resto de la planta, y en
+  cada piso se agrupan por el color del estado que tienen ahí (1.º A roja
+  vendida, 2.º A naranja reservada). Las comunes siguen del color de su tipo.
+  La ficha de la lámina suma "Unidad" y "Estado" del piso tocado. Se ven con
+  la capa "Superficies de venta", que sigue apagada de entrada; un cielorraso
+  suspendido las tapa desde arriba.
 - Probado: el armado por piso con datos de ejemplo (el balcón al 50 % suma a
   su depto, el hall no es de nadie), el campo Unidad en el editor sin guardar
-  y la tabla con filas de ejemplo en una página temporal ya borrada.
+  y la tabla con filas de ejemplo en una página temporal ya borrada. El 3D,
+  con una unidad de ejemplo metida un rato en la página: roja y "Vendida" en
+  el 1.º piso, naranja y "Reservada" en el 2.º. Guardar una unidad en la base
+  todavía no se probó: Andonaegui no tiene superficies con unidad.
