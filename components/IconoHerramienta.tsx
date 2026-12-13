@@ -27,6 +27,8 @@ export type NombreHerramienta =
   | "losa"
   | "boca"
   | "centro"
+  | "debiles"
+  | "tablero"
   | "superficie"
   | "deshacer"
   | "encuadrar"
@@ -186,6 +188,20 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="7" />
       <path d="M7 7l10 10M17 7L7 17" />
+    </>
+  ),
+  // Las corrientes débiles: la campanilla del timbre.
+  debiles: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  // El gabinete del tablero con su fila de térmicas.
+  tablero: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M4 10h16M4 15h16M8 10v5M11 10v5M14 10v5M17 10v5" />
     </>
   ),
   deshacer: (

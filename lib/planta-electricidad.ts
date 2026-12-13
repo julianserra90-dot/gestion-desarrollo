@@ -72,26 +72,38 @@ export const ALTURA_INICIAL = 0.3;
  * "caja" es la boca sin símbolo: una caja o un chicote que todavía no se sabe
  * qué va a ser, y la que tienen las bocas en muro dibujadas antes de los
  * símbolos.
+ *
+ * `sistema` dice de qué instalación es, y con eso con qué herramienta se pone
+ * y de qué color se dibuja (pedido del usuario, 13/12/2026): la de fuerza y
+ * luz con Caja en muro y Centro; las corrientes débiles —portero, timbre,
+ * campanilla, TV, datos—, en verde, con la suya, en el muro o en el
+ * cielorraso; los tableros, en rojo, con la suya.
  */
 export const SIMBOLOS = [
-  { valor: "tug", nombre: "Toma de uso general · 10 A", corto: "TUG", donde: ["muro"], altura: 0.3, claves: /toma(?!.*(especial|20))|tomacorriente(?!.*(especial|20))/i },
-  { valor: "tue", nombre: "Toma de uso especial · 20 A", corto: "TUE", donde: ["muro"], altura: 0.3, claves: /especial|20 ?a/i },
-  { valor: "llave", nombre: "Llave de 1 efecto", corto: "1 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(1|un|simple)\b/i },
-  { valor: "llave2", nombre: "Llave de 2 efectos", corto: "2 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(2|dos|doble)\b/i },
-  { valor: "llave3", nombre: "Llave de 3 efectos", corto: "3 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(3|tres|triple)\b/i },
-  { valor: "combinacion", nombre: "Llave de combinación", corto: "Comb.", donde: ["muro"], altura: 1.1, claves: /combinaci/i },
-  { valor: "sensor", nombre: "Sensor de movimiento", corto: "Sensor", donde: ["muro", "techo"], altura: 2.2, claves: /sensor/i },
-  { valor: "aplique", nombre: "Boca de iluminación de pared", corto: "Aplique", donde: ["muro"], altura: 2.2, claves: /aplique|ilumin.*pared/i },
-  { valor: "techo", nombre: "Boca de iluminación de techo", corto: "Techo", donde: ["techo"], altura: 0, claves: /centro|ilumin.*techo/i },
-  { valor: "piso", nombre: "Boca de iluminación de piso", corto: "Piso", donde: ["techo"], altura: 0, claves: /ilumin.*piso|embutid.*piso/i },
-  { valor: "led", nombre: "Iluminación LED", corto: "LED", donde: ["techo"], altura: 0, claves: /led/i },
-  { valor: "pulsador", nombre: "Pulsador", corto: "Puls.", donde: ["muro"], altura: 1.2, claves: /pulsador/i },
-  { valor: "campanilla", nombre: "Campanilla", corto: "Timbre", donde: ["muro"], altura: 1.2, claves: /campanilla|timbre/i },
-  { valor: "extractor", nombre: "Extractor de baño", corto: "Extr.", donde: ["muro", "techo"], altura: 2.2, claves: /extractor/i },
-  { valor: "tablero", nombre: "Tablero seccional", corto: "TS", donde: ["muro"], altura: 1.4, claves: /tablero/i },
-  { valor: "caja", nombre: "Caja o chicote", corto: "Caja", donde: ["muro"], altura: ALTURA_INICIAL, claves: /chicote/i },
+  { valor: "tug", sistema: "fuerza", nombre: "Toma de uso general · 10 A", corto: "TUG", donde: ["muro"], altura: 0.3, claves: /toma(?!.*(especial|20|tv|datos))|tomacorriente(?!.*(especial|20))/i },
+  { valor: "tue", sistema: "fuerza", nombre: "Toma de uso especial · 20 A", corto: "TUE", donde: ["muro"], altura: 0.3, claves: /especial|20 ?a/i },
+  { valor: "llave", sistema: "fuerza", nombre: "Llave de 1 efecto", corto: "1 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(1|un|simple)\b/i },
+  { valor: "llave2", sistema: "fuerza", nombre: "Llave de 2 efectos", corto: "2 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(2|dos|doble)\b/i },
+  { valor: "llave3", sistema: "fuerza", nombre: "Llave de 3 efectos", corto: "3 ef.", donde: ["muro"], altura: 1.1, claves: /(llave|tecla|interruptor|punto).*\b(3|tres|triple)\b/i },
+  { valor: "combinacion", sistema: "fuerza", nombre: "Llave de combinación", corto: "Comb.", donde: ["muro"], altura: 1.1, claves: /combinaci/i },
+  { valor: "sensor", sistema: "fuerza", nombre: "Sensor de movimiento", corto: "Sensor", donde: ["muro", "techo"], altura: 2.2, claves: /sensor/i },
+  { valor: "aplique", sistema: "fuerza", nombre: "Boca de iluminación de pared", corto: "Aplique", donde: ["muro"], altura: 2.2, claves: /aplique|ilumin.*pared/i },
+  { valor: "techo", sistema: "fuerza", nombre: "Boca de iluminación de techo", corto: "Techo", donde: ["techo"], altura: 0, claves: /centro|ilumin.*techo/i },
+  { valor: "piso", sistema: "fuerza", nombre: "Boca de iluminación de piso", corto: "Piso", donde: ["techo"], altura: 0, claves: /ilumin.*piso|embutid.*piso/i },
+  { valor: "led", sistema: "fuerza", nombre: "Iluminación LED", corto: "LED", donde: ["techo"], altura: 0, claves: /led/i },
+  { valor: "pulsador", sistema: "fuerza", nombre: "Pulsador", corto: "Puls.", donde: ["muro"], altura: 1.2, claves: /pulsador(?!.*timbre)/i },
+  { valor: "extractor", sistema: "fuerza", nombre: "Extractor de baño", corto: "Extr.", donde: ["muro", "techo"], altura: 2.2, claves: /extractor/i },
+  { valor: "caja", sistema: "fuerza", nombre: "Caja o chicote", corto: "Caja", donde: ["muro"], altura: ALTURA_INICIAL, claves: /chicote/i },
+  { valor: "portero", sistema: "debiles", nombre: "Portero eléctrico", corto: "Portero", donde: ["muro"], altura: 1.4, claves: /portero/i },
+  { valor: "timbre", sistema: "debiles", nombre: "Pulsador de timbre", corto: "Timbre", donde: ["muro"], altura: 1.2, claves: /timbre/i },
+  { valor: "campanilla", sistema: "debiles", nombre: "Campanilla", corto: "Campanilla", donde: ["muro", "techo"], altura: 2.2, claves: /campanilla/i },
+  { valor: "tv", sistema: "debiles", nombre: "Toma de TV", corto: "TV", donde: ["muro"], altura: 0.3, claves: /\btv\b|televisi|coaxil/i },
+  { valor: "datos", sistema: "debiles", nombre: "Toma de datos", corto: "Datos", donde: ["muro"], altura: 0.3, claves: /datos|rj ?45/i },
+  { valor: "tableroPrincipal", sistema: "tablero", nombre: "Tablero principal", corto: "TP", donde: ["muro"], altura: 1.4, claves: /tablero(?!.*seccional)/i },
+  { valor: "tablero", sistema: "tablero", nombre: "Tablero seccional", corto: "TS", donde: ["muro"], altura: 1.4, claves: /tablero(?!.*principal)/i },
 ] as const satisfies readonly {
   valor: string;
+  sistema: Sistema;
   nombre: string;
   corto: string;
   donde: readonly ("muro" | "techo")[];
@@ -101,12 +113,95 @@ export const SIMBOLOS = [
 
 export type Simbolo = (typeof SIMBOLOS)[number]["valor"];
 
+/** De qué instalación es una boca: con qué herramienta se pone y de qué
+ *  color se dibuja. */
+export type Sistema = "fuerza" | "debiles" | "tablero";
+
+export const SISTEMAS = [
+  { valor: "fuerza", nombre: "Fuerza y luz", color: "#e8401c" },
+  { valor: "debiles", nombre: "Corrientes débiles", color: "#15803d" },
+  { valor: "tablero", nombre: "Tablero", color: "#b3121b" },
+] as const satisfies readonly { valor: Sistema; nombre: string; color: string }[];
+
+/** La instalación de un símbolo. */
+export function sistemaDe(simbolo: Simbolo): Sistema {
+  return simboloDe(simbolo).sistema;
+}
+
+/** El color con que se dibuja una boca de ese símbolo. */
+export function colorDeSimbolo(simbolo: Simbolo): string {
+  const sistema = sistemaDe(simbolo);
+  return SISTEMAS.find((s) => s.valor === sistema)?.color ?? SISTEMAS[0].color;
+}
+
 /** Con qué sale una boca de cada clase si no dice nada. */
 export const SIMBOLO_INICIAL = { muro: "tug", techo: "techo" } as const satisfies Record<"muro" | "techo", Simbolo>;
 
-/** Los símbolos que puede llevar una boca de esa clase, en el orden de las referencias. */
-export function simbolosDe(en: "muro" | "techo") {
-  return SIMBOLOS.filter((s) => (s.donde as readonly string[]).includes(en));
+/** Con qué sale la primera boca de cada herramienta. */
+export const SIMBOLO_DE_SISTEMA = { fuerza: "tug", debiles: "portero", tablero: "tablero" } as const satisfies Record<
+  Sistema,
+  Simbolo
+>;
+
+/** Los símbolos que puede llevar una boca de esa clase —en muro, en el
+ *  techo, o cualquiera con null—, de esa instalación si se dice, en el orden
+ *  de las referencias. */
+export function simbolosDe(en: "muro" | "techo" | null, sistema?: Sistema) {
+  return SIMBOLOS.filter(
+    (s) => (en === null || (s.donde as readonly string[]).includes(en)) && (sistema === undefined || s.sistema === sistema)
+  );
+}
+
+/** Si el símbolo puede ir en el muro, en el techo. */
+export function vaEn(simbolo: Simbolo, en: "muro" | "techo") {
+  return (simboloDe(simbolo).donde as readonly string[]).includes(en);
+}
+
+/** Si el símbolo es de un tablero: no lleva caja ni armado Cambre, lleva su
+ *  gabinete. */
+export function esTablero(simbolo: Simbolo) {
+  return sistemaDe(simbolo) === "tablero";
+}
+
+// ---- El gabinete de un tablero ---------------------------------------------
+
+/** Cómo va el gabinete: embutido en el muro o aplicado sobre la cara. */
+export const MONTAJES = [
+  { valor: "embutir", nombre: "De embutir", pieza: "de embutir" },
+  { valor: "exterior", nombre: "Exterior", pieza: "exterior" },
+] as const;
+
+export type Montaje = (typeof MONTAJES)[number]["valor"];
+
+/** Para cuántos módulos DIN —un módulo, una térmica unipolar— es el
+ *  gabinete: los tamaños que se venden. */
+export const MODULOS_DIN = [2, 4, 6, 8, 12, 16, 24, 36, 48] as const;
+
+/** El tipo de tablero de cada unidad o sector (pedido del usuario,
+ *  13/12/2026): su montaje y para cuántos módulos. Es el material con que se
+ *  computa. */
+export type Gabinete = { montaje: Montaje; modulos: number };
+
+export const GABINETE_INICIAL: Gabinete = { montaje: "embutir", modulos: 12 };
+
+/** El material del gabinete: "Tablero de embutir 12 módulos DIN". */
+export function piezaDeGabinete(g: Gabinete) {
+  const montaje = MONTAJES.find((m) => m.valor === g.montaje) ?? MONTAJES[0];
+  return `Tablero ${montaje.pieza} ${g.modulos} módulos DIN`;
+}
+
+function leerGabinete(valor: unknown): Gabinete {
+  const r = typeof valor === "object" && valor !== null ? (valor as Record<string, unknown>) : {};
+  const montaje = MONTAJES.find((m) => m.valor === r.montaje)?.valor ?? GABINETE_INICIAL.montaje;
+  const modulos = MODULOS_DIN.find((n) => n === r.modulos) ?? GABINETE_INICIAL.modulos;
+  return { montaje, modulos };
+}
+
+/** Lo que mide la puerta del gabinete, en metros: filas de hasta 12 módulos
+ *  de 18 mm, con su marco. Para verlo en el plano y el 3D, no para pedirlo. */
+function medidasDeGabinete(g: Gabinete) {
+  const filas = Math.ceil(g.modulos / 12);
+  return { ancho: 0.06 + 0.018 * Math.min(12, g.modulos), alto: 0.1 + 0.125 * filas };
 }
 
 export function simboloDe(valor: Simbolo) {
@@ -178,6 +273,8 @@ export type BocaEnMuro = {
   modulos: Modulo[];
   /** La tarea del catálogo, por id: en qué se cotiza. Null: la de su símbolo. */
   tarea: string | null;
+  /** El gabinete, si es un tablero; en las demás no cuenta. */
+  gabinete: Gabinete;
 };
 
 export type Centro = {
@@ -246,14 +343,21 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
       simbolo,
       modulos,
       tarea,
+      gabinete: leerGabinete(r.gabinete),
     });
   }
   return { bocas };
 }
 
 /** La caja de una boca, con sus medidas: acostada, el ancho y el alto se
- *  cambian. */
-export function cajaDe(boca: Pick<BocaEnMuro, "caja"> & { horizontal?: boolean }) {
+ *  cambian. La de un tablero es su gabinete. */
+export function cajaDe(
+  boca: Pick<BocaEnMuro, "caja"> & { horizontal?: boolean; simbolo?: Simbolo; gabinete?: Gabinete }
+): { nombre: string; ancho: number; alto: number } {
+  if (boca.simbolo && esTablero(boca.simbolo)) {
+    const g = boca.gabinete ?? GABINETE_INICIAL;
+    return { nombre: piezaDeGabinete(g), ...medidasDeGabinete(g) };
+  }
   const caja = CAJAS.find((c) => c.valor === boca.caja) ?? CAJAS[0];
   return boca.horizontal ? { ...caja, ancho: caja.alto, alto: caja.ancho } : caja;
 }
@@ -337,6 +441,9 @@ const MODULOS_DEL_SIMBOLO: Partial<Record<Simbolo, Modulo[]>> = {
   llave3: ["tecla", "tecla", "tecla"],
   combinacion: ["combinacion"],
   pulsador: ["pulsador"],
+  timbre: ["pulsador"],
+  tv: ["tv"],
+  datos: ["datos"],
 };
 
 /** Los módulos con que sale una caja de ese símbolo, los que le entran. */
@@ -382,7 +489,13 @@ export function nombreDeBoca(boca: { simbolo: Simbolo; modulos?: readonly Modulo
 
 /** Los símbolos cuya caja tapa un artefacto —el aplique, el extractor—: sin
  *  módulos no llevan tapa ciega. */
-const LO_TAPA_UN_ARTEFACTO: readonly Simbolo[] = ["aplique", "sensor", "campanilla", "extractor"];
+const LO_TAPA_UN_ARTEFACTO: readonly Simbolo[] = ["aplique", "sensor", "campanilla", "extractor", "portero"];
+
+/** Si la caja se arma con módulos Cambre: no el tablero, que lleva su
+ *  gabinete, ni el portero ni la campanilla, que son el artefacto. */
+export function llevaArmado(simbolo: Simbolo) {
+  return !esTablero(simbolo) && simbolo !== "portero" && simbolo !== "campanilla";
+}
 
 const modulosEn = (n: number) => `${n} ${n === 1 ? "módulo" : "módulos"}`;
 
@@ -427,6 +540,7 @@ export const PIEZAS_DE_ARMADO: readonly string[] = [
   ...COLORES.flatMap((c) => [1, 2, 3, 4].map((n) => PIEZA.tapa("rectangular", n, c.valor))),
   ...COLORES.flatMap((c) => [1, 2].map((n) => PIEZA.tapa("mignon", n, c.valor))),
   ...COLORES.flatMap((c) => [PIEZA.ciega("rectangular", c.valor), PIEZA.ciega("mignon", c.valor)]),
+  ...MONTAJES.flatMap((m) => MODULOS_DIN.map((n) => piezaDeGabinete({ montaje: m.valor, modulos: n }))),
   ...PIEZAS_DE_ANTES,
 ];
 
@@ -434,12 +548,12 @@ export const PIEZAS_DE_ARMADO: readonly string[] = [
  * Lo que lleva una boca, pieza por pieza (repetidas: dos tomas son dos
  * módulos). Un centro, su caja octogonal —lo demás es el artefacto—. Una caja
  * en muro: la caja; con módulos, su bastidor, los módulos y la tapa de esa
- * cantidad; sin módulos, la tapa ciega, salvo que la cubra un artefacto. El
- * tablero seccional no lleva nada de esto: es su tarea.
+ * cantidad; sin módulos, la tapa ciega, salvo que la cubra un artefacto. Un
+ * tablero no lleva nada de esto: lleva su gabinete.
  */
 export function armadoDe(boca: Boca): string[] {
   if (boca.en === "techo") return [PIEZA.octogonal];
-  if (boca.simbolo === "tablero") return [];
+  if (esTablero(boca.simbolo)) return [piezaDeGabinete(boca.gabinete)];
   const piezas: string[] = [PIEZA.caja[boca.caja]];
   if (boca.modulos.length > 0) {
     // La tapa, de los módulos que se ocupan: un toma, la de 2; un toma doble,

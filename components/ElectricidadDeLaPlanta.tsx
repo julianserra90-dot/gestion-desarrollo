@@ -26,6 +26,15 @@ import {
   COLORES,
   LUGARES,
   MODULOS,
+  MODULOS_DIN,
+  MONTAJES,
+  colorDeSimbolo,
+  esTablero,
+  llevaArmado,
+  piezaDeGabinete,
+  sistemaDe,
+  vaEn,
+  type Gabinete,
   armadoDe,
   colorDe,
   losQueEntran,
@@ -68,6 +77,7 @@ export type MoldeDeBoca = {
   modulos: Modulo[];
   horizontal: boolean;
   color: Color;
+  gabinete: Gabinete;
 };
 
 /** Dónde se dibuja cada boca en muro: el punto de su cara y hacia dónde mira. */
@@ -232,14 +242,53 @@ function Trazos({
           <path d={`${mediaVuelta(0, 7, 5)}Z`} {...lleno} />
         </>
       );
-    case "campanilla":
+    case "timbre":
       return (
         <>
           {tallo}
           <circle cx={0} cy={7} r={5} {...blanco} />
-          <circle cx={0} cy={7} r={1.6} {...lleno} />
+          <path d={`${mediaVuelta(0, 7, 5)}Z`} {...lleno} />
         </>
       );
+    case "campanilla": {
+      // En el muro con su tallo; en el cielorraso, centrada en su punto.
+      const cy = en === "muro" ? 7 : 0;
+      return (
+        <>
+          {en === "muro" && tallo}
+          <circle cx={0} cy={cy} r={5} {...blanco} />
+          <circle cx={0} cy={cy} r={1.6} {...lleno} />
+        </>
+      );
+    }
+    case "portero":
+      // El frente del portero: la caja con su rejilla.
+      return (
+        <>
+          {tallo}
+          <path d="M-6 2L6 2L6 12L-6 12Z" {...blanco} />
+          <path d="M-3 5L3 5M-3 7L3 7M-3 9L3 9" {...linea} />
+        </>
+      );
+    case "tv":
+      // La pantalla sobre su pie.
+      return (
+        <>
+          {tallo}
+          <path d="M-7 4L7 4L7 12L-7 12Z" {...blanco} />
+          <path d="M-3 2L3 2" {...linea} />
+        </>
+      );
+    case "datos":
+      // El triángulo lleno de las referencias de teléfono y datos.
+      return (
+        <>
+          {tallo}
+          <path d="M-6 2L6 2L0 11Z" {...lleno} />
+        </>
+      );
+    case "tableroPrincipal":
+      return <path d="M-9 0L9 0L9 6L-9 6Z" {...lleno} />;
     case "extractor": {
       const cy = en === "muro" ? 7 : 0;
       return (
@@ -350,7 +399,7 @@ export function SimboloDeBoca({
     : `matrix(${u} 0 0 ${-u} ${punto.x} ${punto.y})`;
   const en = enMuro ? "muro" : "techo";
   const corrido = enMuro ? adelante : 0;
-  const color = ELECTRICIDAD;
+  const color = colorDeSimbolo(boca.simbolo);
   return (
     <g transform={matriz} opacity={fantasma ? 0.5 : 1}>
       {/* La línea que la ata a su lugar en el muro. */}
@@ -376,7 +425,7 @@ export function IconoDeSimbolo({
   simbolo,
   en,
   tamano = 24,
-  color = ELECTRICIDAD,
+  color = colorDeSimbolo(simbolo),
 }: {
   simbolo: Simbolo;
   en: "muro" | "techo";
@@ -1000,28 +1049,38 @@ function DibujoDeModulo({ modulo, cx, cy, acostada }: { modulo: Modulo; cx: numb
   }
 }
 
+/** El botón elegido, del color de su instalación: verde las débiles. */
+function elegidoDe(simbolo: Simbolo) {
+  if (sistemaDe(simbolo) === "fuerza") return {};
+  const color = colorDeSimbolo(simbolo);
+  return { border: `1px solid ${color}`, background: `${color}14`, color };
+}
+
 /** Los símbolos de las referencias, para elegir qué es la boca. */
 function SelectorDeSimbolo({
   en,
   valor,
   alElegir,
 }: {
-  en: "muro" | "techo";
+  /** Null: los que van en el muro y los que van en el techo. */
+  en: "muro" | "techo" | null;
   valor: Simbolo;
   alElegir: (simbolo: Simbolo) => void;
 }) {
+  // Sólo los de su instalación: cada herramienta tiene los suyos (pedido del
+  // usuario, 13/12/2026: el timbre y el TS salen de Caja en muro).
   return (
     <div style={simbolos}>
-      {simbolosDe(en).map((s) => (
+      {simbolosDe(en, sistemaDe(valor)).map((s) => (
         <button
           key={s.valor}
           type="button"
           title={s.nombre}
           aria-pressed={s.valor === valor}
           onClick={() => alElegir(s.valor)}
-          style={s.valor === valor ? simboloElegido : simboloBoton}
+          style={s.valor === valor ? { ...simboloElegido, ...elegidoDe(s.valor) } : simboloBoton}
         >
-          <IconoDeSimbolo simbolo={s.valor} en={en} />
+          <IconoDeSimbolo simbolo={s.valor} en={en ?? (vaEn(s.valor, "muro") ? "muro" : "techo")} />
           <span style={{ fontSize: 10, lineHeight: 1.1 }}>{s.corto}</span>
         </button>
       ))}
@@ -1056,7 +1115,9 @@ export function OpcionesDeBoca({
   bocas,
   alCambiar,
 }: {
-  en: "muro" | "techo";
+  /** Null: las corrientes débiles, que van en el muro o en el cielorraso
+   *  según dónde se haga clic. */
+  en: "muro" | "techo" | null;
   molde: MoldeDeBoca;
   tareas: TareaDeBoca[];
   /** Las de la planta: de ahí sale la tarea que se repite con cada símbolo. */
@@ -1079,13 +1140,25 @@ export function OpcionesDeBoca({
         : { ...molde, ...cambios }
     );
   };
+  // Las débiles van al muro si el símbolo puede y el clic cae en uno; si no,
+  // al cielorraso.
+  const enMuro = en === "muro" || (en === null && vaEn(molde.simbolo, "muro"));
+  const tablero = esTablero(molde.simbolo);
   return (
     <>
       <Encabezado
-        icono={en === "muro" ? "boca" : "centro"}
-        color={ELECTRICIDAD}
+        icono={en === "techo" ? "centro" : "boca"}
+        color={colorDeSimbolo(molde.simbolo)}
         titulo={nombreDeBoca(molde)}
-        detalle={en === "muro" ? "Un clic sobre la cara del muro" : "Un clic en el techo del ambiente"}
+        detalle={
+          en === "techo"
+            ? "Un clic en el techo del ambiente"
+            : en === null && vaEn(molde.simbolo, "techo")
+              ? enMuro
+                ? "Un clic sobre la cara del muro o en el cielorraso"
+                : "Un clic en el cielorraso"
+              : "Un clic sobre la cara del muro"
+        }
       />
       <Seccion titulo="Qué es">
         <SelectorDeSimbolo
@@ -1095,7 +1168,7 @@ export function OpcionesDeBoca({
             alCambiar({
               ...molde,
               simbolo,
-              altura: en === "muro" ? simboloDe(simbolo).altura : molde.altura,
+              altura: en !== "techo" ? simboloDe(simbolo).altura : molde.altura,
               tarea: tareaDelSimbolo(simbolo, bocas, tareas),
               modulos: modulosDelSimbolo(simbolo, molde.caja),
             })
@@ -1111,15 +1184,17 @@ export function OpcionesDeBoca({
             alCambiar={(tarea) => alCambiar({ ...molde, tarea })}
           />
         </Fila>
-        {en === "muro" && (
+        {enMuro && (
           <>
-            <Fila icono="tipo" nombre="Caja">
-              <Desplegable
-                valor={molde.caja}
-                opciones={CAJAS_EN_LISTA}
-                alCambiar={(caja) => alCambiar({ ...molde, caja, modulos: losQueEntran(molde.modulos, caja) })}
-              />
-            </Fila>
+            {!tablero && (
+              <Fila icono="tipo" nombre="Caja">
+                <Desplegable
+                  valor={molde.caja}
+                  opciones={CAJAS_EN_LISTA}
+                  alCambiar={(caja) => alCambiar({ ...molde, caja, modulos: losQueEntran(molde.modulos, caja) })}
+                />
+              </Fila>
+            )}
             <Fila icono="altura" nombre="Altura al eje">
               <CampoNumero
                 valor={molde.altura}
@@ -1139,7 +1214,8 @@ export function OpcionesDeBoca({
           </p>
         )}
       </Seccion>
-      {en === "muro" && molde.simbolo !== "tablero" && (
+      {tablero && <SeccionDeGabinete gabinete={molde.gabinete} alCambiar={(gabinete) => alCambiar({ ...molde, gabinete })} />}
+      {enMuro && llevaArmado(molde.simbolo) && (
         <Seccion titulo="Armado · Cambre">
           <ArmadoDeLaCaja boca={molde} alCambiar={cambiarArmado} />
         </Seccion>
@@ -1168,7 +1244,9 @@ export function FichaDeBoca({
   /** Cuántas otras bocas de su símbolo no tienen tarea. */
   otrasSinTarea: number;
   alCambiar: (
-    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "horizontal" | "color">>
+    cambios: Partial<
+      Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "horizontal" | "color" | "gabinete">
+    >
   ) => void;
   alPonerATodas: () => void;
   alBorrar: () => void;
@@ -1209,7 +1287,7 @@ export function FichaDeBoca({
     <>
       <Encabezado
         icono={boca.en === "muro" ? "boca" : "centro"}
-        color={ELECTRICIDAD}
+        color={colorDeSimbolo(boca.simbolo)}
         titulo={nombreDeBoca(boca.en === "muro" ? boca : { simbolo: boca.simbolo })}
         detalle={efectiva === null ? "A definir" : nombre ?? "Tarea que ya no está"}
       >
@@ -1235,9 +1313,11 @@ export function FichaDeBoca({
         )}
         {boca.en === "muro" ? (
           <>
-            <Fila icono="tipo" nombre="Caja">
-              <Desplegable valor={boca.caja} opciones={CAJAS_EN_LISTA} alCambiar={(caja) => alCambiar({ caja })} />
-            </Fila>
+            {!esTablero(boca.simbolo) && (
+              <Fila icono="tipo" nombre="Caja">
+                <Desplegable valor={boca.caja} opciones={CAJAS_EN_LISTA} alCambiar={(caja) => alCambiar({ caja })} />
+              </Fila>
+            )}
             <Fila icono="altura" nombre="Altura al eje">
               <CampoNumero
                 valor={boca.altura}
@@ -1255,12 +1335,41 @@ export function FichaDeBoca({
           alturaDelCentro && <p style={nota}>{boca.simbolo === "piso" ? "Va al piso terminado." : alturaDelCentro}</p>
         )}
       </Seccion>
-      {boca.en === "muro" && boca.simbolo !== "tablero" && (
+      {boca.en === "muro" && esTablero(boca.simbolo) && (
+        <SeccionDeGabinete gabinete={boca.gabinete} alCambiar={(gabinete) => alCambiar({ gabinete })} />
+      )}
+      {boca.en === "muro" && llevaArmado(boca.simbolo) && (
         <Seccion titulo="Armado · Cambre">
           <ArmadoDeLaCaja boca={boca} alCambiar={cambiarArmado} />
         </Seccion>
       )}
     </>
+  );
+}
+
+const MONTAJES_EN_LISTA = MONTAJES.map((m) => ({ valor: m.valor, nombre: m.nombre }));
+const MODULOS_DIN_EN_LISTA = MODULOS_DIN.map((n) => ({ valor: String(n), nombre: `${n} módulos` }));
+
+/** El tipo de tablero: su gabinete, que es el material con que se computa. */
+function SeccionDeGabinete({ gabinete, alCambiar }: { gabinete: Gabinete; alCambiar: (g: Gabinete) => void }) {
+  return (
+    <Seccion titulo="Gabinete">
+      <Fila icono="tipo" nombre="Montaje">
+        <Desplegable
+          valor={gabinete.montaje}
+          opciones={MONTAJES_EN_LISTA}
+          alCambiar={(montaje) => alCambiar({ ...gabinete, montaje })}
+        />
+      </Fila>
+      <Fila icono="espesor" nombre="Módulos">
+        <Desplegable
+          valor={String(gabinete.modulos)}
+          opciones={MODULOS_DIN_EN_LISTA}
+          alCambiar={(n) => alCambiar({ ...gabinete, modulos: Number(n) })}
+        />
+      </Fila>
+      <p style={nota}>{piezaDeGabinete(gabinete)}</p>
+    </Seccion>
   );
 }
 
@@ -1296,7 +1405,7 @@ export function MedidasDeElectricidad({
             // El símbolo de la primera boca de la tarea: casi siempre todas
             // las de una tarea son lo mismo.
             const b = bocas.find((x) => x.tarea === g.tarea);
-            return b ? <IconoDeSimbolo simbolo={b.simbolo} en={b.en} tamano={18} color={ELECTRICIDAD} /> : <span />;
+            return b ? <IconoDeSimbolo simbolo={b.simbolo} en={b.en} tamano={18} /> : <span />;
           })()}
           <span style={{ minWidth: 0 }}>
             <span style={{ display: "block", color: g.tarea === null ? "#b45309" : undefined }}>

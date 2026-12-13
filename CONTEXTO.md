@@ -4083,6 +4083,34 @@ de cada tapa y se leía mal; "mostrar el total según la cantidad".
 - Probado sin guardar: 6 tapas a $ 1.000 → $ 6.000 en la obra y $ 750 por
   toma.
 
+### Electricidad: herramientas de Corrientes débiles y de Tablero (13/12/2026)
+Pedido del usuario: una herramienta de corrientes débiles —portero, timbres,
+campanillas, en pared o cielorraso— en verde, y una de tableros, en rojo,
+donde se elige el tipo de tablero de cada unidad o sector. El timbre y el TS
+salen de Caja en muro.
+- `SIMBOLOS` lleva `sistema`: fuerza (Caja en muro y Centro, el color de
+  siempre), debiles (verde #15803d) y tablero (rojo #b3121b). `colorDeSimbolo`
+  pinta el símbolo, el ícono y el encabezado; `SelectorDeSimbolo` muestra sólo
+  los de la instalación del símbolo, así cada herramienta y cada ficha tienen
+  los suyos.
+- Débiles: Portero eléctrico (1,40), Pulsador de timbre (1,20, módulo
+  pulsador Cambre), Campanilla (2,20 o en el cielorraso), Toma de TV y Toma
+  de datos (0,30, su módulo). La herramienta pone en el muro si el clic cae en
+  uno y el símbolo puede; si no, y puede ir al techo (la campanilla), en el
+  cielorraso, con las cotas de los centros. La campanilla y el portero no
+  llevan armado Cambre (`llevaArmado`): los cubre el artefacto.
+- Tableros: TP (lleno) y TS (medio lleno). Cada uno con su `gabinete`
+  (montaje de embutir o exterior, y para 2 a 48 módulos DIN), que es lo que va
+  al desglose: "Tablero de embutir 12 módulos DIN". Sin caja ni armado. En el
+  plano y el 3D mide como su puerta (filas de 12 módulos de 18 mm).
+- Las bocas guardadas antes siguen: la campanilla y el TS de antes salen en
+  sus colores nuevos; el TS viejo, con gabinete de embutir de 12.
+- Tareas por el nombre: el tablero toma "Tablero de electricidad"; lo débil,
+  si el catálogo no tiene una tarea que lo nombre (portero, timbre, TV…), la
+  de boca en general.
+- Probado sin guardar: la campanilla al muro y al cielorraso; el TS con su
+  gabinete; Caja en muro sin timbre ni TS.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**

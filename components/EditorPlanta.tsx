@@ -44,6 +44,10 @@ import {
   ALTURA_INICIAL,
   losQueEntran,
   SIMBOLO_INICIAL,
+  SIMBOLO_DE_SISTEMA,
+  GABINETE_INICIAL,
+  simboloDe,
+  vaEn,
   modulosDelSimbolo,
   conTareaEfectiva,
   tareaEfectiva,
@@ -214,6 +218,8 @@ type Herramienta =
   | "losa"
   | "boca"
   | "centro"
+  | "debiles"
+  | "tablero"
   | "superficie";
 
 /**
@@ -439,6 +445,11 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "mover", nombre: "Mover" },
     { valor: "boca", nombre: "Caja en muro" },
     { valor: "centro", nombre: "Centro" },
+    // Cada instalación con la suya (pedido del usuario, 13/12/2026): las
+    // corrientes débiles, en verde, en el muro o en el cielorraso; los
+    // tableros, en rojo, con su gabinete.
+    { valor: "debiles", nombre: "Corrientes débiles" },
+    { valor: "tablero", nombre: "Tablero" },
     { valor: "medir", nombre: "Medir" },
   ],
   // Lo que se vende: contornos sobre el plano, como un ambiente. El punto
@@ -695,6 +706,7 @@ export default function EditorPlanta({
     modulos: modulosDelSimbolo(SIMBOLO_INICIAL.muro, "rectangular"),
     horizontal: false,
     color: "blanco",
+    gabinete: GABINETE_INICIAL,
   });
   const [moldeDeCentro, setMoldeDeCentro] = useState<MoldeDeBoca>({
     tarea: null,
@@ -704,7 +716,38 @@ export default function EditorPlanta({
     modulos: [],
     horizontal: false,
     color: "blanco",
+    gabinete: GABINETE_INICIAL,
   });
+  const [moldeDeDebil, setMoldeDeDebil] = useState<MoldeDeBoca>({
+    tarea: null,
+    caja: "rectangular",
+    altura: simboloDe(SIMBOLO_DE_SISTEMA.debiles).altura,
+    simbolo: SIMBOLO_DE_SISTEMA.debiles,
+    modulos: modulosDelSimbolo(SIMBOLO_DE_SISTEMA.debiles, "rectangular"),
+    horizontal: false,
+    color: "blanco",
+    gabinete: GABINETE_INICIAL,
+  });
+  const [moldeDeTablero, setMoldeDeTablero] = useState<MoldeDeBoca>({
+    tarea: null,
+    caja: "rectangular",
+    altura: simboloDe(SIMBOLO_DE_SISTEMA.tablero).altura,
+    simbolo: SIMBOLO_DE_SISTEMA.tablero,
+    modulos: [],
+    horizontal: false,
+    color: "blanco",
+    gabinete: GABINETE_INICIAL,
+  });
+  /** Con qué sale lo que la herramienta elegida pone en un muro: la caja, lo
+   *  débil o el tablero. Null si no pone nada en el muro. */
+  const moldeEnMuro: MoldeDeBoca | null =
+    herramienta === "boca"
+      ? moldeDeBoca
+      : herramienta === "debiles"
+        ? moldeDeDebil
+        : herramienta === "tablero"
+          ? moldeDeTablero
+          : null;
   /** La última caja que se puso con la herramienta: sus cotas quedan a mano
    *  para corregirlas sin cambiar de herramienta. */
   const [recienPuesta, setRecienPuesta] = useState<string | null>(null);
@@ -1451,38 +1494,43 @@ export default function EditorPlanta({
     return mejor;
   };
 
-  /** Pone una caja sobre la cara del muro que está debajo del puntero. */
-  const colocarBoca = (p: Punto) => {
+  /** Pone una caja sobre la cara del muro que está debajo del puntero, con
+   *  el molde de la herramienta. Dice si la puso: lejos de un muro, no. */
+  const colocarBoca = (p: Punto): boolean => {
+    const molde = moldeEnMuro;
+    if (!molde || !vaEn(molde.simbolo, "muro")) return false;
     const muro = muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u);
-    if (!muro) return;
+    if (!muro) return false;
     const boca: BocaEnMuro = {
       id: crypto.randomUUID(),
       en: "muro",
       muroId: muro.id,
-      t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(moldeDeBoca).ancho, mpp)),
+      t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(molde).ancho, mpp)),
       lado: ladoDe(p, muro),
-      altura: moldeDeBoca.altura,
-      caja: moldeDeBoca.caja,
-      horizontal: moldeDeBoca.horizontal,
-      color: moldeDeBoca.color,
-      simbolo: moldeDeBoca.simbolo,
-      modulos: moldeDeBoca.modulos,
-      tarea: moldeDeBoca.tarea,
+      altura: molde.altura,
+      caja: molde.caja,
+      horizontal: molde.horizontal,
+      color: molde.color,
+      simbolo: molde.simbolo,
+      modulos: molde.modulos,
+      tarea: molde.tarea,
+      gabinete: molde.gabinete,
     };
     cambiar(conBocas([...dibujo.electricidad.bocas, boca]));
     setRecienPuesta(boca.id);
+    return true;
   };
 
-  const colocarCentro = (p: Punto) => {
+  const colocarCentro = (p: Punto, molde: MoldeDeBoca = moldeDeCentro) => {
     const id = crypto.randomUUID();
-    cambiar(conBocas([...dibujo.electricidad.bocas, { id, en: "techo", p, simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }]));
+    cambiar(conBocas([...dibujo.electricidad.bocas, { id, en: "techo", p, simbolo: molde.simbolo, tarea: molde.tarea }]));
     setRecienPuesta(id);
   };
 
   const cambiarBoca = (
     id: string,
     cambios: Partial<
-      Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t" | "horizontal" | "color">
+      Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t" | "horizontal" | "color" | "gabinete">
     > & { p?: Punto }
   ) =>
     cambiar(
@@ -3055,8 +3103,16 @@ export default function EditorPlanta({
       return;
     }
 
-    if (herramienta === "boca") {
+    if (herramienta === "boca" || herramienta === "tablero") {
       colocarBoca(aPlano(e));
+      return;
+    }
+
+    // Lo débil va al muro si cae en uno y puede; si no, al cielorraso.
+    if (herramienta === "debiles") {
+      if (!colocarBoca(aPlano(e)) && vaEn(moldeDeDebil.simbolo, "techo")) {
+        colocarCentro(ajustarAlDibujar(aPlano(e)).punto, moldeDeDebil);
+      }
       return;
     }
 
@@ -3729,18 +3785,24 @@ export default function EditorPlanta({
       const ajuste = ajustarAlDibujar(aPlano(e));
       setCursor(ajuste);
       setGuias(ajuste.guias);
-    } else if (herramienta === "boca") {
+    } else if (moldeEnMuro) {
       const p = aPlano(e);
-      const muro = muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u);
+      const muro = vaEn(moldeEnMuro.simbolo, "muro") ? muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u) : null;
       setFantasmaDeBoca(
         muro
           ? {
               muroId: muro.id,
-              t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(moldeDeBoca).ancho, mpp)),
+              t: alineadaConOtras(muro, posicionEnMuro(p, muro, cajaDe(moldeEnMuro).ancho, mpp)),
               lado: ladoDe(p, muro),
             }
           : null
       );
+      // Lo débil que no cae en un muro va al cielorraso: se ve dónde.
+      if (herramienta === "debiles") {
+        const ajuste = !muro && vaEn(moldeEnMuro.simbolo, "techo") ? ajustarAlDibujar(p) : null;
+        setCursor(ajuste);
+        setGuias(ajuste?.guias ?? []);
+      }
     } else if (herramienta === "capa") {
       setPunteroDeCapa(aPlano(e));
     } else if (herramienta === "cortar") {
@@ -4566,7 +4628,7 @@ export default function EditorPlanta({
   const posicionesDeLasBocas = posicionesDeBocas(bocas, cuerpos);
   /** Dónde caería la caja que se está por poner, si cae en algún muro. */
   const posicionDelFantasma = (() => {
-    if (herramienta !== "boca" || !fantasmaDeBoca) return null;
+    if (!moldeEnMuro || !fantasmaDeBoca) return null;
     const cuerpo = cuerpos.get(fantasmaDeBoca.muroId);
     return cuerpo ? puntoDeBoca(fantasmaDeBoca, cuerpo.ejeA, cuerpo.ejeB, cuerpo.grosor) : null;
   })();
@@ -4577,12 +4639,12 @@ export default function EditorPlanta({
     const posicion = b.en === "muro" ? posicionesDeLasBocas.get(b.id) : undefined;
     return b.en === "muro" && posicion ? [{ id: b.id, muroId: b.muroId, lado: b.lado, altura: b.altura, posicion }] : [];
   });
-  if (fantasmaDeBoca && posicionDelFantasma) {
+  if (fantasmaDeBoca && posicionDelFantasma && moldeEnMuro) {
     cajasParaEscalonar.push({
       id: "fantasma",
       muroId: fantasmaDeBoca.muroId,
       lado: fantasmaDeBoca.lado,
-      altura: moldeDeBoca.altura,
+      altura: moldeEnMuro.altura,
       posicion: posicionDelFantasma,
     });
   }
@@ -4630,9 +4692,17 @@ export default function EditorPlanta({
   const cotasDeLaElegida =
     bocaElegida?.en === "muro" && modo === "electricidad" ? cotasDeCaja(bocaElegida) : null;
   const laRecienPuesta =
-    herramienta === "boca" ? bocas.find((b): b is BocaEnMuro => b.id === recienPuesta && b.en === "muro") ?? null : null;
+    moldeEnMuro ? bocas.find((b): b is BocaEnMuro => b.id === recienPuesta && b.en === "muro") ?? null : null;
   const cotasDeLaRecienPuesta = laRecienPuesta ? cotasDeCaja(laRecienPuesta) : null;
-  const cotasDelFantasma = herramienta === "boca" && fantasmaDeBoca ? cotasDeCaja(fantasmaDeBoca) : null;
+  const cotasDelFantasma = moldeEnMuro && fantasmaDeBoca ? cotasDeCaja(fantasmaDeBoca) : null;
+  /** Con qué sale lo que va al techo con la herramienta elegida: el centro, o
+   *  lo débil que no cae en un muro. Null si no va al techo. */
+  const moldeEnTecho =
+    herramienta === "centro"
+      ? moldeDeCentro
+      : herramienta === "debiles" && !fantasmaDeBoca && vaEn(moldeDeDebil.simbolo, "techo")
+        ? moldeDeDebil
+        : null;
 
   /** Las caras de todos los muros: hasta donde se acota un centro. */
   const carasDeMuros = [...bordes.values()].flatMap((b) => b.caras);
@@ -4642,13 +4712,13 @@ export default function EditorPlanta({
     modo === "electricidad" && mpp !== null
       ? bocaElegida?.en === "techo"
         ? bocaElegida
-        : herramienta === "centro"
+        : herramienta === "centro" || herramienta === "debiles"
           ? bocas.find((b): b is Centro => b.id === recienPuesta && b.en === "techo") ?? null
           : null
       : null;
   const cortesDelCentro = centroAcotado ? cortesDeCentro(centroAcotado.p, carasDeMuros) : [];
   const cortesDelFantasmaDeCentro =
-    herramienta === "centro" && cursor && mpp !== null ? cortesDeCentro(cursor.punto, carasDeMuros) : [];
+    moldeEnTecho && cursor && mpp !== null ? cortesDeCentro(cursor.punto, carasDeMuros) : [];
 
   /** A qué altura queda un centro: el cielorraso suspendido de su ambiente, o el techo. */
   const alturaDeCentro = (p: Punto) => {
@@ -6287,15 +6357,15 @@ export default function EditorPlanta({
               />
             )}
             {/* Dónde caería la caja o el centro con un clic. */}
-            {posicionDelFantasma && (
+            {posicionDelFantasma && moldeEnMuro && (
               <g style={{ pointerEvents: "none" }}>
                 <SimboloDeBoca
                   boca={{
                     en: "muro",
-                    caja: moldeDeBoca.caja,
-                    simbolo: moldeDeBoca.simbolo,
-                    modulos: moldeDeBoca.modulos,
-                    tarea: tareaEfectiva(moldeDeBoca, tareasDeLaBoca),
+                    caja: moldeEnMuro.caja,
+                    simbolo: moldeEnMuro.simbolo,
+                    modulos: moldeEnMuro.modulos,
+                    tarea: tareaEfectiva(moldeEnMuro, tareasDeLaBoca),
                   }}
                   posicion={posicionDelFantasma}
                   u={u}
@@ -6304,14 +6374,14 @@ export default function EditorPlanta({
                 />
               </g>
             )}
-            {herramienta === "centro" && cursor && (
+            {moldeEnTecho && cursor && (
               <g style={{ pointerEvents: "none" }}>
                 <SimboloDeBoca
                   boca={{
                     en: "techo",
                     caja: "rectangular",
-                    simbolo: moldeDeCentro.simbolo,
-                    tarea: tareaEfectiva(moldeDeCentro, tareasDeLaBoca),
+                    simbolo: moldeEnTecho.simbolo,
+                    tarea: tareaEfectiva(moldeEnTecho, tareasDeLaBoca),
                   }}
                   posicion={{ punto: cursor.punto }}
                   u={u}
@@ -7232,6 +7302,18 @@ export default function EditorPlanta({
                 tareas={tareasDeLaBoca}
                 bocas={bocas}
                 alCambiar={setMoldeDeCentro}
+              />
+            )}
+            {herramienta === "debiles" && (
+              <OpcionesDeBoca en={null} molde={moldeDeDebil} tareas={tareasDeLaBoca} bocas={bocas} alCambiar={setMoldeDeDebil} />
+            )}
+            {herramienta === "tablero" && (
+              <OpcionesDeBoca
+                en="muro"
+                molde={moldeDeTablero}
+                tareas={tareasDeLaBoca}
+                bocas={bocas}
+                alCambiar={setMoldeDeTablero}
               />
             )}
             {bocaElegida && (
@@ -12066,6 +12148,10 @@ function pistaDe(
       return "Clic sobre la cara del muro donde va la caja. Con Seleccionar se desliza a lo largo del muro y pasa de cara.";
     case "centro":
       return "Clic en el techo del ambiente donde va el centro: se pega a las esquinas y las guías.";
+    case "debiles":
+      return "Clic sobre la cara del muro donde va; la campanilla, también en el cielorraso.";
+    case "tablero":
+      return "Clic sobre la cara del muro donde va el tablero.";
     case "seleccionar":
       if (modo === "venta") {
         return "Clic en una superficie para verla y corregirla. Doble clic en un lado le suma un punto. Supr borra.";
