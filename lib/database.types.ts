@@ -1915,10 +1915,15 @@ export type Database = {
           presupuesto: number | null
           slug: string
           sup_construccion_m2: number | null
+          sup_construccion_plantas_m2: number | null
           sup_venta_m2: number | null
+          sup_venta_plantas_m2: number | null
           ubicacion: string | null
           unidades_funcionales: number | null
           valor_m2_usd: number | null
+          venta_pct_cubierta: number
+          venta_pct_descubierta: number
+          venta_pct_semicubierta: number
           valor_venta_m2_usd: number | null
         }
         Insert: {
@@ -1948,10 +1953,15 @@ export type Database = {
           presupuesto?: number | null
           slug: string
           sup_construccion_m2?: number | null
+          sup_construccion_plantas_m2?: number | null
           sup_venta_m2?: number | null
+          sup_venta_plantas_m2?: number | null
           ubicacion?: string | null
           unidades_funcionales?: number | null
           valor_m2_usd?: number | null
+          venta_pct_cubierta?: number
+          venta_pct_descubierta?: number
+          venta_pct_semicubierta?: number
           valor_venta_m2_usd?: number | null
         }
         Update: {
@@ -1981,10 +1991,15 @@ export type Database = {
           presupuesto?: number | null
           slug?: string
           sup_construccion_m2?: number | null
+          sup_construccion_plantas_m2?: number | null
           sup_venta_m2?: number | null
+          sup_venta_plantas_m2?: number | null
           ubicacion?: string | null
           unidades_funcionales?: number | null
           valor_m2_usd?: number | null
+          venta_pct_cubierta?: number
+          venta_pct_descubierta?: number
+          venta_pct_semicubierta?: number
           valor_venta_m2_usd?: number | null
         }
         Relationships: []

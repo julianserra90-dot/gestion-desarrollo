@@ -21,6 +21,7 @@ export type CapaDeVista =
   | "cielorrasos"
   | "estructura"
   | "electricidad"
+  | "superficies"
   | "cotas";
 
 /** Cómo arranca cada una. Los cielorrasos, apagados: tapan el edificio
@@ -37,6 +38,8 @@ const AL_EMPEZAR: Record<CapaDeVista, boolean> = {
   cielorrasos: false,
   estructura: true,
   electricidad: true,
+  // Apagadas: tapan el piso y el avance; se prenden para ver qué se vende.
+  superficies: false,
   cotas: true,
 };
 

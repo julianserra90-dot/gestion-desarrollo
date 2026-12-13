@@ -27,6 +27,7 @@ export type NombreHerramienta =
   | "losa"
   | "boca"
   | "centro"
+  | "superficie"
   | "deshacer"
   | "encuadrar"
   | "pintura";
@@ -89,6 +90,15 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
   ),
   // Un contorno cerrado, en L: un ambiente no es siempre un rectángulo.
   ambiente: <path d="M4 4h16v9h-7v7H4z" />,
+  // Un contorno con el signo del metro cuadrado: lo que se vende se cuenta
+  // por m².
+  superficie: (
+    <>
+      <path d="M3.5 5.5h17v13h-17z" strokeDasharray="2.6 2" />
+      <path d="M8 15v-4.2c0-.9.6-1.3 1.3-1.3s1.3.4 1.3 1.3V15M10.6 10.8c0-.9.6-1.3 1.3-1.3s1.3.4 1.3 1.3V15" />
+      <path d="M14.8 9.2c.3-.6.8-.9 1.4-.9.7 0 1.2.4 1.2 1 0 .9-1.3 1.5-2.6 2.6h2.7" />
+    </>
+  ),
   // Un muro en esquina y, pegada a su cara, la capa que da la vuelta.
   capa: (
     <>

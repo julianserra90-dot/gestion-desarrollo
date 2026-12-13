@@ -31,7 +31,7 @@ export default async function EditarObraPage({
   const { data: obra } = await supabase
     .from("obras")
     .select(
-      "id, slug, nombre, ubicacion, estado, fecha_inicio, fecha_fin_estimada, presupuesto, valor_m2_usd, valor_venta_m2_usd, domicilio, unidades_funcionales, pisos, sup_construccion_m2, sup_venta_m2, archivada_en, imagen_drive_id, imagen_nombre"
+      "id, slug, nombre, ubicacion, estado, fecha_inicio, fecha_fin_estimada, presupuesto, valor_m2_usd, valor_venta_m2_usd, domicilio, unidades_funcionales, pisos, sup_construccion_m2, sup_venta_m2, sup_construccion_plantas_m2, sup_venta_plantas_m2, venta_pct_cubierta, venta_pct_semicubierta, venta_pct_descubierta, archivada_en, imagen_drive_id, imagen_nombre"
     )
     .eq("slug", obraId)
     .maybeSingle();

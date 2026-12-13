@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { normalizar } from "@/lib/ambitos";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
+import { PORCENTAJES_INICIALES, TIPOS_DE_SUPERFICIE } from "@/lib/planta-superficies";
+import { recalcularSuperficiesDeLasPlantas } from "@/lib/superficies-de-plantas";
 import { createClient } from "@/lib/supabase/server";
 
 type Socio = { empresa_id: string; porcentaje: number };
@@ -95,6 +97,16 @@ export async function actualizarObra(formData: FormData) {
 
   if (errorSocios) {
     volverCon(`/obras/${slug}/editar`, errorSocios.message);
+  }
+
+  // Los porcentajes de venta pudieron cambiar: los m² de venta que salen de
+  // las plantas se rehacen con los nuevos.
+  const recalculo = await recalcularSuperficiesDeLasPlantas(obraId);
+  if (recalculo.error) {
+    volverCon(
+      `/obras/${slug}/editar`,
+      `La obra se guardó, pero no se pudieron rehacer los m² de las plantas: ${recalculo.error}`
+    );
   }
 
   revalidatePath("/", "layout");
@@ -496,7 +508,21 @@ function leerDatosObra(formData: FormData) {
     return valor === "" ? null : Number(valor);
   };
 
+  // A cuánto se vende cada tipo de superficie marcada en las plantas. Vacío
+  // o fuera de 0 a 100, el habitual.
+  const porcentajes = Object.fromEntries(
+    TIPOS_DE_SUPERFICIE.map(({ valor }) => {
+      const crudo = String(formData.get(`venta_pct_${valor}`) ?? "").trim();
+      const n = Number(crudo);
+      return [
+        `venta_pct_${valor}`,
+        crudo !== "" && Number.isFinite(n) && n >= 0 && n <= 100 ? n : PORCENTAJES_INICIALES[valor],
+      ];
+    })
+  ) as { venta_pct_cubierta: number; venta_pct_semicubierta: number; venta_pct_descubierta: number };
+
   return {
+    ...porcentajes,
     nombre: String(formData.get("nombre") ?? "").trim(),
     ubicacion: texto("ubicacion"),
     estado: String(formData.get("estado") ?? "Proyecto"),

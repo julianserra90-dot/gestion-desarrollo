@@ -182,6 +182,13 @@ import {
   puntoDeAncla,
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
+import {
+  medirSuperficies,
+  TIPOS_DE_SUPERFICIE,
+  type PorcentajesDeVenta,
+  type Superficie,
+  type TipoDeSuperficie,
+} from "@/lib/planta-superficies";
 
 type Herramienta =
   | "seleccionar"
@@ -203,7 +210,8 @@ type Herramienta =
   | "tabique"
   | "losa"
   | "boca"
-  | "centro";
+  | "centro"
+  | "superficie";
 
 /**
  * Qué se está dibujando: la arquitectura —muros, ambientes, aberturas— o la
@@ -211,7 +219,7 @@ type Herramienta =
  * que cambia es qué herramientas hay y qué se deja tocar. Lo del otro modo se
  * ve atenuado: la estructura se dibuja mirando los muros.
  */
-type Modo = "arquitectura" | "estructura" | "electricidad";
+type Modo = "arquitectura" | "estructura" | "electricidad" | "venta";
 
 /**
  * Lo que se puede ocultar del plano mientras se dibuja: el PDF de fondo y cada
@@ -258,7 +266,7 @@ type Seleccion = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
-  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca";
+  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie";
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
@@ -284,7 +292,7 @@ type Agarre =
   // se corrió.
   | {
       tipo: "lado";
-      de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna";
+      de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna" | "superficie";
       id: string;
       indice: number;
       inicio: Punto;
@@ -299,6 +307,7 @@ type Agarre =
   | { tipo: "losa"; id: string; indice: number }
   | { tipo: "cajon"; id: string; indice: number }
   | { tipo: "banquina"; id: string; indice: number }
+  | { tipo: "superficie"; id: string; indice: number }
   // Una esquina del borde del cielorraso de un ambiente, o del anillo de su
   // buña. `id` es el del ambiente en los dos casos.
   | { tipo: "cielorraso"; id: string; indice: number }
@@ -429,6 +438,15 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "centro", nombre: "Centro" },
     { valor: "medir", nombre: "Medir" },
   ],
+  // Lo que se vende: contornos sobre el plano, como un ambiente. El punto
+  // guía está para que lo marcado coincida con las otras plantas en el 3D.
+  venta: [
+    { valor: "seleccionar", nombre: "Seleccionar" },
+    { valor: "mover", nombre: "Mover" },
+    { valor: "superficie", nombre: "Superficie" },
+    { valor: "medir", nombre: "Medir" },
+    { valor: "guia", nombre: "Punto guía" },
+  ],
 };
 
 /** Una capa de terminación que se puede elegir: una tarea del catálogo del
@@ -496,7 +514,22 @@ export default function EditorPlanta({
   tiposDeAberturaDeLaObra = [],
   guardarTipoDeAberturaEnLaObra,
   tareasDelCatalogo = [],
+  venta,
 }: {
+  /**
+   * Lo de la obra que hace falta para las superficies de venta: a cuánto se
+   * vende cada tipo, lo que dan las otras plantas y lo cargado a mano en la
+   * obra, que lo marcado acá reemplaza.
+   */
+  venta: {
+    porcentajes: PorcentajesDeVenta;
+    /** Lo que dan las otras plantas, ya por sus pisos iguales. */
+    otras: { venta: number; obra: number };
+    /** Si alguna otra planta ya tiene superficies marcadas. */
+    hayEnOtras: boolean;
+    /** Lo cargado a mano en Datos de obra. */
+    manual: { venta: number | null; obra: number | null };
+  };
   /** Reemplaza el plano por el mismo girado, con el dibujo y la escala ya
    *  girados: imagen, tamaño, escala y dibujo en un FormData. */
   girarPlano: (formData: FormData) => Promise<{ error?: string }>;
@@ -740,6 +773,13 @@ export default function EditorPlanta({
     fondo: null,
     capas: [],
   });
+  /** Con qué sale la próxima superficie de venta: su tipo y, si se escribe, su nombre. */
+  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string }>({
+    tipo: "cubierta",
+    nombre: "",
+  });
+  /** Si ya se avisó, en esta visita, que lo marcado reemplaza lo cargado a mano. */
+  const yaAvisoManual = useRef(false);
   /** Con qué sale la próxima banquina: lo que sube —10 cm, la de una cocina— y sus capas. */
   const [moldeDeBanquina, setMoldeDeBanquina] = useState<{ alto: number; capas: Capa[] }>({
     alto: 0.1,
@@ -1456,6 +1496,67 @@ export default function EditorPlanta({
       },
     });
 
+  /**
+   * Cierra una superficie de venta. La primera de la obra avisa, si hay m²
+   * cargados a mano en Datos de obra, que desde ahora mandan las plantas
+   * (pedido del usuario: "que avise que anula los datos que se cargan
+   * manuales"). Lo de a mano no se borra: vuelve si se quitan todas.
+   */
+  const cerrarSuperficie = async (puntos: Punto[]) => {
+    if (puntos.length < 3) return;
+    const primera = !venta.hayEnOtras && dibujo.superficies.length === 0 && !yaAvisoManual.current;
+    const { manual } = venta;
+    if (primera && (manual.venta || manual.obra)) {
+      const cargadas = [
+        manual.obra ? `${formatM2(manual.obra)} de obra` : null,
+        manual.venta ? `${formatM2(manual.venta)} de venta` : null,
+      ]
+        .filter(Boolean)
+        .join(" y ");
+      const si = await preguntar(
+        `Las superficies marcadas en las plantas reemplazan las cargadas a mano en Datos de obra (${cargadas}). Lo de a mano queda guardado y vuelve si se borran todas las marcadas.`,
+        "Marcar igual"
+      );
+      if (!si) {
+        setEnCurso([]);
+        return;
+      }
+      yaAvisoManual.current = true;
+    }
+    const id = crypto.randomUUID();
+    cambiar({
+      escala,
+      dibujo: {
+        ...dibujo,
+        superficies: [
+          ...dibujo.superficies,
+          { id, nombre: moldeDeSuperficie.nombre.trim(), tipo: moldeDeSuperficie.tipo, puntos, porcentaje: null },
+        ],
+      },
+    });
+    // El nombre era de ésta; el tipo sigue: se marcan varias iguales seguidas.
+    setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: "" });
+    setEnCurso([]);
+    elegir({ tipo: "superficie", id });
+  };
+
+  /** Cambia una superficie. El nombre, mientras se tipea, no va al historial. */
+  const cambiarSuperficie = (id: string, cambios: Partial<Superficie>, alHistorial = true) => {
+    const nuevo: Trazo = {
+      escala,
+      dibujo: {
+        ...dibujo,
+        superficies: dibujo.superficies.map((s) => (s.id === id ? { ...s, ...cambios } : s)),
+      },
+    };
+    if (alHistorial) {
+      cambiar(nuevo);
+    } else {
+      setTrazo(nuevo);
+      setSucio(true);
+    }
+  };
+
   /** La banquina se cierra como el cajón: con lo que sube el molde y sus capas. */
   const cerrarBanquina = (puntos: Punto[]) => {
     if (puntos.length < 3) return;
@@ -1531,12 +1632,20 @@ export default function EditorPlanta({
 
   /** El trazo con el contorno de un ambiente o de una losa cambiado. */
   const conPuntos = (
-    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso",
+    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "superficie",
     id: string,
     puntos: Punto[]
   ): Trazo =>
     de === "losa"
       ? conPieza("losas", id, { puntos })
+      : de === "superficie"
+        ? {
+            escala,
+            dibujo: {
+              ...dibujo,
+              superficies: dibujo.superficies.map((s) => (s.id === id ? { ...s, puntos } : s)),
+            },
+          }
       : de === "cielorraso"
         ? {
             escala,
@@ -1586,6 +1695,11 @@ export default function EditorPlanta({
     }
     if (tipo === "banquina") {
       cambiar({ escala, dibujo: { ...dibujo, banquinas: dibujo.banquinas.filter((b) => b.id !== id) } });
+      setSeleccion(null);
+      return;
+    }
+    if (tipo === "superficie") {
+      cambiar({ escala, dibujo: { ...dibujo, superficies: dibujo.superficies.filter((s) => s.id !== id) } });
       setSeleccion(null);
       return;
     }
@@ -2670,11 +2784,18 @@ export default function EditorPlanta({
       return;
     }
 
-    if (herramienta === "ambiente" || herramienta === "losa" || herramienta === "cajon" || herramienta === "banquina") {
+    if (
+      herramienta === "ambiente" ||
+      herramienta === "losa" ||
+      herramienta === "cajon" ||
+      herramienta === "banquina" ||
+      herramienta === "superficie"
+    ) {
       if (enCurso.length >= 3 && mismoPunto(enCurso[0], p)) {
         if (herramienta === "losa") cerrarLosa(enCurso);
         else if (herramienta === "cajon") cerrarCajon(enCurso);
         else if (herramienta === "banquina") cerrarBanquina(enCurso);
+        else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
         else cerrarAmbiente(enCurso);
       } else if (!ultimo || !mismoPunto(ultimo, p)) {
         setEnCurso([...enCurso, p]);
@@ -3255,6 +3376,8 @@ export default function EditorPlanta({
               ? dibujo.cajones.find((c) => c.id === agarrado.id)?.puntos[agarrado.indice]
               : agarrado.tipo === "banquina"
               ? dibujo.banquinas.find((b) => b.id === agarrado.id)?.puntos[agarrado.indice]
+              : agarrado.tipo === "superficie"
+              ? dibujo.superficies.find((s) => s.id === agarrado.id)?.puntos[agarrado.indice]
               : agarrado.tipo === "buna"
                 ? anilloDelAmbiente(agarrado.id)[agarrado.indice]
                 : agarrado.tipo === "cielorraso"
@@ -3355,6 +3478,8 @@ export default function EditorPlanta({
               ? dibujo.cajones.find((c) => c.id === agarrado.id)?.puntos
               : agarrado.tipo === "banquina"
               ? dibujo.banquinas.find((b) => b.id === agarrado.id)?.puntos
+              : agarrado.tipo === "superficie"
+              ? dibujo.superficies.find((s) => s.id === agarrado.id)?.puntos
               : agarrado.tipo === "cielorraso"
                 ? contornoDelAmbiente(agarrado.id)
                 : dibujo.ambientes.find((a) => a.id === agarrado.id)?.puntos;
@@ -3383,7 +3508,8 @@ export default function EditorPlanta({
       herramienta === "tabique" ||
       herramienta === "losa" ||
       herramienta === "cajon" ||
-      herramienta === "banquina"
+      herramienta === "banquina" ||
+      herramienta === "superficie"
     ) {
       const ajuste = ajustarAlDibujar(aPlano(e));
       setCursor(ajuste);
@@ -3604,7 +3730,7 @@ export default function EditorPlanta({
     amb: { id: string; puntos: Punto[] },
     indice: number,
     crudo: Punto,
-    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna" = "ambiente"
+    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna" | "superficie" = "ambiente"
   ) => {
     const a = amb.puntos[indice];
     const b = amb.puntos[(indice + 1) % amb.puntos.length];
@@ -3650,7 +3776,7 @@ export default function EditorPlanta({
   const quitarPunto = (
     amb: { id: string; puntos: Punto[] },
     indice: number,
-    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna" = "ambiente"
+    de: "ambiente" | "losa" | "cajon" | "banquina" | "cielorraso" | "buna" | "superficie" = "ambiente"
   ) => {
     if (amb.puntos.length <= 3) return;
     if (de === "buna") {
@@ -3727,10 +3853,14 @@ export default function EditorPlanta({
       else if (verCielorraso) setVerCielorraso(false);
       else setSeleccion(null);
     } else if (e.key === "Enter") {
+      // Sin esto, si cerrar abre una pregunta —la primera superficie de
+      // venta—, el mismo Enter aprieta su Cancelar, que ya tiene el foco.
+      e.preventDefault();
       if (herramienta === "ambiente") cerrarAmbiente(enCurso);
       else if (herramienta === "losa") cerrarLosa(enCurso);
       else if (herramienta === "cajon") cerrarCajon(enCurso);
       else if (herramienta === "banquina") cerrarBanquina(enCurso);
+      else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
       else if (herramienta === "capa") terminarCapaAMano();
       else setEnCurso([]);
     } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -3941,6 +4071,16 @@ export default function EditorPlanta({
     : null;
   const banquinaElegida =
     seleccion?.tipo === "banquina" ? dibujo.banquinas.find((b) => b.id === seleccion.id) ?? null : null;
+  const superficieElegida =
+    seleccion?.tipo === "superficie" ? dibujo.superficies.find((s) => s.id === seleccion.id) ?? null : null;
+  /** Lo que se vende de esta planta, por un piso. Sin escala no mide. */
+  const medidasDeVenta = mpp !== null ? medirSuperficies(dibujo.superficies, mpp, venta.porcentajes) : null;
+  const medidaDeLaSuperficie = superficieElegida
+    ? medidasDeVenta?.superficies.find((m) => m.id === superficieElegida.id) ?? null
+    : null;
+  /** Cuántos pisos son esta planta: lo que multiplica lo que se vende. */
+  const pisosDeVenta =
+    pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Math.max(1, Number(repeticiones) || 1);
   const medidaDeLaBanquina = banquinaElegida
     ? terminaciones?.banquinas.find((b) => b.id === banquinaElegida.id) ?? null
     : null;
@@ -4179,7 +4319,8 @@ export default function EditorPlanta({
     herramienta === "tabique" ||
     herramienta === "losa" ||
     herramienta === "cajon" ||
-    herramienta === "banquina";
+    herramienta === "banquina" ||
+    herramienta === "superficie";
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
   // mismo imán: el guía se clava en la esquina exacta.
   const marcando =
@@ -4194,6 +4335,7 @@ export default function EditorPlanta({
   const tocableDelCielorraso = enElPlano ? "auto" : "none";
   const tocableDeEstructura =
     herramienta === "seleccionar" && modo === "estructura" ? "auto" : "none";
+  const tocableDeVenta = herramienta === "seleccionar" && modo === "venta" ? "auto" : "none";
 
   // ---- La electricidad, para dibujar y para el panel ----
   const bocas = dibujo.electricidad.bocas;
@@ -4330,7 +4472,9 @@ export default function EditorPlanta({
         ? { de: "cajon" as const, id: cajonElegido.id, puntos: cajonElegido.puntos }
         : banquinaElegida
           ? { de: "banquina" as const, id: banquinaElegida.id, puntos: banquinaElegida.puntos }
-          : null;
+          : superficieElegida
+            ? { de: "superficie" as const, id: superficieElegida.id, puntos: superficieElegida.puntos }
+            : null;
 
   /** De qué color van las agarraderas de lo que se está editando: la buña en
    *  el suyo, porque su anillo nace encima de otro contorno y hay que poder
@@ -4949,6 +5093,7 @@ export default function EditorPlanta({
               else if (herramienta === "losa") cerrarLosa(enCurso);
               else if (herramienta === "cajon") cerrarCajon(enCurso);
               else if (herramienta === "banquina") cerrarBanquina(enCurso);
+              else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
               else if (herramienta === "muro" || herramienta === "viga" || herramienta === "tabique") setEnCurso([]);
               else if (herramienta === "capa" && capaAMano) terminarCapaAMano();
             }}
@@ -5481,7 +5626,7 @@ export default function EditorPlanta({
                 nombres, y no se toca. Las losas van abajo, las vigas encima y
                 las columnas arriba de todo: es el orden en que se tapan. */}
             {mpp !== null && hayEstructura && ve("estructura") && (
-              <g opacity={modo === "estructura" ? 1 : modo === "electricidad" ? 0.35 : 0.7}>
+              <g opacity={modo === "estructura" ? 1 : modo === "electricidad" || modo === "venta" ? 0.35 : 0.7}>
                 {estructura.losas.map((l) => {
                   const elegida = losaElegida?.id === l.id;
                   const centro = centroDe(l.puntos);
@@ -5781,6 +5926,55 @@ export default function EditorPlanta({
                 </Cota>
               </g>
             )}
+
+            {/* Las superficies de venta, sólo en su modo: fuera de él taparían
+                el dibujo y no dicen nada de cómo se construye. Cada tipo en su
+                color, con su nombre y lo que mide. */}
+            {modo === "venta" &&
+              mpp !== null &&
+              dibujo.superficies.map((s) => {
+                const elegida = superficieElegida?.id === s.id;
+                const color = COLOR_DE_SUPERFICIE[s.tipo];
+                const centro = centroDe(s.puntos);
+                const medida = medidasDeVenta?.superficies.find((m) => m.id === s.id);
+                return (
+                  <g key={s.id}>
+                    <polygon
+                      points={s.puntos.map((p) => `${p.x},${p.y}`).join(" ")}
+                      fill={color}
+                      fillOpacity={elegida ? 0.32 : 0.18}
+                      stroke={color}
+                      strokeWidth={(elegida ? 2.5 : 1.5) * u}
+                      style={{ pointerEvents: tocableDeVenta }}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.stopPropagation();
+                        lienzo.current?.focus({ preventScroll: true });
+                        elegir({ tipo: "superficie", id: s.id });
+                      }}
+                    />
+                    <text
+                      x={centro.x}
+                      y={centro.y}
+                      textAnchor="middle"
+                      fontSize={12 * u}
+                      fontWeight={600}
+                      fill="#111111"
+                      stroke="#ffffff"
+                      strokeWidth={3 * u}
+                      paintOrder="stroke"
+                      style={{ pointerEvents: "none" }}
+                    >
+                      {s.nombre || NOMBRE_DE_TIPO[s.tipo]}
+                      {medida && (
+                        <tspan x={centro.x} dy={14 * u} fontWeight={400}>
+                          {`${formatM2(medida.area)} · ${formatPorcentaje(medida.porcentaje)}`}
+                        </tspan>
+                      )}
+                    </text>
+                  </g>
+                );
+              })}
 
             {/* Las bocas de electricidad. Fuera de su modo se ven atenuadas y
                 no se tocan, como la estructura. */}
@@ -7385,6 +7579,92 @@ export default function EditorPlanta({
               </section>
             )}
 
+            {herramienta === "superficie" && !superficieElegida && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="ambiente"
+                  color={COLOR_DE_SUPERFICIE[moldeDeSuperficie.tipo]}
+                  titulo="Superficie nueva"
+                  detalle={`Se vende al ${formatPorcentaje(venta.porcentajes[moldeDeSuperficie.tipo])}`}
+                />
+                <Seccion titulo="Superficie">
+                  <Fila icono="nombre" nombre="Nombre">
+                    <input
+                      type="text"
+                      value={moldeDeSuperficie.nombre}
+                      placeholder="Depto 1A"
+                      onChange={(e) => setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: e.target.value })}
+                      aria-label="Nombre de la superficie"
+                      style={textoEnPastilla}
+                    />
+                  </Fila>
+                  <Fila icono="tipo" nombre="Tipo">
+                    <Desplegable
+                      valor={moldeDeSuperficie.tipo}
+                      opciones={TIPOS_DE_SUPERFICIE}
+                      alCambiar={(tipo) => setMoldeDeSuperficie({ ...moldeDeSuperficie, tipo })}
+                    />
+                  </Fila>
+                </Seccion>
+              </section>
+            )}
+
+            {superficieElegida && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="ambiente"
+                  color={COLOR_DE_SUPERFICIE[superficieElegida.tipo]}
+                  titulo={superficieElegida.nombre || "Superficie"}
+                  detalle={NOMBRE_DE_TIPO[superficieElegida.tipo]}
+                >
+                  <BotonIcono icono="borrar" nombre="Borrar superficie" peligro onClick={borrarSeleccion} />
+                </Encabezado>
+                <Seccion titulo="Superficie">
+                  <Fila icono="nombre" nombre="Nombre">
+                    <input
+                      type="text"
+                      value={superficieElegida.nombre}
+                      placeholder="Sin nombre"
+                      onChange={(e) => cambiarSuperficie(superficieElegida.id, { nombre: e.target.value }, false)}
+                      aria-label="Nombre de la superficie"
+                      style={textoEnPastilla}
+                    />
+                  </Fila>
+                  <Fila icono="tipo" nombre="Tipo">
+                    <Desplegable
+                      valor={superficieElegida.tipo}
+                      opciones={TIPOS_DE_SUPERFICIE}
+                      alCambiar={(tipo) => cambiarSuperficie(superficieElegida.id, { tipo })}
+                    />
+                  </Fila>
+                  {/* Vacío es el del tipo en la obra; escrito, el de ésta. */}
+                  <Fila icono="piso" nombre="Venta">
+                    <CampoNumero
+                      key={`${superficieElegida.id}-${superficieElegida.tipo}`}
+                      valor={superficieElegida.porcentaje}
+                      unidad="%"
+                      paso={5}
+                      vacio={String(venta.porcentajes[superficieElegida.tipo])}
+                      alCambiar={(porcentaje) =>
+                        cambiarSuperficie(superficieElegida.id, {
+                          porcentaje: porcentaje === null ? null : Math.min(100, porcentaje),
+                        })
+                      }
+                    />
+                  </Fila>
+                </Seccion>
+                {medidaDeLaSuperficie && (
+                  <Medidas
+                    valores={[
+                      { valor: formatM2(medidaDeLaSuperficie.area), nombre: "entera" },
+                      { valor: formatPorcentaje(medidaDeLaSuperficie.porcentaje), nombre: "se vende" },
+                      { valor: formatM2(medidaDeLaSuperficie.venta), nombre: "de venta" },
+                    ]}
+                  />
+                )}
+              </section>
+            )}
+
             {herramienta === "banquina" && !banquinaElegida && (
               <section style={bloqueDePanel}>
                 <Encabezado icono="banquina" color={BANQUINA} titulo="Banquina nueva" detalle="Su contorno, como un cajón" />
@@ -8843,6 +9123,47 @@ export default function EditorPlanta({
           </div>
 
           <div style={solapa === "medidas" ? contenidoDeSolapa : oculto}>
+            {/* En el modo Venta, lo que se vende: de esta planta por tipo y,
+                con las otras, lo de toda la obra, que es lo que va a Datos
+                de obra. */}
+            {modo === "venta" && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Venta</h3>
+                {!medidasDeVenta || dibujo.superficies.length === 0 ? (
+                  <p style={nota}>Nada todavía.</p>
+                ) : (
+                  <>
+                    {TIPOS_DE_SUPERFICIE.map(({ valor, nombre: tipo }) =>
+                      medidasDeVenta.porTipo[valor].area > 0 ? (
+                        <Renglon key={valor} nombre={`${tipo} · ${formatM2(medidasDeVenta.porTipo[valor].area)}`}>
+                          {formatM2(medidasDeVenta.porTipo[valor].venta)}
+                        </Renglon>
+                      ) : null
+                    )}
+                    <Renglon nombre="Venta por piso" fuerte>
+                      {formatM2(medidasDeVenta.venta)}
+                    </Renglon>
+                    <Renglon nombre="Obra por piso">{formatM2(medidasDeVenta.obra)}</Renglon>
+                    {pisosDeVenta > 1 && (
+                      <Renglon nombre={`Por ${pisosDeVenta} pisos`}>
+                        {formatM2(medidasDeVenta.venta * pisosDeVenta)}
+                      </Renglon>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
+            {modo === "venta" && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Toda la obra</h3>
+                <Renglon nombre="Venta" fuerte>
+                  {formatM2(venta.otras.venta + (medidasDeVenta?.venta ?? 0) * pisosDeVenta)}
+                </Renglon>
+                <Renglon nombre="Obra">
+                  {formatM2(venta.otras.obra + (medidasDeVenta?.obra ?? 0) * pisosDeVenta)}
+                </Renglon>
+              </section>
+            )}
             {/* En el modo Electricidad, lo primero son sus bocas: es lo que
                 se está contando. */}
             {modo === "electricidad" && (
@@ -11217,6 +11538,10 @@ function pistaDe(
       return puntos < 3
         ? "Clic en cada esquina del cajón: su fondo y sus frentes, los lados que no van contra un muro."
         : "Para cerrarlo, clic en la primera esquina o Enter.";
+    case "superficie":
+      return puntos < 3
+        ? "Clic en cada esquina de lo que se vende."
+        : "Para cerrarla, clic en la primera esquina o Enter.";
     case "banquina":
       return puntos < 3
         ? "Clic en cada esquina de la banquina: lo de arriba y sus frentes, los lados que no van contra un muro."
@@ -11230,6 +11555,9 @@ function pistaDe(
     case "centro":
       return "Clic en el techo del ambiente donde va el centro: se pega a las esquinas y las guías.";
     case "seleccionar":
+      if (modo === "venta") {
+        return "Clic en una superficie para verla y corregirla. Doble clic en un lado le suma un punto. Supr borra.";
+      }
       if (modo === "electricidad") {
         return "Clic en una boca para verla y moverla: la caja se desliza por su muro, el centro va adonde lo lleves. Supr borra.";
       }
@@ -11315,7 +11643,21 @@ const MODOS: { valor: Modo; nombre: string }[] = [
   { valor: "arquitectura", nombre: "Arquitectura" },
   { valor: "estructura", nombre: "Estructura" },
   { valor: "electricidad", nombre: "Electricidad" },
+  { valor: "venta", nombre: "Venta" },
 ];
+
+/** El color de cada tipo de superficie de venta: el mismo en el 3D. */
+const COLOR_DE_SUPERFICIE: Record<TipoDeSuperficie, string> = {
+  cubierta: "#2563eb",
+  semicubierta: "#0d9488",
+  descubierta: "#ca8a04",
+};
+const NOMBRE_DE_TIPO = Object.fromEntries(TIPOS_DE_SUPERFICIE.map((t) => [t.valor, t.nombre])) as Record<
+  TipoDeSuperficie,
+  string
+>;
+const formatPorcentaje = (n: number) =>
+  `${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(n)} %`;
 const COLOR_ABERTURA: Record<TipoAbertura, string> = {
   puerta: "#b45309",
   ventana: "#0e7490",

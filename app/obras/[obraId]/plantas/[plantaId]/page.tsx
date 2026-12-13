@@ -3,6 +3,8 @@ import EditorPlanta from "@/components/EditorPlanta";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import { getObraPorSlug } from "@/lib/obras";
+import { metrosPorPixel } from "@/lib/planta-dibujo";
+import { medirSuperficies, porcentajesDeLaObra, sumarMedidas } from "@/lib/planta-superficies";
 import {
   getCapasDisponibles,
   getPisos,
@@ -71,6 +73,16 @@ export default async function PlantaPage({
     );
   }
 
+  // Lo que se vende en las otras plantas, por sus pisos iguales: con lo de
+  // ésta, que el editor mide en vivo, da el total de la obra.
+  const porcentajes = porcentajesDeLaObra(obra);
+  const otras = plantas.filter(
+    (p) => p.id !== planta.id && p.dibujo.superficies.length > 0 && metrosPorPixel(p.escala) !== null
+  );
+  const deLasOtras = sumarMedidas(
+    otras.map((p) => medirSuperficies(p.dibujo.superficies, metrosPorPixel(p.escala)!, porcentajes, p.repeticiones))
+  );
+
   // Sin la cabecera de la obra: el editor es una mesa de trabajo y ocupa la
   // ventana entera. El "← Volver" y el nombre de la planta van en su barra.
   return (
@@ -132,6 +144,15 @@ export default async function PlantaPage({
         tiposDeAberturaDeLaObra={tiposDeAbertura}
         guardarTipoDeAberturaEnLaObra={guardarTipoDeAbertura.bind(null, obra.id)}
         tareasDelCatalogo={tareasDelCatalogo}
+        venta={{
+          porcentajes,
+          otras: { venta: deLasOtras.venta, obra: deLasOtras.obra },
+          hayEnOtras: otras.length > 0,
+          manual: {
+            venta: obra.sup_venta_m2 ? Number(obra.sup_venta_m2) : null,
+            obra: obra.sup_construccion_m2 ? Number(obra.sup_construccion_m2) : null,
+          },
+        }}
       />
     </AppShell>
   );

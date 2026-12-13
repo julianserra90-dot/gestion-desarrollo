@@ -54,6 +54,14 @@ import { anilloDeBuna, contornoDeCielorraso, ladosDeBuna, largoDeBuna } from "@/
 import { cajaDe, LADO_DE_CENTRO, puntoDeBoca, SALIENTE_DE_TAPA, simboloDe } from "@/lib/planta-electricidad";
 import { piezasDeCapas } from "@/lib/planta-capas";
 import { carasPintables } from "@/lib/planta-pintura";
+import {
+  areaDeSuperficie,
+  PORCENTAJES_INICIALES,
+  porcentajeDe,
+  TIPOS_DE_SUPERFICIE,
+  type PorcentajesDeVenta,
+  type TipoDeSuperficie,
+} from "@/lib/planta-superficies";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import {
   type Cara,
@@ -103,7 +111,23 @@ export type ClaseDeSolido =
   | "columna"
   | "metal"
   /** Una boca de electricidad: la tapa de su caja, o el centro en el techo. */
-  | "boca";
+  | "boca"
+  /** Las superficies de venta: una lámina sobre el piso, del color de su
+   *  tipo. Una clase por tipo, que es lo que les da el color. */
+  | "ventaCubierta"
+  | "ventaSemicubierta"
+  | "ventaDescubierta";
+
+/** La clase de sólido de cada tipo de superficie de venta. */
+export const CLASE_DE_VENTA: Record<TipoDeSuperficie, ClaseDeSolido> = {
+  cubierta: "ventaCubierta",
+  semicubierta: "ventaSemicubierta",
+  descubierta: "ventaDescubierta",
+};
+
+/** De qué alto se ve la lámina de una superficie de venta, sobre el piso
+ *  terminado: lo justo para que no se pierda dentro del piso. */
+const LAMINA_DE_VENTA = { desde: 0.01, hasta: 0.05 };
 
 export type Solido = {
   clase: ClaseDeSolido;
@@ -277,7 +301,9 @@ export function modeloDePlanta(
   /** Las tareas que revisten: hasta dónde llegan es desde dónde se pinta. */
   revestimientos: Set<string> = new Set(),
   /** Apilar por el punto guía y no por la esquina: sólo si todas lo tienen. */
-  porGuia = false
+  porGuia = false,
+  /** A cuánto se vende cada tipo de superficie en la obra. */
+  porcentajes: PorcentajesDeVenta = PORCENTAJES_INICIALES
 ): Modelo | null {
   const mpp = metrosPorPixel(planta.escala);
   if (mpp === null) return null;
@@ -1344,6 +1370,26 @@ export function modeloDePlanta(
       largo: alDecimoDeMilimetro(v.largo),
       unidades: v.unidades,
     }));
+  }
+
+  // ---- Las superficies de venta -------------------------------------------
+  // No son nada que se construya: no llevan tareas ni avance. Están para ver
+  // en el edificio qué se vende y cómo.
+  for (const s of dibujo.superficies) {
+    const objeto = `superficie:${s.id}`;
+    sumar(CLASE_DE_VENTA[s.tipo], objeto, objeto, s.puntos, LAMINA_DE_VENTA.desde, LAMINA_DE_VENTA.hasta);
+    const area = areaDeSuperficie(s, mpp);
+    const porcentaje = porcentajeDe(s, porcentajes);
+    objetos[objeto] = {
+      titulo: `Superficie ${TIPOS_DE_SUPERFICIE.find((t) => t.valor === s.tipo)?.nombre.toLowerCase() ?? ""}`,
+      nombre: s.nombre,
+      renglones: [
+        ["Entera", formatM2(area)],
+        ["Se vende", `${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(porcentaje)} %`],
+        ["De venta", formatM2((area * porcentaje) / 100)],
+      ],
+      campos: [],
+    };
   }
 
   if (enObra.length === 0)

@@ -5,6 +5,7 @@ import ObraSidebar from "@/components/ObraSidebar";
 import Volver from "@/components/Volver";
 import * as ui from "@/components/ui";
 import { getObraPorSlug } from "@/lib/obras";
+import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { type Modelo, modeloDePlanta } from "@/lib/planta-3d";
 import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
 import {
@@ -91,7 +92,16 @@ export default async function Edificio3DPage({
         },
       },
     };
-    const modelo = modeloDePlanta(conTipos, suPiso.altura, nombres, mapaDeTipos, subtareas, revestimientos, porGuia);
+    const modelo = modeloDePlanta(
+      conTipos,
+      suPiso.altura,
+      nombres,
+      mapaDeTipos,
+      subtareas,
+      revestimientos,
+      porGuia,
+      porcentajesDeLaObra(obra)
+    );
     if (modelo && modelo.solidos.length > 0) modelos[planta.id] = modelo;
   }
 

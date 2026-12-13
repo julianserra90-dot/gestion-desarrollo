@@ -14,6 +14,7 @@
 
 // La electricidad vive en su propio archivo, que no importa nada de la base.
 import { ELECTRICIDAD_VACIA, leerElectricidad, type Electricidad } from "@/lib/planta-electricidad";
+import { leerSuperficies, type Superficie } from "@/lib/planta-superficies";
 
 export type Punto = { x: number; y: number };
 
@@ -736,6 +737,9 @@ export type Dibujo = {
   auxiliares: Auxiliar[];
   /** Las bocas de electricidad (`lib/planta-electricidad.ts`). */
   electricidad: Electricidad;
+  /** Las superficies de venta marcadas sobre el plano
+   *  (`lib/planta-superficies.ts`). */
+  superficies: Superficie[];
 };
 
 /** Una línea auxiliar: horizontal a la altura `en`, o vertical en esa x. */
@@ -758,6 +762,7 @@ export const DIBUJO_VACIO: Dibujo = {
   giro: 0,
   auxiliares: [],
   electricidad: ELECTRICIDAD_VACIA,
+  superficies: [],
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1222,6 +1227,8 @@ export function leerDibujo(valor: unknown): Dibujo {
     auxiliares: leerAuxiliares(crudo.auxiliares),
     // Sin migración, como la estructura: un dibujo de antes abre sin bocas.
     electricidad: leerElectricidad(crudo.electricidad, idsDeMuros),
+    // Igual: un dibujo de antes abre sin superficies de venta.
+    superficies: leerSuperficies(crudo.superficies),
   };
 }
 
@@ -1304,6 +1311,7 @@ export function planoGirado(
       },
       cajones: dibujo.cajones.map((c) => ({ ...c, puntos: ps(c.puntos) })),
       banquinas: dibujo.banquinas.map((b) => ({ ...b, puntos: ps(b.puntos) })),
+      superficies: dibujo.superficies.map((x) => ({ ...x, puntos: ps(x.puntos) })),
       guia: dibujo.guia ? p(dibujo.guia) : null,
       // Las bocas en muro van con su muro; los centros tienen su punto.
       electricidad: {

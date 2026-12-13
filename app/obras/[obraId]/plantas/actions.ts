@@ -17,6 +17,7 @@ import { modeloDePlanta } from "@/lib/planta-3d";
 import { aplicarCambio } from "@/lib/planta-edicion";
 import { conSusTipos, leerComposicion, medidasDelMuro } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
+import { recalcularSuperficiesDeLasPlantas } from "@/lib/superficies-de-plantas";
 import { rehacerCargasDelRubro } from "@/lib/avance-del-rubro";
 import { PIEZAS_DE_ARMADO } from "@/lib/planta-electricidad";
 import { alternarTarea, guardarDesgloseDe, type RenglonParaGuardar } from "../presupuestos/computo/actions";
@@ -189,6 +190,11 @@ export async function guardarPlanta(
   if (error) return { error: error.message };
   if (noTocoNada(data)) return { error: sinPermisoPara("modificar esta planta") };
 
+  // Los m² de venta y de obra de la obra salen de todas las plantas: con
+  // ésta cambiada —sus contornos, sus pisos iguales, su escala— se rehacen.
+  const obraDeLaPlanta = data[0].obra_id;
+  const superficies = await recalcularSuperficiesDeLasPlantas(obraDeLaPlanta);
+
   revalidatePath("/", "layout");
 
   // Las bocas de electricidad van solas al cómputo (pedido del usuario: "si
@@ -196,12 +202,15 @@ export async function guardarPlanta(
   // lo demás del plano sigue pasando con el botón. Si esta planta no tiene
   // bocas, igual hay que pasar cuando el cómputo tiene bocas del plano: se
   // pudo haber borrado la última.
-  const obraId = data[0].obra_id;
+  const obraId = obraDeLaPlanta;
   if (dibujo.electricidad.bocas.length > 0 || (await tieneBocasDelPlano(obraId))) {
     const pase = await pasarAlComputo(slug, obraId, true);
     if (pase.error) {
       return { aviso: `La planta se guardó, pero las bocas no llegaron al cómputo: ${pase.error}` };
     }
+  }
+  if (superficies.error) {
+    return { aviso: `La planta se guardó, pero los m² de venta de la obra no se rehicieron: ${superficies.error}` };
   }
   return {};
 }
@@ -364,8 +373,11 @@ export async function guardarPisos(
     if (error) return { error: error.message };
   }
 
+  // Con otros pisos iguales cambian los m² de venta que salen de las plantas.
+  const superficies = await recalcularSuperficiesDeLasPlantas(obraId);
+
   revalidatePath("/", "layout");
-  return {};
+  return superficies.error ? { error: superficies.error } : {};
 }
 
 /**
@@ -1026,7 +1038,7 @@ export async function eliminarPlanta(formData: FormData) {
   // El id de Drive se lee antes: después del borrado no hay de dónde sacarlo.
   const { data: planta } = await supabase
     .from("plantas")
-    .select("imagen_drive_id")
+    .select("imagen_drive_id, obra_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -1052,6 +1064,10 @@ export async function eliminarPlanta(formData: FormData) {
   if (planta?.imagen_drive_id) {
     await eliminarArchivo(planta.imagen_drive_id).catch(() => {});
   }
+
+  // Sus superficies de venta se van con ella. Si no se pudo, queda el total
+  // de antes hasta que se guarde otra planta: no frena el borrado.
+  if (planta?.obra_id) await recalcularSuperficiesDeLasPlantas(planta.obra_id);
 
   revalidatePath("/", "layout");
   redirect(`/obras/${slug}/plantas`);

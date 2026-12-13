@@ -1,5 +1,7 @@
 import Link from "next/link";
 import InputMonto from "@/components/InputMonto";
+import { PORCENTAJES_INICIALES, porcentajesDeLaObra, TIPOS_DE_SUPERFICIE } from "@/lib/planta-superficies";
+import { superficiesDesdePlantas } from "@/lib/superficies";
 import SociosEditor, {
   type Empresa,
   type SocioInicial,
@@ -21,7 +23,15 @@ type Obra = {
   pisos: number | null;
   sup_construccion_m2: number | null;
   sup_venta_m2: number | null;
+  sup_construccion_plantas_m2?: number | null;
+  sup_venta_plantas_m2?: number | null;
+  venta_pct_cubierta?: number | null;
+  venta_pct_semicubierta?: number | null;
+  venta_pct_descubierta?: number | null;
 };
+
+const formatM2 = (n: number | null | undefined) =>
+  `${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(n ?? 0))} m²`;
 
 const ESTADOS = ["Proyecto", "En ejecución", "Pausada", "Finalizada"];
 
@@ -42,6 +52,11 @@ export default function ObraForm({
   cancelarHref: string;
   textoBoton: string;
 }) {
+  // Con superficies marcadas en las plantas, las dos salen de ahí y no se
+  // escriben acá. Lo cargado a mano viaja oculto: queda guardado, sin
+  // pisarse, y vuelve si se borra todo lo marcado.
+  const desdePlantas = obra ? superficiesDesdePlantas(obra) : false;
+  const porcentajes = obra ? porcentajesDeLaObra(obra) : PORCENTAJES_INICIALES;
   return (
     <form action={action}>
       {obra && (
@@ -135,31 +150,87 @@ export default function ObraForm({
             />
           </label>
 
-          <label style={field}>
-            <span style={label}>Superficie de construcción (m²)</span>
-            <input
-              type="number"
-              name="sup_construccion_m2"
-              min="0"
-              step="0.01"
-              defaultValue={obra?.sup_construccion_m2 ?? ""}
-              placeholder="0"
-              style={input}
-            />
-          </label>
+          {desdePlantas && obra ? (
+            <>
+              <label style={field}>
+                <span style={label}>Superficie de construcción (m²)</span>
+                <input type="hidden" name="sup_construccion_m2" value={obra.sup_construccion_m2 ?? ""} />
+                <input
+                  type="text"
+                  value={formatM2(obra.sup_construccion_plantas_m2)}
+                  readOnly
+                  style={inputDePlantas}
+                />
+                <span style={ayudaCampo}>
+                  Sale de las plantas
+                  {obra.sup_construccion_m2 ? ` · reemplaza los ${formatM2(obra.sup_construccion_m2)} cargados a mano` : ""}
+                </span>
+              </label>
 
-          <label style={field}>
-            <span style={label}>Superficie de venta (m²)</span>
-            <input
-              type="number"
-              name="sup_venta_m2"
-              min="0"
-              step="0.01"
-              defaultValue={obra?.sup_venta_m2 ?? ""}
-              placeholder="0"
-              style={input}
-            />
-          </label>
+              <label style={field}>
+                <span style={label}>Superficie de venta (m²)</span>
+                <input type="hidden" name="sup_venta_m2" value={obra.sup_venta_m2 ?? ""} />
+                <input
+                  type="text"
+                  value={formatM2(obra.sup_venta_plantas_m2)}
+                  readOnly
+                  style={inputDePlantas}
+                />
+                <span style={ayudaCampo}>
+                  Sale de las plantas
+                  {obra.sup_venta_m2 ? ` · reemplaza los ${formatM2(obra.sup_venta_m2)} cargados a mano` : ""}
+                </span>
+              </label>
+            </>
+          ) : (
+            <>
+              <label style={field}>
+                <span style={label}>Superficie de construcción (m²)</span>
+                <input
+                  type="number"
+                  name="sup_construccion_m2"
+                  min="0"
+                  step="0.01"
+                  defaultValue={obra?.sup_construccion_m2 ?? ""}
+                  placeholder="0"
+                  style={input}
+                />
+              </label>
+
+              <label style={field}>
+                <span style={label}>Superficie de venta (m²)</span>
+                <input
+                  type="number"
+                  name="sup_venta_m2"
+                  min="0"
+                  step="0.01"
+                  defaultValue={obra?.sup_venta_m2 ?? ""}
+                  placeholder="0"
+                  style={input}
+                />
+              </label>
+            </>
+          )}
+
+          {/* A cuánto se vende cada tipo de superficie marcada en las
+              plantas. Cada una puede tener el suyo; éste es con el que
+              arranca. */}
+          <div style={filaDePorcentajes}>
+            {TIPOS_DE_SUPERFICIE.map(({ valor, nombre }) => (
+              <label key={valor} style={field}>
+                <span style={label}>Venta {nombre.toLowerCase()} (%)</span>
+                <input
+                  type="number"
+                  name={`venta_pct_${valor}`}
+                  min="0"
+                  max="100"
+                  step="1"
+                  defaultValue={porcentajes[valor]}
+                  style={input}
+                />
+              </label>
+            ))}
+          </div>
 
           <label style={field}>
             <span style={label}>Unidades funcionales</span>
@@ -263,6 +334,13 @@ const field = {
   alignContent: "start" as const,
 };
 
+const filaDePorcentajes = {
+  gridColumn: "1 / -1",
+  display: "grid",
+  gridTemplateColumns: "repeat(3, 1fr)",
+  gap: "20px",
+};
+
 const fieldLarge = {
   display: "grid",
   gap: "8px",
@@ -289,6 +367,13 @@ const input = {
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
   color: "#111111",
+};
+
+// Lo que sale de las plantas se lee, no se escribe: gris, como lo apagado.
+const inputDePlantas = {
+  ...input,
+  background: "#f5f5f5",
+  color: "#555555",
 };
 
 const errorBox = {

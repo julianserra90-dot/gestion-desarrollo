@@ -3833,6 +3833,50 @@ La **incidencia va siempre sobre la superficie de venta**, nunca sobre la de
 construcción: lo que se recupera es lo vendible, así que es contra eso que se
 mide cuánto pesa la tierra. Se mostraban las dos y sobraba una.
 
+### Superficies de venta marcadas en las plantas (13/12/2026)
+Pedido del usuario: marcar sobre el PDF de cada planta lo que se vende, como la
+herramienta de ambiente, desglosado en **cubierto, semicubierto y descubierto**,
+cada tipo a un **porcentaje de venta** (cubierto 100 %, semicubierto 50 %…), y
+que eso alimente Datos de obra "avisando que anula lo cargado a mano". Con eso
+salen el valor del m² de venta y la incidencia del lote. Vuelve el desglose
+que antes se había simplificado, pero ahora medido y no tipeado.
+
+- **Modo Venta** en el editor de plantas (al lado de Electricidad), con la
+  herramienta **Superficie**: un contorno que se dibuja y corrige igual que un
+  ambiente o un cajón. Va en `dibujo.superficies` (`lib/planta-superficies.ts`:
+  tipo, nombre, puntos, `porcentaje`). Sólo se ve en su modo: en los otros
+  tapaba el dibujo.
+- **Porcentaje por tipo y cada una el suyo** (respuesta del usuario): los tres
+  de la obra van en `obras.venta_pct_*` (se cargan en Datos de obra, arrancan
+  100/50/25); `porcentaje` null en la superficie es "el de su tipo".
+- **m² de obra** = cubierta + semicubierta **enteras**, sin porcentaje (el
+  usuario: "de las plantas saco los m² de obra y los m² de venta"; la regla
+  de qué entra la elegí yo y se la dije). Lo descubierto no es construido. Un
+  hall común se marca cubierto al 0 %: suma a la obra, no a la venta.
+- **m² de venta** = cada superficie por su porcentaje. Las dos, por los pisos
+  iguales de su planta (`plantas.repeticiones`).
+- Los totales se guardan en `obras.sup_venta_plantas_m2` y
+  `sup_construccion_plantas_m2` (`recalcularSuperficiesDeLasPlantas`, en
+  `lib/superficies-de-plantas.ts`), al guardar una planta, la definición de
+  pisos, la obra (los porcentajes) o al borrar una planta. Así Beneficio, Lote,
+  Estado y el Resumen los leen sin abrir los dibujos.
+- **Las de las plantas mandan**: `lib/superficies.ts` las prefiere si no son
+  null. Lo cargado a mano **no se pisa**: queda guardado, Datos de obra lo
+  muestra como "reemplaza los X m² cargados a mano" (el campo, de sólo
+  lectura, con lo de las plantas) y vuelve solo si se borran todas las marcadas.
+- El aviso sale al cerrar la **primera** superficie de la obra, si hay m²
+  cargados a mano (`preguntar`, "Marcar igual").
+- **3D**: una lámina de 4 cm sobre el piso, del color de su tipo (azul,
+  verde agua, ocre: los mismos del plano), con su capa de vista
+  "Superficies de venta" **apagada de entrada** —tapaba el piso y el
+  avance—. Su ficha dice entera, porcentaje y de venta. No llevan tareas.
+- Pozo: el Enter que cierra un contorno tiene que hacer `preventDefault`. Si
+  cerrar abre una pregunta, el foco ya está en su Cancelar y el mismo Enter lo
+  apretaba (la superficie no se creaba y no se veía por qué).
+- Probado en Andonaegui (planta tipo, 4 pisos): 46,28 m² semicubierta al 30 %
+  → 13,88 m² por piso, 55,54 m² de venta y 185,12 m² de obra en la obra; al
+  borrarla volvieron los 420 / 378 m² de a mano.
+
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
 (08/10/2026; pasó por 16:9, 4:3 y cuadrada antes de volver acá), para que las
@@ -4456,7 +4500,13 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (25/11/2026)**: del cómputo sale **una sola cotización**. Se
+**Lo último (13/12/2026)**: **superficies de venta en las plantas** (modo
+Venta): cubierta, semicubierta y descubierta, cada una a su porcentaje; dan los
+m² de venta y de obra de la obra y reemplazan los cargados a mano, avisando.
+Se ven en el 3D. Está en "Superficies de venta marcadas en las plantas".
+Migración `20261213100000_superficies_de_venta_desde_las_plantas`, aplicada.
+
+**Antes (25/11/2026)**: del cómputo sale **una sola cotización**. Se
 tildan tareas en la tabla, su desglose se suma en una lista de materiales y
 eso va como items de un pedido "A cotizar", con cantidad y sin precio. La
 casilla "Cotización" de cada renglón del desglose se sacó. La casilla nueva

@@ -2420,6 +2420,7 @@ const OPCIONES: { clave: CapaDeVista; nombre: string; madre?: CapaDeVista }[] = 
   { clave: "bunas", nombre: "Buñas", madre: "cielorrasos" },
   { clave: "estructura", nombre: "Estructura" },
   { clave: "electricidad", nombre: "Electricidad" },
+  { clave: "superficies", nombre: "Superficies de venta" },
 ];
 
 /** Con qué capa de vista se prende y apaga cada clase de sólido. */
@@ -2441,6 +2442,9 @@ const CAPA_DE: Record<ClaseDeSolido, CapaDeVista> = {
   columna: "estructura",
   metal: "estructura",
   boca: "electricidad",
+  ventaCubierta: "superficies",
+  ventaSemicubierta: "superficies",
+  ventaDescubierta: "superficies",
 };
 
 const VISTAS: { valor: Vista; nombre: string }[] = [
@@ -2512,6 +2516,11 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   metal: { color: "#3f4754", opacidad: 1 },
   // Amarillo de electricidad: se ven de lejos sobre el blanco de las paredes.
   boca: { color: "#e8401c", opacidad: 1 },
+  // Los mismos colores que en el modo Venta de la planta, translúcidos: se
+  // ve el piso debajo.
+  ventaCubierta: { color: "#2563eb", opacidad: 0.55 },
+  ventaSemicubierta: { color: "#0d9488", opacidad: 0.55 },
+  ventaDescubierta: { color: "#ca8a04", opacidad: 0.55 },
 };
 
 const marco = {
