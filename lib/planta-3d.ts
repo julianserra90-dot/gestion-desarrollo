@@ -636,14 +636,16 @@ export function modeloDePlanta(
       const d = { x: (cara.b.x - cara.a.x) / largo, y: (cara.b.y - cara.a.y) / largo };
       const lado = cara.punta === null ? cara.lado : 1;
       const o = { x: -d.y * lado, y: d.x * lado };
-      const en = (s: number, n: number): Punto => ({
-        x: cara.a.x + d.x * (s - cara.desde) + o.x * n,
-        y: cara.a.y + d.y * (s - cara.desde) + o.y * n,
-      });
-      // Sobre la cara de lo que tiene debajo: el revoque, o el ladrillo.
-      const n0 = pieza.n0;
-      const n1 = n0 + PIEL_DE_PINTURA / mpp;
-      const puntos = [en(pieza.s0, n0), en(pieza.s1, n0), en(pieza.s1, n1), en(pieza.s0, n1)];
+      // Sobre la cara de lo que tiene debajo —el revoque, o el ladrillo—, de
+      // punta a punta de la pieza **como quedó a inglete**: en la esquina de
+      // un muro con revoque, la pintura de la punta y la del costado llegan
+      // hasta el canto de afuera del revoque y se juntan ahí. Armada sobre
+      // los puntos de la cara, se quedaba corta lo que mide el revoque y el
+      // canto gris asomaba entre las dos (pedido del usuario, 13/12/2026).
+      const piel = PIEL_DE_PINTURA / mpp;
+      const [p0, p1] = pieza.puntos;
+      const afuera = (p: Punto): Punto => ({ x: p.x + o.x * piel, y: p.y + o.y * piel });
+      const puntos = [p0, p1, afuera(p1), afuera(p0)];
       // Con su tarea: el 3D la pinta del color de esa pintura.
       levantarPiel(
         cara,

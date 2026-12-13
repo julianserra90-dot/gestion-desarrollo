@@ -3937,6 +3937,16 @@ banquina con la punta de un muro que lleva revoque.
   punta del muro de 0,60, quedó en la cara del revoque (3041,12), no en el
   ladrillo.
 
+### Pintura en 3D que da la vuelta en la punta del muro (13/12/2026)
+Pedido del usuario: en una punta con revoque y pintura, en el 3D asomaba el
+canto gris del revoque entre la pintura del costado y la de la punta. La
+pintura se levantaba sobre los puntos de la cara (`en(s0, n0)`), que en la
+esquina quedan un revoque más acá del canto de afuera. Ahora usa los puntos
+de la pieza ya a inglete (`pieza.puntos[0..1]`, que `piezasDeCapas` une con
+la pintura de la otra cara) y les suma la piel hacia afuera. Verificado con la
+planta tipo guardada (muros fc47ddac y 069efb05): la pintura de los costados
+termina en 3041,09 —el canto del revoque— y no en 3037,29.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
