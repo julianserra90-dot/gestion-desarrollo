@@ -3923,6 +3923,20 @@ el punto del teclado numérico sea coma "para todos los números".
 - Probado: cota 5,17 → "4" + punto del teclado numérico + "5" → 4,50 m; en el
   panel, flecha arriba 4,5 → 4,51.
 
+### Cajones y banquinas contra la punta terminada del muro (13/12/2026)
+Pedido del usuario: no podía armar la unión de un cajón de durlock o una
+banquina con la punta de un muro que lleva revoque.
+- Al **correr un lado** (de cajón, banquina, ambiente, losa, buña) el lado se
+  frenaba sólo a la altura de las esquinas del ladrillo, los ambientes y la
+  estructura. Ahora usa las mismas que atraen al dibujar (`verticesMenos`):
+  la cara terminada con sus capas —también la de la punta—, los cruces de las
+  auxiliares, el punto guía; y además las **auxiliares paralelas** al lado.
+- `verticesMenos` suma las esquinas de **cajones y banquinas**: uno se dibuja
+  y se arrastra contra el otro.
+- Probado: el lado del cajón del Dormitorio Frente, soltado a ~2 px de la
+  punta del muro de 0,60, quedó en la cara del revoque (3041,12), no en el
+  ladrillo.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**

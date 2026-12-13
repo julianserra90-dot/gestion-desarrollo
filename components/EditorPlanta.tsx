@@ -2568,6 +2568,11 @@ export default function EditorPlanta({
         .filter((r) => !sinBordesDe?.has(r.de[0]) && !sinBordesDe?.has(r.de[1]))
         .map((r) => r.punto),
       ...dibujo.ambientes.flatMap((a) => a.puntos),
+      // Los cajones y las banquinas: uno se arma contra el otro, y contra el
+      // muro (pedido del usuario, 13/12/2026).
+      ...[...dibujo.cajones, ...dibujo.banquinas].flatMap((c) =>
+        sinBordesDe?.has(c.id) ? [] : c.puntos
+      ),
       ...puntosDeEstructura(sinBordesDe),
       // Las esquinas de afuera de las capas dibujadas: la cara terminada.
       ...(terminaciones?.piezas ?? [])
@@ -3403,19 +3408,24 @@ export default function EditorPlanta({
         let cuanto = (p.x - inicio.x) * nx + (p.y - inicio.y) * ny;
 
         // El lado se frena a la altura de cualquier otra esquina: así una
-        // pared del ambiente queda en línea con la cara de un muro.
+        // pared del ambiente queda en línea con la cara de un muro. Son las
+        // mismas que atraen al dibujar —la cara terminada con sus capas y la
+        // de la punta de un muro, los cajones, las banquinas, los cruces de
+        // las auxiliares—: antes eran sólo las del ladrillo y no se podía
+        // llevar un cajón hasta el revoque de la punta (13/12/2026).
         let alineadoCon: Punto | null = null;
         if (conGuias) {
           let menor = IMAN * u * 0.6;
+          const delLado = (q: Punto) => mismoPunto(q, a) || mismoPunto(q, b);
+          // Una auxiliar paralela al lado también lo frena: un punto de ella
+          // a la altura del lado.
+          const enAuxiliares = dibujo.auxiliares.flatMap((l) => {
+            const paralela = l.horizontal ? Math.abs(ny) > 0.999 : Math.abs(nx) > 0.999;
+            return paralela ? [l.horizontal ? { x: a.x, y: l.en } : { x: l.en, y: a.y }] : [];
+          });
           const otros = [
-            ...dibujo.muros.flatMap((m) => [m.a, m.b, ...(bordes.get(m.id)?.esquinas ?? [])]),
-            ...rincones.map((r) => r.punto),
-            // Corriendo una buña, las esquinas de su propio ambiente sí
-            // atraen: es contra ellas que se la deja a la altura del muro.
-            ...dibujo.ambientes.flatMap((amb) =>
-              amb.id === agarrado.id && agarrado.de !== "buna" ? [] : amb.puntos
-            ),
-            ...puntosDeEstructura(new Set([agarrado.id])),
+            ...verticesMenos(undefined, new Set([agarrado.id])).filter((q) => !delLado(q)),
+            ...enAuxiliares,
             ...puntos.filter((_, k) => k !== indice && k !== (indice + 1) % puntos.length),
           ];
           for (const otro of otros) {
