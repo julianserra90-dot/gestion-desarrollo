@@ -91,7 +91,7 @@ export default function Edificio3D({
   rutaDePlantas,
   editar,
   tareasDeAvance = [],
-  marcas = [],
+  marcas: marcasDelServidor = SIN_MARCAS,
   marcar,
   inicial,
   cabecera,
@@ -259,8 +259,30 @@ export default function Edificio3D({
   /** El día con que se marca lo hecho, y desde cuándo (null: en el día). */
   const [dia, setDia] = useState(hoy);
   const [desdeDia, setDesdeDia] = useState<string | null>(null);
-  const [marcando, iniciarMarcado] = useTransition();
+  const [, iniciarMarcado] = useTransition();
   const [errorAlMarcar, setErrorAlMarcar] = useState<string | null>(null);
+  /**
+   * Lo que se acaba de tildar o destildar, mientras el servidor lo guarda y
+   * rehace el avance: se ve al instante —en la lista y en el edificio— y no
+   * cuando vuelve todo (pedido del usuario, 13/12/2026: "demora un tiempo en
+   * tildarse"). Cada cambio se olvida cuando las marcas del servidor ya lo
+   * dicen, o si guardarlo falla.
+   */
+  const [alInstante, setAlInstante] = useState<{ clave: string; marca: MarcaDeAvance | null }[]>([]);
+  const [marcasVistas, setMarcasVistas] = useState(marcasDelServidor);
+  if (marcasVistas !== marcasDelServidor) {
+    setMarcasVistas(marcasDelServidor);
+    const enElServidor = new Set(marcasDelServidor.map(claveDeMarca));
+    setAlInstante((antes) => antes.filter((c) => (c.marca !== null) !== enElServidor.has(c.clave)));
+  }
+  const marcas = useMemo(() => {
+    if (alInstante.length === 0) return marcasDelServidor;
+    const cambiadas = new Map(alInstante.map((c) => [c.clave, c.marca]));
+    return [
+      ...marcasDelServidor.filter((m) => !cambiadas.has(claveDeMarca(m))),
+      ...[...cambiadas.values()].filter((m): m is MarcaDeAvance => m !== null),
+    ];
+  }, [marcasDelServidor, alInstante]);
   const tareaEnAvance = vista === "avance" ? tareaVista : null;
   /** Lo de a mano de la tarea en Avance, piso por piso: "piso:cantidad,…" —"x"
    *  lo cargado sin piso—. Se pinta en amarillo sobre lo pendiente —en verde si completa el piso—. */
@@ -278,6 +300,19 @@ export default function Edificio3D({
     .map((m) => `${m.planta}|${m.piso}|${m.objeto}`)
     .sort()
     .join(",");
+  /**
+   * Las cosas donde ya se hizo alguna subtarea de la tarea que se mira y la
+   * tarea todavía no —el enduido y fijado, sin el látex—: van en amarillo,
+   * porque ahí falta terminar algo (pedido del usuario, 13/12/2026).
+   */
+  const empezadasDeLaTarea = (() => {
+    if (!tareaEnAvance) return "";
+    const hijas = new Set(tareasDeAvance.filter((t) => t.madre === tareaEnAvance).map((t) => t.id));
+    if (hijas.size === 0) return "";
+    return [...new Set(marcas.filter((m) => hijas.has(m.tarea)).map((m) => `${m.planta}|${m.piso}|${m.objeto}`))]
+      .sort()
+      .join(",");
+  })();
   /**
    * Las tareas del rubro mirado, en una cadena: el edificio se rehace sólo
    * cuando cambia el rubro, y no en cada render por venir la lista de afuera.
@@ -1062,6 +1097,7 @@ export default function Edificio3D({
       // lo que falta en blanco, y lo que no lleva la tarea apenas insinuado,
       // para ubicarse. Sólo lo que la lleva se puede tocar.
       const hechas = new Set(hechasDeLaTarea.split(","));
+      const empezadas = new Set(empezadasDeLaTarea.split(","));
       // Lo cargado a mano que todavía no se marcó: se pinta en amarillo
       // sobre lo pendiente, cosa por cosa hasta cubrirlo. Lo de cada piso, en
       // su piso; lo cargado sin piso, en lo que quede pendiente, del piso más
@@ -1158,7 +1194,9 @@ export default function Edificio3D({
             ? "contexto"
             : hechas.has(`${piso.planta}|${piso.numero}|${solido.objeto}`)
               ? "hecho"
-              : deAMano.objetos.has(solido.objeto)
+              : empezadas.has(`${piso.planta}|${piso.numero}|${solido.objeto}`)
+                ? "aMano"
+                : deAMano.objetos.has(solido.objeto)
                 ? deAMano.completo
                   ? "hecho"
                   : "aMano"
@@ -1290,6 +1328,7 @@ export default function Edificio3D({
     soloElPiso,
     tareaEnAvance,
     hechasDeLaTarea,
+    empezadasDeLaTarea,
     tareasDelRubro,
     colorDe,
     subtareasDePintura,
@@ -1480,12 +1519,31 @@ export default function Edificio3D({
     if (!elegido || !marcar) return;
     const { planta, piso, objeto } = elegido;
     const hecho = marcaDe(tareaId) === null;
+    // Se ve ya, con lo que mide la cosa en la unidad de la tarea, como lo
+    // guarda el servidor.
+    const clave = claveDeMarca({ planta, piso, objeto, tarea: tareaId });
+    const medida = modelos[planta]?.objetos[objeto]?.tareas?.find((t) => t.tarea === tareaId);
+    const unidad = tareasDeAvance.find((t) => t.id === tareaId)?.unidad ?? "m²";
+    const cantidad = medida ? cantidadEnUnidad(medida, unidad) ?? 0 : 0;
+    setAlInstante((antes) => [
+      ...antes.filter((c) => c.clave !== clave),
+      { clave, marca: hecho ? { planta, piso, objeto, tarea: tareaId, cantidad, fecha: dia } : null },
+    ]);
     iniciarMarcado(async () => {
       const r = await marcar({ planta, piso, objeto, tarea: tareaId, hecho, fecha: dia, fechaInicio: desdeDia });
       setErrorAlMarcar(r.error ?? null);
-      if (!r.error) router.refresh();
+      if (r.error) {
+        // No se guardó: vuelve a como estaba.
+        setAlInstante((antes) => antes.filter((c) => c.clave !== clave));
+        return;
+      }
+      router.refresh();
     });
   };
+  /** Si lo elegido no tiene hecha la tarea pero sí alguna de sus subtareas. */
+  const empezadaEnElElegido = (tareaId: string) =>
+    marcaDe(tareaId) === null &&
+    tareasDeAvance.some((t) => t.madre === tareaId && marcaDe(t.id) !== null);
 
   return (
     <div style={marco}>
@@ -1929,7 +1987,7 @@ export default function Edificio3D({
                                   <input
                                     type="checkbox"
                                     checked={marca !== null}
-                                    disabled={marcando || !marcar || !sePuede}
+                                    disabled={!marcar || !sePuede}
                                     onChange={() => alternarHecho(tarea.id)}
                                     style={tilde}
                                   />
@@ -1941,8 +1999,12 @@ export default function Edificio3D({
                                       {!tarea.enComputo && " · no está en el cómputo"}
                                     </span>
                                   </span>
-                                  <span style={marca ? estadoHecho : estadoPendiente}>
-                                    {marca ? formatDia(marca.fecha) : "Pendiente"}
+                                  <span
+                                    style={
+                                      marca ? estadoHecho : empezadaEnElElegido(tarea.id) ? estadoEnCurso : estadoPendiente
+                                    }
+                                  >
+                                    {marca ? formatDia(marca.fecha) : empezadaEnElElegido(tarea.id) ? "En curso" : "Pendiente"}
                                   </span>
                                 </label>
                               </li>
@@ -2139,6 +2201,12 @@ function Menu({
  */
 /** Sin cargas a mano: siempre el mismo objeto. */
 const SIN_CARGAS: Record<string, Record<string, number>> = {};
+const SIN_MARCAS: MarcaDeAvance[] = [];
+
+/** Qué marca es: una tarea en una cosa de una planta, en un piso. */
+function claveDeMarca(m: Pick<MarcaDeAvance, "planta" | "piso" | "objeto" | "tarea">): string {
+  return `${m.planta}|${m.piso}|${m.objeto}|${m.tarea}`;
+}
 
 /** Sin pinturas: siempre la misma lista vacía, así los colores no se rehacen. */
 const SIN_PINTURAS: { id: string; nombre: string; madre: string | null }[] = [];
@@ -2956,6 +3024,9 @@ const detalleDeTarea = { fontSize: "12px", color: "#777777" };
 const estadoHecho = { fontSize: "12px", fontWeight: 600, color: HECHO, whiteSpace: "nowrap" as const };
 
 const estadoPendiente = { fontSize: "12px", color: "#9a9a9a", whiteSpace: "nowrap" as const };
+
+/** Empezada: hecha alguna de sus subtareas, del amarillo de lo hecho en parte. */
+const estadoEnCurso = { fontSize: "12px", fontWeight: 600, color: "#b8860b", whiteSpace: "nowrap" as const };
 
 const errorDeCampo = {
   fontSize: "13px",

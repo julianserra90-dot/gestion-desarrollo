@@ -3962,6 +3962,21 @@ cotas … detectar el centro de los muros".
 - Probado: P1 de 0,895 en el muro de 0,97 del Pasillo Frente → 0,06 / 0,06
   pegada al medio; escribiendo 0,10 arriba quedó 0,10 / 0,02.
 
+### Avance en 3D: el tilde al instante, y en amarillo lo empezado (13/12/2026)
+Pedido del usuario: el tilde tardaba en ponerse verde, y una tarea con
+subtareas —látex de cielorraso, con su enduido y fijado— con sólo la subtarea
+hecha tenía que verse en amarillo: ahí falta terminar algo.
+- `Edificio3D`: `alInstante` guarda lo recién tildado o destildado y se
+  superpone a las marcas del servidor (`marcasDelServidor`) hasta que éstas
+  ya lo dicen; si guardar falla, se saca. La cantidad sale del modelo, como la
+  calcula el servidor. El tilde ya no se bloquea mientras se guarda.
+- `empezadasDeLaTarea`: las cosas con alguna subtarea marcada (`madre` = la
+  tarea que se mira) y la tarea sin marcar van como "aMano" (amarillo). En la
+  lista, la tarea dice "En curso" en amarillo.
+- Probado en el baño del 4.º piso (enduido hecho, látex no): amarillo y "En
+  curso"; tildado el látex, verde y 25 % al instante con el servidor todavía
+  guardando; destildado, quedó como estaba (sin marcas de látex en la base).
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
