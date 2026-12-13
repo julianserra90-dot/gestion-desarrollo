@@ -23,9 +23,13 @@ import type { Punto } from "@/lib/planta-dibujo";
 import {
   ALTURAS_DE_BOCA,
   CAJAS,
+  COLORES,
   LUGARES,
   MODULOS,
   armadoDe,
+  colorDe,
+  losQueEntran,
+  ocupados,
   armadosEnLista,
   contarBocas,
   modulosDelSimbolo,
@@ -38,6 +42,7 @@ import {
   tareaEfectiva,
   tareaSugerida,
   type Boca,
+  type Color,
   type BocaEnMuro,
   type Caja,
   type Modulo,
@@ -53,7 +58,15 @@ const ELEGIDA = "#2563eb";
 export type TareaDeBoca = { id: string; nombre: string; rubro: string; unidad: string };
 
 /** Con qué sale la próxima boca. */
-export type MoldeDeBoca = { tarea: string | null; caja: Caja; altura: number; simbolo: Simbolo; modulos: Modulo[] };
+export type MoldeDeBoca = {
+  tarea: string | null;
+  caja: Caja;
+  altura: number;
+  simbolo: Simbolo;
+  modulos: Modulo[];
+  horizontal: boolean;
+  color: Color;
+};
 
 /** Dónde se dibuja cada boca en muro: el punto de su cara y hacia dónde mira. */
 export type PosicionDeBoca = { punto: Punto; normal: Punto; direccion: Punto };
@@ -607,58 +620,92 @@ function AlturasRapidas({ valor, alCambiar }: { valor: number; alCambiar: (altur
 }
 
 /**
- * Lo que va en el bastidor de una caja: los módulos en orden, con un lugar por
- * cada uno que le entra, y los botones para sumar. Abajo, lo que lleva entera
- * —es lo que va al desglose de su tarea—.
+ * El armado de una caja, como se ve de frente: la tapa Cambre con su bastidor
+ * —cuatro módulos la rectangular, dos la mignon— y lo que lleva puesto, cada
+ * pieza del alto que ocupa (pedido del usuario, 13/12/2026: "un gráfico de 4
+ * módulos y ahí voy agregando qué llevan"). Al lado, las piezas que se pueden
+ * sumar: la que no entra en lo libre queda apagada. Tocar una pieza de la tapa
+ * la saca. Arriba, si la caja va parada o acostada y el color. Abajo, lo que
+ * lleva entera —es lo que va al desglose de su tarea—.
  */
-function ModulosDeLaCaja({
+function ArmadoDeLaCaja({
   boca,
   alCambiar,
 }: {
-  boca: { caja: Caja; simbolo: Simbolo; modulos: Modulo[] };
-  alCambiar: (modulos: Modulo[]) => void;
+  boca: { caja: Caja; horizontal: boolean; color: Color; simbolo: Simbolo; modulos: Modulo[] };
+  alCambiar: (cambios: { modulos?: Modulo[]; horizontal?: boolean; color?: Color }) => void;
 }) {
   const lugares = LUGARES[boca.caja];
-  const lleno = boca.modulos.length >= lugares;
+  const libres = lugares - ocupados(boca.modulos);
   const piezas = armadoDe({ ...boca, en: "muro" } as Boca);
   const cuantas = new Map<string, number>();
   for (const p of piezas) cuantas.set(p, (cuantas.get(p) ?? 0) + 1);
+  // La mignon es casi cuadrada: parada o acostada es lo mismo.
+  const acostada = boca.caja === "rectangular" && boca.horizontal;
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${lugares}, minmax(0, 1fr))`, gap: 4 }}>
-        {Array.from({ length: lugares }, (_, i) => {
-          const m = boca.modulos[i];
-          return m ? (
+      <div style={filaDeArmado}>
+        {boca.caja === "rectangular" ? (
+          <div style={segmentos} role="group" aria-label="Cómo va la caja">
+            {[
+              { valor: false, nombre: "Vertical" },
+              { valor: true, nombre: "Horizontal" },
+            ].map((o) => (
+              <button
+                key={o.nombre}
+                type="button"
+                aria-pressed={boca.horizontal === o.valor}
+                onClick={() => alCambiar({ horizontal: o.valor })}
+                style={boca.horizontal === o.valor ? segmentoElegido : segmento}
+              >
+                {o.nombre}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+        <div style={segmentos} role="group" aria-label="Color">
+          {COLORES.map((c) => (
             <button
-              key={i}
+              key={c.valor}
               type="button"
-              title={`Sacar: ${moduloDe(m).nombre}`}
-              onClick={() => alCambiar(boca.modulos.filter((_, j) => j !== i))}
-              style={lugarOcupado}
+              aria-pressed={boca.color === c.valor}
+              onClick={() => alCambiar({ color: c.valor })}
+              style={boca.color === c.valor ? segmentoElegido : segmento}
             >
-              <span>{moduloDe(m).corto}</span>
-              <span aria-hidden style={{ color: "#b4532a" }}>×</span>
+              <span style={{ ...muestraDeColor, background: c.muestra }} />
+              {c.nombre}
             </button>
-          ) : (
-            <span key={i} style={lugarLibre}>
-              libre
-            </span>
-          );
-        })}
+          ))}
+        </div>
       </div>
-      <div style={alturas}>
-        {MODULOS.map((m) => (
-          <button
-            key={m.valor}
-            type="button"
-            disabled={lleno}
-            onClick={() => alCambiar([...boca.modulos, m.valor])}
-            title={lleno ? `La caja ${boca.caja} lleva hasta ${lugares} módulos` : `Sumar: ${m.nombre}`}
-            style={lleno ? { ...alturaBoton, opacity: 0.45, cursor: "default" } : alturaBoton}
-          >
-            + {m.nombre}
-          </button>
-        ))}
+      <div style={armado}>
+        <TapaCambre
+          caja={boca.caja}
+          acostada={acostada}
+          color={colorDe(boca.color).muestra}
+          modulos={boca.modulos}
+          alSacar={(i) => alCambiar({ modulos: boca.modulos.filter((_, j) => j !== i) })}
+        />
+        <div style={paraSumar}>
+          {MODULOS.map((m) => {
+            const cabe = m.ocupa <= libres;
+            return (
+              <button
+                key={m.valor}
+                type="button"
+                disabled={!cabe}
+                onClick={() => alCambiar({ modulos: [...boca.modulos, m.valor] })}
+                title={cabe ? `Sumar: ${m.nombre}` : `Ocupa ${m.ocupa} módulos y quedan ${libres}`}
+                style={cabe ? piezaParaSumar : { ...piezaParaSumar, opacity: 0.4, cursor: "default" }}
+              >
+                <span>+ {m.nombre}</span>
+                <span style={cuantosModulos}>{m.ocupa}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       {piezas.length > 0 && (
         <p style={nota}>
@@ -667,6 +714,148 @@ function ModulosDeLaCaja({
       )}
     </>
   );
+}
+
+/** El lado de un módulo en el dibujo de la tapa, en píxeles. */
+const MODULO_EN_TAPA = 23;
+
+/**
+ * La tapa de frente: su marco del color elegido, la ventana del bastidor con
+ * un renglón por módulo, y en ella cada pieza del largo que ocupa. Parada, los
+ * módulos van uno abajo del otro; acostada, uno al lado del otro.
+ */
+function TapaCambre({
+  caja,
+  acostada,
+  color,
+  modulos,
+  alSacar,
+}: {
+  caja: Caja;
+  acostada: boolean;
+  color: string;
+  modulos: Modulo[];
+  alSacar: (indice: number) => void;
+}) {
+  const lugares = LUGARES[caja];
+  const borde = 14;
+  const ventana = { largo: lugares * MODULO_EN_TAPA, ancho: 56 };
+  // Las medidas de la tapa siguen a las de Cambre: 81 × 116 la de cuatro
+  // módulos, 81 × 79 la mignon.
+  const tapa = { largo: ventana.largo + borde * 2, ancho: ventana.ancho + borde * 2 };
+  const ancho = acostada ? tapa.largo : tapa.ancho;
+  const alto = acostada ? tapa.ancho : tapa.largo;
+  /** Un tramo de la ventana, de `desde` y `cuantos` módulos, como rectángulo. */
+  const tramo = (desde: number, cuantos: number) => {
+    const a = borde + desde * MODULO_EN_TAPA;
+    const l = cuantos * MODULO_EN_TAPA;
+    return acostada
+      ? { x: a, y: borde, w: l, h: ventana.ancho }
+      : { x: borde, y: a, w: ventana.ancho, h: l };
+  };
+  // Cada pieza arranca donde terminan las de antes.
+  const puestas = modulos.map((m, i) => ({ m, i, r: tramo(ocupados(modulos.slice(0, i)), moduloDe(m).ocupa) }));
+  const usados = ocupados(modulos);
+  const libres = Array.from({ length: Math.max(0, lugares - usados) }, (_, k) => tramo(usados + k, 1));
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flexShrink: 0 }}>
+      <rect x={0.5} y={0.5} width={ancho - 1} height={alto - 1} rx={6} fill={color} stroke="#b9bcc2" />
+      {libres.map((r, k) => (
+        <rect
+          key={`libre-${k}`}
+          x={r.x + 2}
+          y={r.y + 2}
+          width={r.w - 4}
+          height={r.h - 4}
+          rx={3}
+          fill="none"
+          stroke="#c9ccd1"
+          strokeDasharray="3 2"
+        />
+      ))}
+      {puestas.map(({ m, i, r }) => (
+        <g key={i} onClick={() => alSacar(i)} style={{ cursor: "pointer" }}>
+          <title>{`${moduloDe(m).nombre} · tocá para sacarlo`}</title>
+          <rect x={r.x + 1} y={r.y + 1} width={r.w - 2} height={r.h - 2} rx={3} fill={color} stroke="#8d9096" />
+          <DibujoDeModulo modulo={m} cx={r.x + r.w / 2} cy={r.y + r.h / 2} acostada={acostada} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Cómo se ve de frente cada pieza, en su lugar de la tapa. */
+function DibujoDeModulo({ modulo, cx, cy, acostada }: { modulo: Modulo; cx: number; cy: number; acostada: boolean }) {
+  const trazo = { fill: "none", stroke: "#3f4247", strokeWidth: 1.3, strokeLinecap: "round" as const };
+  // El enchufe de tres patas: las dos planas en V y la de tierra abajo.
+  const enchufe = (x: number, y: number, r: number) => (
+    <g>
+      <circle cx={x} cy={y} r={r} {...trazo} />
+      <path
+        d={`M${x - r * 0.45} ${y - r * 0.45} L${x - r * 0.18} ${y + r * 0.05} M${x + r * 0.45} ${y - r * 0.45} L${x + r * 0.18} ${y + r * 0.05} M${x} ${y + r * 0.3} L${x} ${y + r * 0.65}`}
+        {...trazo}
+      />
+    </g>
+  );
+  // A lo largo del bastidor: parada, hacia abajo; acostada, hacia el costado.
+  const corrido = (d: number) => (acostada ? { x: cx + d, y: cy } : { x: cx, y: cy + d });
+  const giro = acostada ? `rotate(90 ${cx} ${cy})` : undefined;
+  switch (modulo) {
+    case "toma":
+      return enchufe(cx, cy, 13);
+    case "toma20":
+      return (
+        <g>
+          {enchufe(cx, cy, 15)}
+          <circle cx={cx} cy={cy} r={18} fill="none" stroke="#3f4247" strokeWidth={0.8} strokeDasharray="2 2" />
+        </g>
+      );
+    case "tomaDoble": {
+      const a = corrido(-MODULO_EN_TAPA);
+      const b = corrido(MODULO_EN_TAPA);
+      return (
+        <g>
+          {enchufe(a.x, a.y, 13)}
+          {enchufe(b.x, b.y, 13)}
+        </g>
+      );
+    }
+    case "tecla":
+      return (
+        <g transform={giro}>
+          <rect x={cx - 18} y={cy - 6} width={36} height={12} rx={2} {...trazo} />
+          <path d={`M${cx - 12} ${cy} L${cx - 7} ${cy}`} {...trazo} />
+        </g>
+      );
+    case "combinacion":
+      return (
+        <g transform={giro}>
+          <rect x={cx - 18} y={cy - 6} width={36} height={12} rx={2} {...trazo} />
+          <path d={`M${cx - 3} ${cy - 2.5} L${cx} ${cy - 4.5} L${cx + 3} ${cy - 2.5} M${cx - 3} ${cy + 2.5} L${cx} ${cy + 4.5} L${cx + 3} ${cy + 2.5}`} {...trazo} />
+        </g>
+      );
+    case "pulsador":
+      return (
+        <g>
+          <circle cx={cx} cy={cy} r={6} {...trazo} />
+          <circle cx={cx} cy={cy} r={2.5} fill="#3f4247" />
+        </g>
+      );
+    case "tv":
+      return (
+        <g>
+          <circle cx={cx} cy={cy} r={7} {...trazo} />
+          <circle cx={cx} cy={cy} r={1.8} fill="#3f4247" />
+        </g>
+      );
+    case "datos":
+      return (
+        <path
+          d={`M${cx - 6} ${cy - 5} H${cx + 6} V${cy + 3} H${cx + 3} V${cy + 6} H${cx - 3} V${cy + 3} H${cx - 6} Z`}
+          {...trazo}
+        />
+      );
+  }
 }
 
 /** Los símbolos de las referencias, para elegir qué es la boca. */
@@ -770,7 +959,7 @@ export function OpcionesDeBoca({
               <Desplegable
                 valor={molde.caja}
                 opciones={CAJAS_EN_LISTA}
-                alCambiar={(caja) => alCambiar({ ...molde, caja, modulos: molde.modulos.slice(0, LUGARES[caja]) })}
+                alCambiar={(caja) => alCambiar({ ...molde, caja, modulos: losQueEntran(molde.modulos, caja) })}
               />
             </Fila>
             <Fila icono="altura" nombre="Altura al eje">
@@ -794,7 +983,7 @@ export function OpcionesDeBoca({
       </Seccion>
       {en === "muro" && molde.simbolo !== "tablero" && (
         <Seccion titulo="Armado · Cambre">
-          <ModulosDeLaCaja boca={molde} alCambiar={(modulos) => alCambiar({ ...molde, modulos })} />
+          <ArmadoDeLaCaja boca={molde} alCambiar={(cambios) => alCambiar({ ...molde, ...cambios })} />
         </Seccion>
       )}
       {tareas.length === 0 && <SinTareas />}
@@ -820,7 +1009,9 @@ export function FichaDeBoca({
   alturaDelCentro: string | null;
   /** Cuántas otras bocas de su símbolo no tienen tarea. */
   otrasSinTarea: number;
-  alCambiar: (cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos">>) => void;
+  alCambiar: (
+    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "horizontal" | "color">>
+  ) => void;
   alPonerATodas: () => void;
   alBorrar: () => void;
 }) {
@@ -893,7 +1084,7 @@ export function FichaDeBoca({
       </Seccion>
       {boca.en === "muro" && boca.simbolo !== "tablero" && (
         <Seccion titulo="Armado · Cambre">
-          <ModulosDeLaCaja boca={boca} alCambiar={(modulos) => alCambiar({ modulos })} />
+          <ArmadoDeLaCaja boca={boca} alCambiar={alCambiar} />
         </Seccion>
       )}
     </>
@@ -1012,30 +1203,42 @@ const simboloBoton = {
 };
 const simboloElegido = { ...simboloBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
 const detalle = { display: "block", fontSize: 11, color: "#888888" };
-const lugarOcupado = {
+/** Arriba del armado: cómo va la caja a la izquierda, el color a la derecha. */
+const filaDeArmado = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 };
+const segmentos = { display: "inline-flex", border: "1px solid #dddddd", borderRadius: 999, overflow: "hidden" };
+const segmento = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  border: "none",
+  background: "#ffffff",
+  padding: "3px 9px",
+  fontSize: 11,
+  color: "#555555",
+  cursor: "pointer",
+};
+const segmentoElegido = { ...segmento, background: "#fff1ec", color: "#9a2a10", fontWeight: 600 };
+const muestraDeColor = { width: 10, height: 10, borderRadius: 999, border: "1px solid #b9bcc2" };
+/** La tapa a la izquierda y lo que se puede sumar a la derecha; si la tapa
+ *  acostada no deja lugar, lo que se suma va abajo. */
+const armado = { display: "flex", flexWrap: "wrap" as const, gap: 12, alignItems: "flex-start" };
+const paraSumar = { display: "grid", gap: 4, flex: "1 1 150px", minWidth: 0 };
+const piezaParaSumar = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
-  gap: 4,
-  minWidth: 0,
-  padding: "4px 6px",
-  border: `1px solid ${ELECTRICIDAD}`,
-  borderRadius: 4,
-  background: "#fff1ec",
-  color: "#9a2a10",
+  gap: 6,
+  border: "1px solid #dddddd",
+  background: "#ffffff",
+  borderRadius: 6,
+  padding: "4px 8px",
   fontSize: 11,
+  color: "#555555",
   cursor: "pointer",
+  textAlign: "left" as const,
 };
-const lugarLibre = {
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  padding: "4px 6px",
-  border: "1px dashed #d4d4d4",
-  borderRadius: 4,
-  color: "#aaaaaa",
-  fontSize: 11,
-};
+/** Cuántos módulos ocupa la pieza, al costado de su nombre. */
+const cuantosModulos = { fontSize: 10, color: "#aaaaaa", fontVariantNumeric: "tabular-nums" as const };
 const campoDeCota = {
   width: "100%",
   height: "100%",

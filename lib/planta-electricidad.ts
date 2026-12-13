@@ -166,10 +166,15 @@ export type BocaEnMuro = {
   /** A qué altura del piso terminado está el eje de la caja, en metros. */
   altura: number;
   caja: Caja;
+  /** Si la caja va acostada: la rectangular, con el lado largo horizontal. */
+  horizontal: boolean;
+  /** El color de los módulos y la tapa. */
+  color: Color;
   /** Qué es, como se dibuja: toma, llave, aplique… */
   simbolo: Simbolo;
-  /** Lo que va en su bastidor, en orden: dos tomas, una tecla… Vacío: tapa
-   *  ciega, o nada si la cubre un artefacto (`armadoDe`). */
+  /** Lo que va en su bastidor, en orden: dos tomas, una tecla… Cada uno
+   *  ocupa sus módulos (`ocupa`). Vacío: tapa ciega, o nada si la cubre un
+   *  artefacto (`armadoDe`). */
   modulos: Modulo[];
   /** La tarea del catálogo, por id: en qué se cotiza. Null: la de su símbolo. */
   tarea: string | null;
@@ -223,7 +228,10 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
     const caja = CAJAS.find((c) => c.valor === r.caja)?.valor ?? "rectangular";
     // Las dibujadas antes de los módulos salen con los de su símbolo.
     const modulos = Array.isArray(r.modulos)
-      ? r.modulos.filter((m): m is Modulo => MODULOS.some((x) => x.valor === m)).slice(0, LUGARES[caja])
+      ? losQueEntran(
+          r.modulos.filter((m): m is Modulo => MODULOS.some((x) => x.valor === m)),
+          caja
+        )
       : modulosDelSimbolo(simbolo, caja);
     bocas.push({
       id: r.id,
@@ -233,6 +241,8 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
       lado: r.lado === -1 ? -1 : 1,
       altura: altura !== null && altura >= 0 ? altura : ALTURA_INICIAL,
       caja,
+      horizontal: r.horizontal === true,
+      color: COLORES.find((c) => c.valor === r.color)?.valor ?? "blanco",
       simbolo,
       modulos,
       tarea,
@@ -241,27 +251,81 @@ export function leerElectricidad(valor: unknown, idsDeMuros: Set<string>): Elect
   return { bocas };
 }
 
-/** La caja de una boca, con sus medidas. */
-export function cajaDe(boca: Pick<BocaEnMuro, "caja">) {
-  return CAJAS.find((c) => c.valor === boca.caja) ?? CAJAS[0];
+/** La caja de una boca, con sus medidas: acostada, el ancho y el alto se
+ *  cambian. */
+export function cajaDe(boca: Pick<BocaEnMuro, "caja"> & { horizontal?: boolean }) {
+  const caja = CAJAS.find((c) => c.valor === boca.caja) ?? CAJAS[0];
+  return boca.horizontal ? { ...caja, ancho: caja.alto, alto: caja.ancho } : caja;
 }
 
 // ---- El armado: lo que lleva cada caja, línea Cambre -------------------------
 
-/** Lo que puede ir en el bastidor de una caja. `pieza` es el material del
- *  catálogo con que se computa (`PIEZAS_DE_ARMADO`). */
+/** El color de los módulos y la tapa, como los vende Cambre. Va en el nombre
+ *  de cada uno: el material blanco y el gris son dos. */
+export const COLORES = [
+  { valor: "blanco", nombre: "Blanco", el: "blanco", la: "blanca", muestra: "#ffffff" },
+  { valor: "gris", nombre: "Gris", el: "gris", la: "gris", muestra: "#a7abb1" },
+] as const;
+
+export type Color = (typeof COLORES)[number]["valor"];
+
+export function colorDe(valor: Color) {
+  return COLORES.find((c) => c.valor === valor) ?? COLORES[0];
+}
+
+/**
+ * Lo que puede ir en el bastidor de una caja, línea Siglo XXII. `ocupa` es
+ * cuántos módulos del bastidor toma (pedido del usuario, 13/12/2026: una TUG
+ * con un toma doble lleva la tapa de 4 módulos): una tecla, uno; un toma, dos;
+ * un toma doble, los cuatro. `pieza` es el material del catálogo con que se
+ * computa, sin el color (`piezaDeModulo`).
+ */
 export const MODULOS = [
-  { valor: "toma", nombre: "Toma 10 A", corto: "Toma", pieza: "Módulo tomacorriente 10 A Cambre" },
-  { valor: "toma20", nombre: "Toma 20 A", corto: "Toma 20 A", pieza: "Módulo tomacorriente 20 A Cambre" },
-  { valor: "tecla", nombre: "Tecla de un punto", corto: "Tecla", pieza: "Módulo tecla de un punto Cambre" },
-  { valor: "combinacion", nombre: "Tecla de combinación", corto: "Combinación", pieza: "Módulo tecla de combinación Cambre" },
-  { valor: "pulsador", nombre: "Pulsador", corto: "Pulsador", pieza: "Módulo pulsador Cambre" },
+  { valor: "toma", nombre: "Toma 10 A", corto: "Toma 10 A", ocupa: 2, pieza: "Módulo tomacorriente 10 A Cambre" },
+  {
+    valor: "tomaDoble",
+    nombre: "Toma doble 10 A",
+    corto: "Toma doble",
+    ocupa: 4,
+    pieza: "Módulo tomacorriente doble 10 A Cambre",
+  },
+  { valor: "toma20", nombre: "Toma 20 A", corto: "Toma 20 A", ocupa: 2, pieza: "Módulo tomacorriente 20 A Cambre" },
+  { valor: "tecla", nombre: "Tecla de un punto", corto: "Tecla", ocupa: 1, pieza: "Módulo tecla de un punto Cambre" },
+  {
+    valor: "combinacion",
+    nombre: "Tecla de combinación",
+    corto: "Combinación",
+    ocupa: 1,
+    pieza: "Módulo tecla de combinación Cambre",
+  },
+  { valor: "pulsador", nombre: "Pulsador", corto: "Pulsador", ocupa: 1, pieza: "Módulo pulsador Cambre" },
+  { valor: "tv", nombre: "Toma de TV", corto: "TV", ocupa: 1, pieza: "Módulo toma de TV Cambre" },
+  { valor: "datos", nombre: "Toma de datos", corto: "Datos", ocupa: 1, pieza: "Módulo toma de datos RJ45 Cambre" },
 ] as const;
 
 export type Modulo = (typeof MODULOS)[number]["valor"];
 
-/** Cuántos módulos entran en el bastidor de cada caja. */
-export const LUGARES: Record<Caja, number> = { rectangular: 3, mignon: 2 };
+/** Cuántos módulos tiene el bastidor de cada caja: el de la rectangular,
+ *  cuatro; el mignon, dos. */
+export const LUGARES: Record<Caja, number> = { rectangular: 4, mignon: 2 };
+
+/** Cuántos módulos del bastidor toman. */
+export function ocupados(modulos: readonly Modulo[]): number {
+  return modulos.reduce((s, m) => s + moduloDe(m).ocupa, 0);
+}
+
+/** Si a lo que ya lleva la caja le entra uno más. */
+export function entra(modulos: readonly Modulo[], nuevo: Modulo, caja: Caja): boolean {
+  return ocupados(modulos) + moduloDe(nuevo).ocupa <= LUGARES[caja];
+}
+
+/** Los que entran en el bastidor de la caja, en orden: los que no, quedan
+ *  afuera (al pasar a una caja más chica). */
+export function losQueEntran(modulos: readonly Modulo[], caja: Caja): Modulo[] {
+  const quedan: Modulo[] = [];
+  for (const m of modulos) if (entra(quedan, m, caja)) quedan.push(m);
+  return quedan;
+}
 
 /** Con qué módulos sale cada símbolo. Los que no están no llevan: los cubre
  *  su artefacto, o son una caja de paso. */
@@ -277,7 +341,7 @@ const MODULOS_DEL_SIMBOLO: Partial<Record<Simbolo, Modulo[]>> = {
 
 /** Los módulos con que sale una caja de ese símbolo, los que le entran. */
 export function modulosDelSimbolo(simbolo: Simbolo, caja: Caja): Modulo[] {
-  return (MODULOS_DEL_SIMBOLO[simbolo] ?? []).slice(0, LUGARES[caja]);
+  return losQueEntran(MODULOS_DEL_SIMBOLO[simbolo] ?? [], caja);
 }
 
 export function moduloDe(valor: Modulo) {
@@ -290,7 +354,8 @@ const LO_TAPA_UN_ARTEFACTO: readonly Simbolo[] = ["aplique", "sensor", "campanil
 
 const modulosEn = (n: number) => `${n} ${n === 1 ? "módulo" : "módulos"}`;
 
-/** Los nombres de las piezas, como materiales del catálogo. */
+/** Los nombres de las piezas, como materiales del catálogo. Los módulos y
+ *  las tapas, con su color: "Tapa Cambre 4 módulos blanca". */
 const PIEZA = {
   caja: { rectangular: "Caja rectangular", mignon: "Caja mignon" } satisfies Record<Caja, string>,
   octogonal: "Caja octogonal",
@@ -298,10 +363,22 @@ const PIEZA = {
     rectangular: "Bastidor Cambre para caja rectangular",
     mignon: "Bastidor mignon Cambre",
   } satisfies Record<Caja, string>,
-  tapa: (caja: Caja, n: number) =>
-    caja === "mignon" ? `Tapa mignon Cambre ${modulosEn(n)}` : `Tapa Cambre ${modulosEn(n)}`,
-  ciega: { rectangular: "Tapa ciega Cambre", mignon: "Tapa ciega mignon Cambre" } satisfies Record<Caja, string>,
+  modulo: (m: Modulo, color: Color) => `${moduloDe(m).pieza} ${colorDe(color).el}`,
+  tapa: (caja: Caja, n: number, color: Color) =>
+    `${caja === "mignon" ? "Tapa mignon Cambre" : "Tapa Cambre"} ${modulosEn(n)} ${colorDe(color).la}`,
+  ciega: (caja: Caja, color: Color) =>
+    `${caja === "mignon" ? "Tapa ciega mignon Cambre" : "Tapa ciega Cambre"} ${colorDe(color).la}`,
 };
+
+/** Los nombres de antes del color y de los cuatro módulos: siguen siendo del
+ *  armado, para que al pasar al cómputo se reemplacen y no queden repetidos. */
+const PIEZAS_DE_ANTES = [
+  ...MODULOS.map((m) => m.pieza),
+  ...[1, 2, 3].map((n) => `Tapa Cambre ${modulosEn(n)}`),
+  ...[1, 2].map((n) => `Tapa mignon Cambre ${modulosEn(n)}`),
+  "Tapa ciega Cambre",
+  "Tapa ciega mignon Cambre",
+];
 
 /**
  * Todas las piezas que puede llevar un armado, en el orden en que van en el
@@ -314,11 +391,11 @@ export const PIEZAS_DE_ARMADO: readonly string[] = [
   PIEZA.octogonal,
   PIEZA.bastidor.rectangular,
   PIEZA.bastidor.mignon,
-  ...MODULOS.map((m) => m.pieza),
-  ...[1, 2, 3].map((n) => PIEZA.tapa("rectangular", n)),
-  ...[1, 2].map((n) => PIEZA.tapa("mignon", n)),
-  PIEZA.ciega.rectangular,
-  PIEZA.ciega.mignon,
+  ...COLORES.flatMap((c) => MODULOS.map((m) => PIEZA.modulo(m.valor, c.valor))),
+  ...COLORES.flatMap((c) => [1, 2, 3, 4].map((n) => PIEZA.tapa("rectangular", n, c.valor))),
+  ...COLORES.flatMap((c) => [1, 2].map((n) => PIEZA.tapa("mignon", n, c.valor))),
+  ...COLORES.flatMap((c) => [PIEZA.ciega("rectangular", c.valor), PIEZA.ciega("mignon", c.valor)]),
+  ...PIEZAS_DE_ANTES,
 ];
 
 /**
@@ -333,11 +410,13 @@ export function armadoDe(boca: Boca): string[] {
   if (boca.simbolo === "tablero") return [];
   const piezas: string[] = [PIEZA.caja[boca.caja]];
   if (boca.modulos.length > 0) {
+    // La tapa, de los módulos que se ocupan: un toma, la de 2; un toma doble,
+    // la de 4.
     piezas.push(PIEZA.bastidor[boca.caja]);
-    for (const m of boca.modulos) piezas.push(moduloDe(m).pieza);
-    piezas.push(PIEZA.tapa(boca.caja, boca.modulos.length));
+    for (const m of boca.modulos) piezas.push(PIEZA.modulo(m, boca.color));
+    piezas.push(PIEZA.tapa(boca.caja, Math.min(LUGARES[boca.caja], ocupados(boca.modulos)), boca.color));
   } else if (!LO_TAPA_UN_ARTEFACTO.includes(boca.simbolo)) {
-    piezas.push(PIEZA.ciega[boca.caja]);
+    piezas.push(PIEZA.ciega(boca.caja, boca.color));
   }
   return piezas;
 }

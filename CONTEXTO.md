@@ -4007,6 +4007,32 @@ página medía 678px en una pantalla de 375px y el teléfono la achicaba entera.
   menú abre, navega y se cierra; los filtros de Gastos se abren; en 1366px
   todo igual que antes.
 
+### Electricidad: el armado Cambre como una tapa de 4 módulos (13/12/2026)
+Pedido del usuario: una TUG con un toma doble Siglo XXII blanco lleva caja,
+bastidor, el toma y una tapa blanca de 4 módulos; "un gráfico de 4 módulos y
+ahí voy agregando qué llevan".
+- `lib/planta-electricidad.ts`: el bastidor rectangular tiene 4 módulos (antes
+  3 lugares) y el mignon 2. Cada pieza de `MODULOS` dice cuántos `ocupa`:
+  tecla, combinación, pulsador, TV y datos, 1; toma 10 A y 20 A, 2; toma doble
+  10 A, 4. `entra`, `ocupados` y `losQueEntran` reemplazan al `slice` por
+  cantidad. La tapa es de los módulos ocupados (1 a 4).
+- La boca en muro suma `color` (blanco o gris, como el catálogo Cambre) y
+  `horizontal` (la rectangular acostada: `cajaDe` cambia ancho y alto, y así
+  la dibujan el plano y el 3D). Lo guardado antes sale blanco y parado.
+- Los módulos y las tapas llevan el color en el nombre del material ("Tapa
+  Cambre 4 módulos blanca"). Los nombres de antes siguen en
+  `PIEZAS_DE_ARMADO` (`PIEZAS_DE_ANTES`) para que al pasar al cómputo se
+  reemplacen y no queden repetidos; esos materiales viejos no tenían precio.
+- `ElectricidadDeLaPlanta`: `ArmadoDeLaCaja` dibuja la tapa de frente
+  (`TapaCambre`, proporción 81 × 116) con su ventana de módulos y cada pieza
+  del largo que ocupa (`DibujoDeModulo`); tocar una la saca. Al lado, las
+  piezas para sumar con los módulos que ocupan; la que no entra, apagada.
+  Arriba, Vertical/Horizontal y el color.
+- Una caja guardada con más de lo que entra (tres teclas y una toma) se
+  queda con lo primero que entra.
+- Probado en la herramienta Caja en muro, sin guardar: toma doble llena la
+  tapa y apaga lo demás; acostada y gris; tecla + combinación + TV + datos.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**

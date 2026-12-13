@@ -41,7 +41,7 @@ import {
 } from "@/components/ElectricidadDeLaPlanta";
 import {
   ALTURA_INICIAL,
-  LUGARES,
+  losQueEntran,
   SIMBOLO_INICIAL,
   modulosDelSimbolo,
   conTareaEfectiva,
@@ -690,6 +690,8 @@ export default function EditorPlanta({
     altura: ALTURA_INICIAL,
     simbolo: SIMBOLO_INICIAL.muro,
     modulos: modulosDelSimbolo(SIMBOLO_INICIAL.muro, "rectangular"),
+    horizontal: false,
+    color: "blanco",
   });
   const [moldeDeCentro, setMoldeDeCentro] = useState<MoldeDeBoca>({
     tarea: null,
@@ -697,6 +699,8 @@ export default function EditorPlanta({
     altura: ALTURA_INICIAL,
     simbolo: SIMBOLO_INICIAL.techo,
     modulos: [],
+    horizontal: false,
+    color: "blanco",
   });
   /** La última caja que se puso con la herramienta: sus cotas quedan a mano
    *  para corregirlas sin cambiar de herramienta. */
@@ -1456,6 +1460,8 @@ export default function EditorPlanta({
       lado: ladoDe(p, muro),
       altura: moldeDeBoca.altura,
       caja: moldeDeBoca.caja,
+      horizontal: moldeDeBoca.horizontal,
+      color: moldeDeBoca.color,
       simbolo: moldeDeBoca.simbolo,
       modulos: moldeDeBoca.modulos,
       tarea: moldeDeBoca.tarea,
@@ -1471,7 +1477,9 @@ export default function EditorPlanta({
 
   const cambiarBoca = (
     id: string,
-    cambios: Partial<Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t">>
+    cambios: Partial<
+      Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t" | "horizontal" | "color">
+    >
   ) =>
     cambiar(
       conBocas(
@@ -1483,7 +1491,7 @@ export default function EditorPlanta({
           }
           // En una caja más chica no entran todos: quedan los primeros.
           const caja = cambios.caja ?? b.caja;
-          return { ...b, ...cambios, modulos: (cambios.modulos ?? b.modulos).slice(0, LUGARES[caja]) };
+          return { ...b, ...cambios, modulos: losQueEntran(cambios.modulos ?? b.modulos, caja) };
         })
       )
     );
