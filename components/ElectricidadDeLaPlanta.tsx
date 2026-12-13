@@ -594,6 +594,8 @@ export function CotasDeBoca({
             onPointerDown={(e) => {
               if (!alCambiar || e.button !== 0) return;
               e.stopPropagation();
+              // Sin esto el clic enfoca el plano y el campo se cierra solo.
+              e.preventDefault();
               setTexto(String(Math.round(metros * 100) / 100).replace(".", ","));
               setEditando(borde);
             }}
@@ -601,6 +603,122 @@ export function CotasDeBoca({
             {alCambiar && <title>Tocá para escribir la distancia</title>}
             {formatMetros(metros)}
           </text>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * Las cotas de un centro: de su punto a la cara del muro en cada una de las
+ * cuatro direcciones (`cortesDeCentro`). Con `alCambiar`, cada número se toca
+ * y se escribe la medida: el centro se corre para quedar a esa distancia de
+ * esa pared, sin moverse en la otra dirección.
+ */
+export function CotasDeCentro({
+  centro,
+  cortes,
+  u,
+  mpp,
+  fantasma = false,
+  alCambiar,
+}: {
+  centro: Punto;
+  cortes: { direccion: Punto; hasta: Punto }[];
+  u: number;
+  mpp: number;
+  fantasma?: boolean;
+  alCambiar?: (corte: { direccion: Punto; hasta: Punto }, metros: number) => void;
+}) {
+  const [editando, setEditando] = useState<number | null>(null);
+  const [texto, setTexto] = useState("");
+  const color = ELECTRICIDAD;
+  // Desde afuera del símbolo, para no taparlo.
+  const libre = 11 * u;
+
+  const aplicar = (i: number) => {
+    const metros = Number(texto.replace(",", ".").replace(/[^\d.]/g, ""));
+    setEditando(null);
+    if (texto.trim() !== "" && Number.isFinite(metros) && metros >= 0) alCambiar?.(cortes[i], metros);
+  };
+
+  return (
+    <g opacity={fantasma ? 0.55 : 1}>
+      {cortes.map(({ direccion: d, hasta }, i) => {
+        const metros = Math.hypot(hasta.x - centro.x, hasta.y - centro.y) * mpp;
+        if (metros < 0.005) return null;
+        const desde = { x: centro.x + d.x * libre, y: centro.y + d.y * libre };
+        // La marca de arquitecto, a 45°, en la pared.
+        const n = { x: -d.y, y: d.x };
+        const t = 4 * u;
+        const m = { x: (d.x + n.x) * t, y: (d.y + n.y) * t };
+        const marca = `M${hasta.x - m.x} ${hasta.y - m.y}L${hasta.x + m.x} ${hasta.y + m.y}`;
+        // El número al costado de la línea, a mitad de camino.
+        const medio = { x: (centro.x + hasta.x) / 2 + n.x * 9 * u, y: (centro.y + hasta.y) / 2 + n.y * 9 * u };
+        return (
+          <g key={i}>
+            <path
+              d={`M${desde.x} ${desde.y}L${hasta.x} ${hasta.y}${marca}`}
+              stroke={color}
+              strokeWidth={0.9 * u}
+              fill="none"
+              style={{ pointerEvents: "none" }}
+            />
+            {editando === i ? (
+              <foreignObject
+                x={medio.x - 32 * u}
+                y={medio.y - 11 * u}
+                width={64 * u}
+                height={22 * u}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {/* El campo, de tamaño de pantalla gire el zoom como gire. */}
+                <div style={{ width: 64, height: 22, transform: `scale(${u})`, transformOrigin: "0 0" }}>
+                  <input
+                    autoFocus
+                    value={texto}
+                    onChange={(e) => setTexto(e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={() => aplicar(i)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") aplicar(i);
+                      if (e.key === "Escape") setEditando(null);
+                    }}
+                    aria-label="Distancia a la pared, en metros"
+                    style={campoDeCota}
+                  />
+                </div>
+              </foreignObject>
+            ) : (
+              <text
+                x={medio.x}
+                y={medio.y + 4 * u}
+                textAnchor="middle"
+                fontSize={11 * u}
+                fontWeight={600}
+                fill={color}
+                stroke="#ffffff"
+                strokeWidth={3 * u}
+                paintOrder="stroke"
+                style={{
+                  pointerEvents: alCambiar ? "auto" : "none",
+                  cursor: alCambiar ? "text" : undefined,
+                  textDecoration: alCambiar ? "underline dotted" : undefined,
+                }}
+                onPointerDown={(e) => {
+                  if (!alCambiar || e.button !== 0) return;
+                  e.stopPropagation();
+                  // Sin esto el clic enfoca el plano y el campo se cierra solo.
+                  e.preventDefault();
+                  setTexto(String(Math.round(metros * 100) / 100).replace(".", ","));
+                  setEditando(i);
+                }}
+              >
+                {alCambiar && <title>Tocá para escribir la distancia a la pared</title>}
+                {formatMetros(metros)}
+              </text>
+            )}
+          </g>
         );
       })}
     </g>

@@ -560,3 +560,55 @@ export function tareasDeBoca<T extends { rubro: string; unidad: string }>(tareas
 export function nBocas(n: number) {
   return `${n} ${n === 1 ? "boca" : "bocas"}`;
 }
+
+// ---- Las cotas de un centro ---------------------------------------------------
+
+/** Dónde corta el rayo que sale de `p` hacia `dir` al tramo a–b: cuánto
+ *  avanza hasta ahí, o null si no lo corta. */
+function cruceDeRayo(p: Punto, dir: Punto, a: Punto, b: Punto): number | null {
+  const e = { x: b.x - a.x, y: b.y - a.y };
+  const det = dir.x * e.y - dir.y * e.x;
+  if (Math.abs(det) < 1e-9) return null;
+  const w = { x: a.x - p.x, y: a.y - p.y };
+  const s = (w.x * e.y - w.y * e.x) / det;
+  const t = (w.x * dir.y - w.y * dir.x) / det;
+  return s > 1e-6 && t >= -1e-6 && t <= 1 + 1e-6 ? s : null;
+}
+
+/**
+ * Hasta qué cara de muro llega un centro en cada una de las cuatro
+ * direcciones, para acotarlo como en un plano (pedido del usuario,
+ * 13/12/2026: "no detecta las cotas desde las paredes para poder ubicar los
+ * centros"). Las direcciones son las del muro más cercano —así en un ambiente
+ * girado las cotas van derechas con sus paredes—. Las que no llegan a ningún
+ * muro no están.
+ */
+export function cortesDeCentro(p: Punto, caras: { a: Punto; b: Punto }[]): { direccion: Punto; hasta: Punto }[] {
+  let cercana: { a: Punto; b: Punto } | null = null;
+  let menor = Infinity;
+  for (const c of caras) {
+    const e = { x: c.b.x - c.a.x, y: c.b.y - c.a.y };
+    const largo2 = e.x * e.x + e.y * e.y;
+    if (!(largo2 > 0)) continue;
+    const t = Math.min(1, Math.max(0, ((p.x - c.a.x) * e.x + (p.y - c.a.y) * e.y) / largo2));
+    const d = Math.hypot(c.a.x + e.x * t - p.x, c.a.y + e.y * t - p.y);
+    if (d < menor) {
+      menor = d;
+      cercana = c;
+    }
+  }
+  if (!cercana) return [];
+  const largo = Math.hypot(cercana.b.x - cercana.a.x, cercana.b.y - cercana.a.y);
+  const d = { x: (cercana.b.x - cercana.a.x) / largo, y: (cercana.b.y - cercana.a.y) / largo };
+  const direcciones = [d, { x: -d.x, y: -d.y }, { x: -d.y, y: d.x }, { x: d.y, y: -d.x }];
+  const salida: { direccion: Punto; hasta: Punto }[] = [];
+  for (const dir of direcciones) {
+    let s = Infinity;
+    for (const c of caras) {
+      const k = cruceDeRayo(p, dir, c.a, c.b);
+      if (k !== null && k < s) s = k;
+    }
+    if (Number.isFinite(s)) salida.push({ direccion: dir, hasta: { x: p.x + dir.x * s, y: p.y + dir.y * s } });
+  }
+  return salida;
+}

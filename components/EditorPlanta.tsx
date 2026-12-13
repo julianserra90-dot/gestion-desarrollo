@@ -30,6 +30,7 @@ import { queMide } from "@/lib/avance-del-plano";
 import {
   BocasEnElPlano,
   CotasDeBoca,
+  CotasDeCentro,
   escalonesDeBocas,
   type CajaParaEscalonar,
   FichaDeBoca,
@@ -47,10 +48,12 @@ import {
   conTareaEfectiva,
   tareaEfectiva,
   cajaDe,
+  cortesDeCentro,
   puntoDeBoca,
   tareasDeBoca,
   type Boca,
   type BocaEnMuro,
+  type Centro,
 } from "@/lib/planta-electricidad";
 import { tieneCapasDeAntes } from "@/lib/capas-al-dibujo";
 import {
@@ -1470,24 +1473,25 @@ export default function EditorPlanta({
     setRecienPuesta(boca.id);
   };
 
-  const colocarCentro = (p: Punto) =>
-    cambiar(
-      conBocas([...dibujo.electricidad.bocas, { id: crypto.randomUUID(), en: "techo", p, simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }])
-    );
+  const colocarCentro = (p: Punto) => {
+    const id = crypto.randomUUID();
+    cambiar(conBocas([...dibujo.electricidad.bocas, { id, en: "techo", p, simbolo: moldeDeCentro.simbolo, tarea: moldeDeCentro.tarea }]));
+    setRecienPuesta(id);
+  };
 
   const cambiarBoca = (
     id: string,
     cambios: Partial<
       Pick<BocaEnMuro, "tarea" | "caja" | "altura" | "lado" | "simbolo" | "modulos" | "t" | "horizontal" | "color">
-    >
+    > & { p?: Punto }
   ) =>
     cambiar(
       conBocas(
         dibujo.electricidad.bocas.map((b): Boca => {
           if (b.id !== id) return b;
           if (b.en === "techo") {
-            const { tarea = b.tarea, simbolo = b.simbolo } = cambios;
-            return { ...b, tarea, simbolo };
+            const { tarea = b.tarea, simbolo = b.simbolo, p = b.p } = cambios;
+            return { ...b, tarea, simbolo, p };
           }
           // En una caja más chica no entran todos: quedan los primeros.
           const caja = cambios.caja ?? b.caja;
@@ -4630,6 +4634,22 @@ export default function EditorPlanta({
   const cotasDeLaRecienPuesta = laRecienPuesta ? cotasDeCaja(laRecienPuesta) : null;
   const cotasDelFantasma = herramienta === "boca" && fantasmaDeBoca ? cotasDeCaja(fantasmaDeBoca) : null;
 
+  /** Las caras de todos los muros: hasta donde se acota un centro. */
+  const carasDeMuros = [...bordes.values()].flatMap((b) => b.caras);
+  /** El centro elegido, o el recién puesto con la herramienta, con sus cotas a
+   *  las paredes; y las del que se está por poner, que sólo se miran. */
+  const centroAcotado =
+    modo === "electricidad" && mpp !== null
+      ? bocaElegida?.en === "techo"
+        ? bocaElegida
+        : herramienta === "centro"
+          ? bocas.find((b): b is Centro => b.id === recienPuesta && b.en === "techo") ?? null
+          : null
+      : null;
+  const cortesDelCentro = centroAcotado ? cortesDeCentro(centroAcotado.p, carasDeMuros) : [];
+  const cortesDelFantasmaDeCentro =
+    herramienta === "centro" && cursor && mpp !== null ? cortesDeCentro(cursor.punto, carasDeMuros) : [];
+
   /** A qué altura queda un centro: el cielorraso suspendido de su ambiente, o el techo. */
   const alturaDeCentro = (p: Punto) => {
     const ambiente = dibujo.ambientes.find((a) => adentro(p, a.puntos));
@@ -6324,6 +6344,25 @@ export default function EditorPlanta({
                   cambiarBoca(laRecienPuesta.id, { t: cotasDeLaRecienPuesta.aDistancia(borde, metros) })
                 }
               />
+            )}
+            {mpp !== null && centroAcotado && (
+              <CotasDeCentro
+                key={`centro-${centroAcotado.id}`}
+                centro={centroAcotado.p}
+                cortes={cortesDelCentro}
+                u={u}
+                mpp={mpp}
+                alCambiar={({ direccion, hasta }, metros) =>
+                  cambiarBoca(centroAcotado.id, {
+                    p: { x: hasta.x - (direccion.x * metros) / mpp, y: hasta.y - (direccion.y * metros) / mpp },
+                  })
+                }
+              />
+            )}
+            {mpp !== null && cortesDelFantasmaDeCentro.length > 0 && cursor && (
+              <g style={{ pointerEvents: "none" }}>
+                <CotasDeCentro centro={cursor.punto} cortes={cortesDelFantasmaDeCentro} u={u} mpp={mpp} fantasma />
+              </g>
             )}
             {mpp !== null && cotasDelFantasma && fantasmaDeBoca && (
               <CotasDeBoca

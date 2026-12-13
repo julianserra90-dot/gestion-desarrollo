@@ -4048,6 +4048,25 @@ desde el gráfico de los módulos".
 - Probado con Caja en muro, sin guardar: tecla + combinación → 2 ef. con un
   brazo de combinación; sacar la tecla → Comb.
 
+### Electricidad: los centros de techo se acotan a las paredes (13/12/2026)
+Pedido del usuario: "cuando pongo bocas de iluminación en cielorrasos no
+detecta las cotas desde las paredes para poder ubicar los centros".
+- `cortesDeCentro` (lib/planta-electricidad.ts): desde el centro, un rayo en
+  cada una de las cuatro direcciones del muro más cercano hasta la primera
+  cara de muro que corta. Así en un ambiente girado van derechas con sus
+  paredes.
+- `CotasDeCentro` (ElectricidadDeLaPlanta) dibuja las cuatro cotas con su
+  marca a 45° en la pared. Salen con el centro elegido, con el recién puesto
+  (la herramienta Centro ahora recuerda el último, como la caja) y, más
+  claras y sin tocar, con el que se está por poner.
+- Tocar un número y escribir la medida corre el centro sobre esa línea hasta
+  quedar a esa distancia de esa pared; la otra dirección no se mueve.
+  `cambiarBoca` acepta `p` para los centros.
+- Arreglo de paso: al tocar el número de una cota de caja o de centro, el
+  clic enfocaba el plano y el campo se cerraba solo; ahora `preventDefault`.
+- Probado en el Estar-Comedor Frente, sin guardar: 2,47 → 1,50 a la
+  izquierda y la derecha pasó de 3,07 a 4,04.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
