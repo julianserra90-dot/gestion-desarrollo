@@ -289,6 +289,9 @@ export default function DesgloseTarea({
   // pedido sigue a la vista y se puede seguir eligiendo con qué precio se
   // queda el cómputo. Lo que ya no hay es cómo pedir uno nuevo desde acá.
   const hayCotizaciones = renglones.some((r) => r.presupuestoId !== null);
+  /** En una obra con algo computado, la cantidad se escribe para la obra
+   *  entera; en el catálogo, o sin nada computado, por unidad. */
+  const enLaObra = !modelo && cantidadTarea > 0;
 
   const computado = (r: Renglon) => num(r.cantidad) * num(r.precio);
   // Lo que suma por unidad de la tarea. Si se eligió lo cotizado, la
@@ -385,8 +388,7 @@ export default function DesgloseTarea({
                 <th style={thIzq}>Tipo</th>
                 <th style={thIzq}>Subtarea</th>
                 <th style={thCentro}>Unidad</th>
-                <th style={thCentro}>Cant. por {unidadTarea}</th>
-                {!modelo && <th style={thDer}>Cant. en la obra</th>}
+                <th style={thCentro}>{enLaObra ? "Cant. en la obra" : `Cant. por ${unidadTarea}`}</th>
                 <th style={thCentro}>Precio unit.</th>
                 <th style={thDer}>Por {unidadTarea}</th>
                 {!modelo && <th style={thDer}>En la obra</th>}
@@ -479,20 +481,10 @@ export default function DesgloseTarea({
                     <CeldaCantidad
                       renglon={r}
                       envase={envaseDe(r)}
+                      factor={enLaObra ? cantidadTarea : 1}
                       aplicar={(cambios) => aplicar(r.clave, cambios)}
                     />
                   </td>
-                  {/* Cuánto lleva la obra entera: lo de cada unidad por lo
-                      computado. Pedido del usuario (13/12/2026): con 8 tomas,
-                      4 simples y 4 dobles, se ven 4 tapas de 2 módulos y 4 de
-                      4, no el 0,5 por toma. */}
-                  {!modelo && (
-                    <td style={celdaNumero}>
-                      {num(r.cantidad) > 0
-                        ? `${(num(r.cantidad) * cantidadTarea).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ${r.unidad}`
-                        : "—"}
-                    </td>
-                  )}
                   <td style={celdaCentro}>
                     <InputMonto
                       value={r.precio}
@@ -641,25 +633,24 @@ function CeldaCotizacion({
 function CeldaCantidad({
   renglon: r,
   envase,
+  factor,
   aplicar,
 }: {
   renglon: Renglon;
   envase: Envase | null;
+  /** Por cuánto se multiplica lo guardado para mostrarlo: lo computado, si la
+   *  cantidad se escribe para la obra entera; 1 si es por unidad. */
+  factor: number;
   aplicar: (cambios: Partial<Renglon>) => void;
 }) {
   const unidades = envase ? unidadesDeConsumo(envase) : [];
 
   if (!envase || unidades.length < 2) {
     return (
-      <input
-        type="number"
-        value={r.cantidad}
-        min={0}
-        step="any"
-        placeholder="0"
-        onChange={(e) =>
-          aplicar({ cantidad: e.target.value, consumo: "", consumoUnidad: "" })
-        }
+      <NumeroEscalado
+        valor={r.cantidad}
+        factor={factor}
+        alCambiar={(cantidad) => aplicar({ cantidad, consumo: "", consumoUnidad: "" })}
         style={{ ...inputBase, width: "100px" }}
       />
     );
@@ -673,6 +664,7 @@ function CeldaCantidad({
   // el subtotal de la fila, lo que suma en la obra y lo que se manda al
   // guardar siguen leyendo la cantidad y nada más.
   const escribir = (valor: string) => {
+    // `valor` ya viene por unidad: `NumeroEscalado` lo divide.
     if (!enConsumo) {
       aplicar({ cantidad: valor, consumo: "", consumoUnidad: "" });
       return;
@@ -698,13 +690,10 @@ function CeldaCantidad({
 
   return (
     <span style={celdaConsumo}>
-      <input
-        type="number"
-        value={enConsumo ? r.consumo : r.cantidad}
-        min={0}
-        step="any"
-        placeholder="0"
-        onChange={(e) => escribir(e.target.value)}
+      <NumeroEscalado
+        valor={enConsumo ? r.consumo : r.cantidad}
+        factor={factor}
+        alCambiar={escribir}
         style={{ ...inputBase, width: "72px" }}
       />
       <select
@@ -722,10 +711,54 @@ function CeldaCantidad({
       </select>
       {enConsumo && (
         <span style={notaDerivada}>
-          {derivada === null ? "—" : `= ${cantidadAR.format(derivada)} ${r.unidad}`}
+          {derivada === null ? "—" : `= ${cantidadAR.format(derivada * factor)} ${r.unidad}`}
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Un número guardado por unidad de la tarea y que se escribe multiplicado por
+ * `factor`: en la obra, la cantidad total. Pedido del usuario (13/12/2026):
+ * con 8 tomas, 4 simples y 4 dobles, se leía "0,5 tapa de 2 módulos" por
+ * toma; ahora se escriben y se leen las 4 tapas. Lo guardado sigue siendo
+ * por unidad —la composición que sirve si cambia lo computado y para el
+ * catálogo—: lo escrito se divide.
+ *
+ * Mientras se escribe queda lo tecleado tal cual: rehacerlo desde lo
+ * guardado en cada tecla se comería la coma o un cero a la derecha.
+ */
+function NumeroEscalado({
+  valor,
+  factor,
+  alCambiar,
+  style,
+}: {
+  valor: string;
+  factor: number;
+  alCambiar: (porUnidad: string) => void;
+  style: React.CSSProperties;
+}) {
+  const [escribiendo, setEscribiendo] = useState<string | null>(null);
+  const mostrado =
+    valor.trim() === "" ? "" : String(Math.round(num(valor) * factor * 100) / 100);
+  return (
+    <input
+      type="number"
+      value={escribiendo ?? mostrado}
+      min={0}
+      step="any"
+      placeholder="0"
+      onFocus={() => setEscribiendo(mostrado)}
+      onBlur={() => setEscribiendo(null)}
+      onChange={(e) => {
+        const texto = e.target.value;
+        setEscribiendo(texto);
+        alCambiar(texto.trim() === "" ? "" : String(num(texto) / factor));
+      }}
+      style={style}
+    />
   );
 }
 

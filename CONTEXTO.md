@@ -4070,12 +4070,18 @@ detecta las cotas desde las paredes para poder ubicar los centros".
 ### Cómputo: el desglose muestra la cantidad en la obra (13/12/2026)
 Pedido del usuario: con 8 tomas, 4 simples y 4 dobles, el desglose decía 0,5
 de cada tapa y se leía mal; "mostrar el total según la cantidad".
-- `DesgloseTarea`: columna "Cant. en la obra" al lado de "Cant. por un", de
-  sólo lectura: la cantidad por unidad por lo computado, con su unidad (4 un
-  de tapa de 2 módulos, 4 de 4, 8 cajas). En el modelo del catálogo no está:
-  ahí no hay obra.
-- La cantidad por unidad sigue siendo lo que se guarda y se edita: es la
-  composición, y la que sirve para las demás obras.
+- Primero fue una columna de sólo lectura al lado de "Cant. por un". El
+  usuario: "ese 0,5 es confuso, ¿cómo sería medio módulo?". Ahora, en la
+  obra (con algo computado), **la cantidad se escribe y se lee para la obra
+  entera**: 8 cajas, 4 tapas de 2 módulos, 4 de 4. `NumeroEscalado` muestra
+  lo guardado por lo computado y divide lo que se escribe; mientras se
+  escribe queda lo tecleado tal cual. También el consumo en kg de los
+  materiales con envase.
+- Lo guardado sigue siendo por unidad (numeric 14,4): si cambia la medición
+  la cantidad acompaña, y es la composición que va al catálogo. En el
+  catálogo, o con la medición en cero, la columna vuelve a ser "Cant. por un".
+- Probado sin guardar: 6 tapas a $ 1.000 → $ 6.000 en la obra y $ 750 por
+  toma.
 
 
 ### Imagen de portada
