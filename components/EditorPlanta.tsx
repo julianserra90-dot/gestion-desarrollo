@@ -5540,7 +5540,15 @@ export default function EditorPlanta({
                       </Cota>
                     )}
                     {mpp !== null && elegido && (
-                      <CotaDeMuro muro={m} cuerpo={cuerpo} mpp={mpp} u={u} cantos={cantosDelElegido} />
+                      <CotaDeMuro
+                        key={m.id}
+                        muro={m}
+                        cuerpo={cuerpo}
+                        mpp={mpp}
+                        u={u}
+                        cantos={cantosDelElegido}
+                        alCambiar={darLargo}
+                      />
                     )}
                   </g>
                 );
@@ -10004,6 +10012,10 @@ function Cota({
  * muro —pasando sus capas—, con sus líneas de referencia y sus marcas en las
  * puntas, y el largo bien grande en el medio. Mide la línea marcada, que es la
  * que tiene los puntos para estirar: lo que se le da de largo al muro.
+ *
+ * Tocando el número se lo escribe, como el Largo del panel: la punta fija
+ * queda y la otra va por la línea del muro. Pedido del usuario (13/12/2026):
+ * ir al panel para cada cota era lento.
  */
 function CotaDeMuro({
   muro,
@@ -10011,6 +10023,7 @@ function CotaDeMuro({
   mpp,
   u,
   cantos,
+  alCambiar,
 }: {
   muro: Muro;
   cuerpo: { ejeA: Punto; grosor: number };
@@ -10018,7 +10031,10 @@ function CotaDeMuro({
   u: number;
   /** El revoque de cada punta, en metros: la cota mide el muro terminado. */
   cantos: { a: number; b: number };
+  /** El largo terminado que se escribió, en metros. */
+  alCambiar: (metros: number) => void;
 }) {
+  const [texto, setTexto] = useState<string | null>(null);
   const largoMarcado = distancia(muro.a, muro.b);
   if (!(largoMarcado > 0)) return null;
   const d = { x: (muro.b.x - muro.a.x) / largoMarcado, y: (muro.b.y - muro.a.y) / largoMarcado };
@@ -10047,11 +10063,20 @@ function CotaDeMuro({
     return `M${q.x - m.x} ${q.y - m.y}L${q.x + m.x} ${q.y + m.y}`;
   };
   const medio = p({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, enLinea);
-  const texto = formatMetros(largo * mpp);
-  const ancho = (texto.length * 7.5 + 14) * u;
+  const leido = formatMetros(largo * mpp);
+  const ancho = (leido.length * 7.5 + 14) * u;
   const alto_ = 19 * u;
+  const aplicar = () => {
+    if (texto === null) return;
+    // Con coma o con punto: el del teclado numérico es punto.
+    const metros = Number(texto.trim().replace(",", "."));
+    setTexto(null);
+    if (texto.trim() !== "" && Number.isFinite(metros) && metros > 0) alCambiar(metros);
+  };
+  const campo = { ancho: 76, alto: 24 };
   return (
-    <g style={{ pointerEvents: "none" }}>
+    <g>
+      <g style={{ pointerEvents: "none" }}>
       <path
         d={`M${p(a, borde + 4 * u).x} ${p(a, borde + 4 * u).y}L${p(a, enLinea + 5 * u).x} ${p(a, enLinea + 5 * u).y}M${p(b, borde + 4 * u).x} ${p(b, borde + 4 * u).y}L${p(b, enLinea + 5 * u).x} ${p(b, enLinea + 5 * u).y}`}
         stroke={ACENTO}
@@ -10060,26 +10085,71 @@ function CotaDeMuro({
       />
       <line x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke={ACENTO} strokeWidth={u} />
       <path d={`${marca(a1)}${marca(b1)}`} stroke={ACENTO} strokeWidth={1.6 * u} fill="none" />
-      <rect
-        x={medio.x - ancho / 2}
-        y={medio.y - alto_ / 2}
-        width={ancho}
-        height={alto_}
-        rx={alto_ / 2}
-        fill="#ffffff"
-        stroke={ACENTO}
-        strokeWidth={u}
-      />
-      <text
-        x={medio.x}
-        y={medio.y + 4.5 * u}
-        textAnchor="middle"
-        fontSize={13 * u}
-        fontWeight={700}
-        fill={ACENTO}
-      >
-        {texto}
-      </text>
+      </g>
+      {texto !== null ? (
+        <foreignObject
+          x={medio.x - (campo.ancho / 2) * u}
+          y={medio.y - (campo.alto / 2) * u}
+          width={campo.ancho * u}
+          height={campo.alto * u}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {/* El campo, de tamaño de pantalla gire el zoom como gire. */}
+          <div style={{ width: campo.ancho, height: campo.alto, transform: `scale(${u})`, transformOrigin: "0 0" }}>
+            <input
+              autoFocus
+              inputMode="decimal"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={aplicar}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") aplicar();
+                if (e.key === "Escape") setTexto(null);
+              }}
+              aria-label="Largo del muro, en metros"
+              style={campoDeCota}
+            />
+          </div>
+        </foreignObject>
+      ) : (
+        <g
+          style={{ cursor: "text" }}
+          // No llega al lienzo —no es empezar a arrastrar ni elegir otra
+          // cosa— y se abre al soltar: si se abriera al apretar, el foco que
+          // el lienzo toma con el clic cerraba el campo en el acto.
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setTexto(String(Math.round(largo * mpp * 1000) / 1000).replace(".", ","));
+          }}
+        >
+          <rect
+            x={medio.x - ancho / 2}
+            y={medio.y - alto_ / 2}
+            width={ancho}
+            height={alto_}
+            rx={alto_ / 2}
+            fill="#ffffff"
+            stroke={ACENTO}
+            strokeWidth={u}
+          />
+          <text
+            x={medio.x}
+            y={medio.y + 4.5 * u}
+            textAnchor="middle"
+            fontSize={13 * u}
+            fontWeight={700}
+            fill={ACENTO}
+          >
+            {leido}
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -11759,6 +11829,21 @@ function pistaDe(
 // ---- Estilos ----------------------------------------------------------------
 
 const ACENTO = "#e8590c";
+/** El campo que aparece sobre la cota del muro para escribirle el largo. */
+const campoDeCota = {
+  width: "100%",
+  height: "100%",
+  boxSizing: "border-box" as const,
+  border: `1.5px solid ${ACENTO}`,
+  borderRadius: 12,
+  padding: "0 6px",
+  fontSize: 13,
+  fontWeight: 700,
+  textAlign: "center" as const,
+  background: "#ffffff",
+  color: ACENTO,
+  outline: "none",
+};
 const AZUL = "#1d4ed8";
 /** El del punto guía: verde, que no es nada de lo que se dibuja. */
 const GUIA = "#047857";

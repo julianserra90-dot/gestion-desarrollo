@@ -249,29 +249,43 @@ export function CampoNumero({
   /** Lo que se lee sin valor. */
   vacio?: string;
 }) {
-  const aTexto = (v: number | null) => (v === null ? "" : String(Math.round(v * factor * 1000) / 1000));
+  // Con coma, como se escribe acá; se lee con coma o con punto. Es un campo de
+  // texto y no uno de número del navegador para que la coma sea la de siempre
+  // y el punto del teclado numérico la escriba (`PuntoDelTecladoNumerico`).
+  const aTexto = (v: number | null) =>
+    v === null ? "" : String(Math.round(v * factor * 1000) / 1000).replace(".", ",");
+  const leer = (t: string) => Number(t.trim().replace(",", "."));
   const [texto, setTexto] = useState(aTexto(valor));
   const [visto, setVisto] = useState(valor);
   if (visto !== valor) {
     setVisto(valor);
-    if (texto === "" || Math.abs(Number(texto) / factor - (valor ?? NaN)) > 1e-9) setTexto(aTexto(valor));
+    if (texto === "" || Math.abs(leer(texto) / factor - (valor ?? NaN)) > 1e-9) setTexto(aTexto(valor));
   }
+  const escribir = (nuevo: string) => {
+    setTexto(nuevo);
+    if (nuevo.trim() === "") {
+      alCambiar(null);
+      return;
+    }
+    const n = leer(nuevo);
+    if (Number.isFinite(n) && n >= 0) alCambiar(Math.round((n / factor) * 100000) / 100000);
+  };
   return (
     <label style={{ ...pastilla, padding: "0 8px 0 0" }}>
       <input
-        type="number"
-        step={paso}
-        min="0"
+        type="text"
+        inputMode="decimal"
         value={texto}
         placeholder={vacio}
-        onChange={(e) => {
-          setTexto(e.target.value);
-          if (e.target.value === "") {
-            alCambiar(null);
-            return;
-          }
-          const n = Number(e.target.value);
-          if (Number.isFinite(n) && n >= 0) alCambiar(Math.round((n / factor) * 100000) / 100000);
+        onChange={(e) => escribir(e.target.value)}
+        onKeyDown={(e) => {
+          // Las flechas suben y bajan de a un paso, como en un campo de número.
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          const actual = leer(texto);
+          const base = Number.isFinite(actual) ? actual : 0;
+          const nuevo = Math.max(0, base + (e.key === "ArrowUp" ? paso : -paso));
+          escribir(aTexto(Math.round(nuevo * 1000) / 1000 / factor));
         }}
         style={entradaEnPastilla}
       />

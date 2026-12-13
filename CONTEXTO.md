@@ -3904,6 +3904,25 @@ afuera, otro en el de adentro y una diagonal en el ladrillo. Tres cosas:
   pasó de 3 a 4, así de afuera se ve igual.
 El 3D usa las mismas franjas: las capas ya no se encastran en las esquinas.
 
+### Cota del muro que se escribe, y el punto del teclado numérico (13/12/2026)
+Pedido del usuario: "editar la cota directamente poniendo el número" y que
+el punto del teclado numérico sea coma "para todos los números".
+- `CotaDeMuro`: con un clic en el número del muro elegido aparece un campo;
+  Enter (o salir del campo) le da ese largo terminado con `darLargo`, como el
+  Largo del panel —la punta fija queda—. Escape cancela. Se abre en el
+  `onClick` y no al apretar: el foco que el lienzo toma con el clic lo
+  cerraba en el acto.
+- `CampoNumero` (`PanelPropiedades.tsx`) pasó de campo de número del
+  navegador a texto con `inputMode="decimal"`: muestra y acepta coma (y punto),
+  y las flechas suben y bajan de a un paso como antes.
+- `components/PuntoDelTecladoNumerico.tsx`, en el layout raíz: en todo campo
+  de texto con `inputMode="decimal"` la tecla `NumpadDecimal` escribe una coma
+  (`execCommand("insertText")`, así entra al deshacer y React se entera). En
+  un nombre o un mail el punto sigue siendo punto; los `type="number"` del
+  navegador ya toman el punto y no aceptan coma, quedan como están.
+- Probado: cota 5,17 → "4" + punto del teclado numérico + "5" → 4,50 m; en el
+  panel, flecha arriba 4,5 → 4,51.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
