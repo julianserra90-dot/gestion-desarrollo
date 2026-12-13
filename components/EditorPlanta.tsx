@@ -475,6 +475,11 @@ const DOBLE_TOQUE = 400;
  * era volver a torcerlo.
  */
 const ESTIRAR = 24;
+/**
+ * Hasta cuánto gira un muro arrastrado entero para apoyarse en una línea
+ * casi paralela: 5°. Más que eso es otra dirección, no un muro torcido.
+ */
+const GIRO_PARA_APOYAR = (5 * Math.PI) / 180;
 /** Hasta dónde se alarga una línea "sin fin", en píxeles del plano. */
 const LEJOS = 1_000_000;
 
@@ -3051,13 +3056,78 @@ export default function EditorPlanta({
         // Los que se mueven: el muro, y con las puntas unidas también las
         // puntas de los que llegan a él.
         const propio = new Set([muro.id]);
-        // Se prueba pegar cada punta y el medio de su línea a lo que haya cerca
-        // —una cara, una esquina, la línea de otro muro— y gana el que menos
-        // tiene que corregirse: así se lo alinea por la línea de la que se lo
-        // agarra.
+        const pegadaAlMuro = (q: Punto) => mismoPunto(q, muro.a) || mismoPunto(q, muro.b);
+
+        // Primero, apoyarlo: si una de sus caras —o la línea con que se lo
+        // marcó— pasa cerca de una línea casi paralela —una auxiliar, la cara
+        // de otro muro—, el muro se asienta entero sobre ella, girando lo poco
+        // que le falte. Pedido del usuario (13/12/2026): correrlo de a un
+        // vértice para llevarlo a una guía era difícil, y un muro apenas
+        // torcido nunca terminaba de quedar sobre la línea.
+        const cuerpo = cuerpoDeMuro(muro, base.muros, mpp, u);
+        const largoDelEje = distancia(cuerpo.ejeA, cuerpo.ejeB);
+        const propias: Eje[] = [{ a: muro.a, b: muro.b }];
+        if (largoDelEje > 0) {
+          const nx = (-(cuerpo.ejeB.y - cuerpo.ejeA.y) / largoDelEje) * (cuerpo.grosor / 2);
+          const ny = ((cuerpo.ejeB.x - cuerpo.ejeA.x) / largoDelEje) * (cuerpo.grosor / 2);
+          for (const s of [1, -1]) {
+            propias.push({
+              a: { x: cuerpo.ejeA.x + s * nx, y: cuerpo.ejeA.y + s * ny },
+              b: { x: cuerpo.ejeB.x + s * nx, y: cuerpo.ejeB.y + s * ny },
+            });
+          }
+        }
+        // No se apoya en sí mismo ni, con las puntas unidas, en los que se
+        // mueven con él: sus caras cambian con el arrastre.
+        const quietos = new Set(propio);
+        if (puntasJuntas) {
+          for (const m of base.muros) if (pegadaAlMuro(m.a) || pegadaAlMuro(m.b)) quietos.add(m.id);
+        }
+        let apoyo: { giro: number; pivote: Punto; corre: Punto; distancia: number; guia: Guia } | null = null;
+        for (const propia of propias) {
+          const pa = { x: propia.a.x + dx, y: propia.a.y + dy };
+          const pb = { x: propia.b.x + dx, y: propia.b.y + dy };
+          const mitad = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
+          const suAngulo = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+          for (const l of lineasDeApoyo(quietos)) {
+            const lx = l.b.x - l.a.x;
+            const ly = l.b.y - l.a.y;
+            const largo2 = lx * lx + ly * ly;
+            if (!(largo2 > 0)) continue;
+            // Las líneas no tienen sentido: el giro va entre -90° y 90°.
+            let giro = Math.atan2(ly, lx) - suAngulo;
+            while (giro > Math.PI / 2) giro -= Math.PI;
+            while (giro <= -Math.PI / 2) giro += Math.PI;
+            if (Math.abs(giro) > GIRO_PARA_APOYAR) continue;
+            // Cerca del tramo, no de su prolongación: un muro lejano en la
+            // misma línea no lo agarra.
+            const d = distancia(mitad, proyectar(mitad, l.a, l.b));
+            if (d > IMAN * u || (apoyo && d >= apoyo.distancia)) continue;
+            const t = ((mitad.x - l.a.x) * lx + (mitad.y - l.a.y) * ly) / largo2;
+            const pie = { x: l.a.x + t * lx, y: l.a.y + t * ly };
+            const medioLargo = distancia(pa, pb) / 2;
+            const ux = lx / Math.sqrt(largo2);
+            const uy = ly / Math.sqrt(largo2);
+            apoyo = {
+              giro,
+              pivote: mitad,
+              corre: { x: pie.x - mitad.x, y: pie.y - mitad.y },
+              distancia: d,
+              guia: {
+                desde: { x: pie.x - ux * medioLargo, y: pie.y - uy * medioLargo },
+                hasta: { x: pie.x + ux * medioLargo, y: pie.y + uy * medioLargo },
+              },
+            };
+          }
+        }
+
+        // Si no se apoya, se prueba pegar cada punta y el medio de su línea
+        // a lo que haya cerca —una cara, una esquina, la línea de otro muro—
+        // y gana el que menos tiene que corregirse: así se lo alinea por la
+        // línea de la que se lo agarra.
         const medio = { x: (muro.a.x + muro.b.x) / 2, y: (muro.a.y + muro.b.y) / 2 };
         let mejor: { cx: number; cy: number; guias: Guia[] } | null = null;
-        for (const q of [muro.a, muro.b, medio]) {
+        for (const q of apoyo ? [] : [muro.a, muro.b, medio]) {
           const objetivo = { x: q.x + dx, y: q.y + dy };
           const ajuste = ajustar(objetivo, {
             previo: null,
@@ -3080,17 +3150,30 @@ export default function EditorPlanta({
           dx += mejor.cx;
           dy += mejor.cy;
         }
-        setGuias(mejor?.guias ?? []);
+        setGuias(apoyo ? [apoyo.guia] : mejor?.guias ?? []);
 
-        const corrido = (q: Punto) => ({ x: q.x + dx, y: q.y + dy });
+        // Corrido y, si se apoyó, girado sobre el medio de la línea que se
+        // apoya y llevado hasta ella.
+        const corrido = (q: Punto): Punto => {
+          const p = { x: q.x + dx, y: q.y + dy };
+          if (!apoyo) return p;
+          const { giro, pivote, corre } = apoyo;
+          const cos = Math.cos(giro);
+          const sin = Math.sin(giro);
+          const rx = p.x - pivote.x;
+          const ry = p.y - pivote.y;
+          return {
+            x: pivote.x + rx * cos - ry * sin + corre.x,
+            y: pivote.y + rx * sin + ry * cos + corre.y,
+          };
+        };
         const muros = base.muros.map((m) => {
           if (m.id === muro.id) return { ...m, a: corrido(m.a), b: corrido(m.b) };
           if (!puntasJuntas) return m;
-          const pegada = (q: Punto) => mismoPunto(q, muro.a) || mismoPunto(q, muro.b);
           return {
             ...m,
-            a: pegada(m.a) ? corrido(m.a) : m.a,
-            b: pegada(m.b) ? corrido(m.b) : m.b,
+            a: pegadaAlMuro(m.a) ? corrido(m.a) : m.a,
+            b: pegadaAlMuro(m.b) ? corrido(m.b) : m.b,
           };
         });
         // Las aberturas del muro van con él; las de los vecinos que se

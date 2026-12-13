@@ -3877,6 +3877,19 @@ que antes se había simplificado, pero ahora medido y no tipeado.
   → 13,88 m² por piso, 55,54 m² de venta y 185,12 m² de obra en la obra; al
   borrarla volvieron los 420 / 378 m² de a mano.
 
+### Muro arrastrado entero: se apoya en una línea (13/12/2026)
+Pedido del usuario: "los muros se deberían mover más simples… lo quiero correr a la línea guía".
+Agarrado del cuadradito del medio, si una de sus caras —o la línea con que se
+marcó— pasa a menos del imán de una línea **casi paralela** (hasta 5°:
+`GIRO_PARA_APOYAR`) —una auxiliar, la línea o una cara de otro muro, el
+borde de una capa—, el muro gira lo que le falta sobre el medio de esa cara
+y se asienta entero en ella. Así un muro apenas torcido queda derecho de un
+solo arrastre. Si no hay dónde apoyarlo, sigue el imán de antes (una punta o
+su medio a una esquina o una línea). Cerca del tramo y no de su
+prolongación: un muro lejano en la misma línea no lo agarra. Probado con un
+muro torcido ~4° contra una auxiliar: quedó con su cara justo en ella.
+
+
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
 (08/10/2026; pasó por 16:9, 4:3 y cuadrada antes de volver acá), para que las
