@@ -4110,6 +4110,11 @@ salen de Caja en muro.
   de boca en general.
 - Probado sin guardar: la campanilla al muro y al cielorraso; el TS con su
   gabinete; Caja en muro sin timbre ni TS.
+- Después: el usuario creó "Boca de portero electrico" en el catálogo y su
+  portero había quedado con "Boca de electricidad" fija. Al elegir un símbolo
+  la tarea ahora sólo queda puesta si una del catálogo lo nombra
+  (`tareaPropia`); si no, queda sin elegir y cuenta en la de boca en general
+  por el símbolo, y toma sola la propia cuando se crea.
 
 
 ### Imagen de portada

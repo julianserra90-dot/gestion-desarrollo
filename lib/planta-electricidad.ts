@@ -220,6 +220,14 @@ const BOCA_EN_GENERAL = /\bboca de (electricidad|luz)\b/i;
  * (decidido con el usuario, 02/12: "cada caja va según su tarea"). Sólo si hay
  * una sola que coincide: con dos, mejor no adivinar.
  */
+/** La tarea del catálogo que nombra al símbolo, si hay una sola: sin caer en
+ *  la de una boca en general. */
+export function tareaPropia<T extends { id: string; nombre: string }>(simbolo: Simbolo, tareas: T[]): string | null {
+  const { claves } = simboloDe(simbolo);
+  const propias = tareas.filter((t) => claves.test(t.nombre));
+  return propias.length === 1 ? propias[0].id : null;
+}
+
 export function tareaSugerida<T extends { id: string; nombre: string }>(simbolo: Simbolo, tareas: T[]): string | null {
   const { claves } = simboloDe(simbolo);
   const propias = tareas.filter((t) => claves.test(t.nombre));

@@ -51,7 +51,7 @@ import {
   simboloDe,
   simbolosDe,
   tareaEfectiva,
-  tareaSugerida,
+  tareaPropia,
   type Boca,
   type Color,
   type BocaEnMuro,
@@ -1091,10 +1091,15 @@ function SelectorDeSimbolo({
 /**
  * La tarea que le corresponde a un símbolo: la de la última boca de ese
  * símbolo que ya tiene una o, si no hay, la del catálogo que lo nombra.
+ *
+ * Si ninguna lo nombra queda sin elegir —y cuenta en la de boca en general,
+ * por el símbolo— en vez de quedar puesta: así, cuando se crea la tarea que
+ * lo nombra ("Boca de portero eléctrico"), la toma sola. Antes quedaba fija en
+ * "Boca de electricidad" (visto con el usuario, 13/12/2026).
  */
 function tareaDelSimbolo(simbolo: Simbolo, bocas: Boca[], tareas: TareaDeBoca[]) {
   const ultima = [...bocas].reverse().find((b) => b.simbolo === simbolo && b.tarea !== null);
-  return ultima?.tarea ?? tareaSugerida(simbolo, tareas);
+  return ultima?.tarea ?? tareaPropia(simbolo, tareas);
 }
 
 /**
