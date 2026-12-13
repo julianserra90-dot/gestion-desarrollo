@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useTransition } f
 import BotonConfirmar from "@/components/BotonConfirmar";
 import { useConfirmacion } from "@/components/Confirmacion";
 import DefinicionDePisos from "@/components/DefinicionDePisos";
+import ElegirUnidad from "@/components/ElegirUnidad";
 import IconoHerramienta from "@/components/IconoHerramienta";
 import TipoDeMuroEditor, { ListaDeCapas } from "@/components/TipoDeMuroEditor";
 import Volver from "@/components/Volver";
@@ -7999,14 +8000,6 @@ export default function EditorPlanta({
               </section>
             )}
 
-            {modo === "venta" && (
-              <datalist id="unidades-de-la-planta">
-                {unidadesDeLaPlanta.map((u) => (
-                  <option key={u} value={u} />
-                ))}
-              </datalist>
-            )}
-
             {herramienta === "superficie" && !superficieElegida && (
               <section style={bloqueDePanel}>
                 <Encabezado
@@ -8027,14 +8020,10 @@ export default function EditorPlanta({
                     />
                   </Fila>
                   <Fila icono="ambiente" nombre="Unidad">
-                    <input
-                      type="text"
-                      value={moldeDeSuperficie.unidad}
-                      placeholder="Común"
-                      list="unidades-de-la-planta"
-                      onChange={(e) => setMoldeDeSuperficie({ ...moldeDeSuperficie, unidad: e.target.value })}
-                      aria-label="Unidad de la superficie"
-                      style={textoEnPastilla}
+                    <ElegirUnidad
+                      valor={moldeDeSuperficie.unidad}
+                      unidades={unidadesDeLaPlanta}
+                      alCambiar={(unidad) => setMoldeDeSuperficie({ ...moldeDeSuperficie, unidad })}
                     />
                   </Fila>
                   <Fila icono="tipo" nombre="Tipo">
@@ -8070,15 +8059,11 @@ export default function EditorPlanta({
                     />
                   </Fila>
                   <Fila icono="ambiente" nombre="Unidad">
-                    <input
-                      type="text"
-                      value={superficieElegida.unidad}
-                      placeholder="Común"
-                      list="unidades-de-la-planta"
-                      onChange={(e) => cambiarSuperficie(superficieElegida.id, { unidad: e.target.value }, false)}
-                      onBlur={(e) => cambiarSuperficie(superficieElegida.id, { unidad: e.target.value.trim() })}
-                      aria-label="Unidad de la superficie"
-                      style={textoEnPastilla}
+                    <ElegirUnidad
+                      key={superficieElegida.id}
+                      valor={superficieElegida.unidad}
+                      unidades={unidadesDeLaPlanta}
+                      alCambiar={(unidad) => cambiarSuperficie(superficieElegida.id, { unidad })}
                     />
                   </Fila>
                   <Fila icono="tipo" nombre="Tipo">

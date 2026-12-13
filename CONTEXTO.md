@@ -4906,6 +4906,15 @@ venta de las plantas; lo que el plano no sabe se carga en una tabla.
     (cargado o "por m²") y su comprador, con lo que pagó y lo que resta y
     un enlace a su ficha. Sin comprador, un enlace para cargar uno.
   - `?unidad=<clave>` la abre elegida.
+- **La unidad se elige de un menú** (pedido del usuario, mismo día: "que el
+  nombre sea siempre el mismo", porque puede haber A, B, C, D, E, F). El
+  campo Unidad de la superficie, nueva o elegida, es `ElegirUnidad`: Común,
+  las unidades que ya hay en la planta, "+ Nueva:" con la letra que sigue a
+  la última y con el mismo nombre delante ("Unidad A" → "Unidad B"; "A"…"F"
+  → "G"; "Local" no cuenta como una L) y "Otro nombre…", que abre un campo
+  para escribirlo (Enter o salir lo pone, Esc no). Va en su propio archivo
+  para no tocar los hooks del editor: al cambiar los hooks, la recarga en
+  caliente rehace el editor y se pierde lo que no se guardó.
 - **El vínculo de vuelta, en la ficha del comprador**: "Sus unidades", con
   tipo, m² de venta, precio y estado. Cada una lleva a Unidades con esa
   unidad elegida en el 3D. De paso, el enlace al comprador de la tabla de
