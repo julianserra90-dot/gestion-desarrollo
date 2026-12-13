@@ -3889,6 +3889,21 @@ su medio a una esquina o una línea). Cerca del tramo y no de su
 prolongación: un muro lejano en la misma línea no lo agarra. Probado con un
 muro torcido ~4° contra una auxiliar: quedó con su cara justo en ella.
 
+### Esquinas de muros sin juntas donde sigue el mismo material (13/12/2026)
+Pedido del usuario: en una esquina se veía un cuadradito en el revoque de
+afuera, otro en el de adentro y una diagonal en el ladrillo. Tres cosas:
+- `franjasEnPlanta` corta también las **capas** a inglete en una L: la cara
+  hasta la cara del otro, el borde contra el ladrillo hasta el del otro. Antes
+  cada capa seguía hasta la cara del otro muro y las dos se pisaban.
+- En el editor, las capas se dibujan por lados (`lineasDeCapas`): un lado que
+  coincide con uno de la capa de otro muro **del mismo material** —las mismas
+  tareas en ese lado de su tipo de muro— no se dibuja. Vale para la esquina y
+  para dos muros en línea. Si el material cambia, la junta queda.
+- La diagonal era el trazo negro de abajo asomando por el borde suavizado de
+  los dos rellenos blancos: el relleno lleva un trazo blanco de 1 y el negro
+  pasó de 3 a 4, así de afuera se ve igual.
+El 3D usa las mismas franjas: las capas ya no se encastran en las esquinas.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**

@@ -1013,6 +1013,55 @@ export default function EditorPlanta({
     [dibujo.muros, mpp]
   );
 
+  /**
+   * Las líneas de cada capa de muro, sin las juntas con la misma capa del
+   * muro de al lado: en una esquina o donde un muro sigue a otro en línea, si
+   * es el mismo material de los dos lados —las mismas tareas en ese lado de
+   * su tipo— la capa se lee de corrido, sin la raya que las separa. Donde
+   * cambia el material, la junta queda.
+   */
+  const lineasDeCapas = useMemo(() => {
+    const tipoDe = new Map(tipos.map((t) => [t.id, t]));
+    const materialDe = (m: Muro, clase: "exterior" | "interior"): string | null => {
+      const tipo = m.tipo ? tipoDe.get(m.tipo) : undefined;
+      if (!tipo) return null;
+      return tipo[clase]
+        .filter((c) => c.espesor > 0)
+        .map((c) => c.tarea ?? "")
+        .join("|");
+    };
+    const capas = dibujo.muros.flatMap((m) =>
+      (franjas.get(m.id) ?? []).flatMap((f, k) =>
+        f.clase === "nucleo"
+          ? []
+          : [
+              {
+                muroId: m.id,
+                k,
+                material: materialDe(m, f.clase),
+                lados: f.puntos.map((p, i) => [p, f.puntos[(i + 1) % f.puntos.length]] as const),
+              },
+            ]
+      )
+    );
+    const mismo = (a: Punto, b: Punto) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05;
+    const lineas = new Map<string, (readonly [Punto, Punto])[]>();
+    for (const capa of capas) {
+      const queda = capa.lados.filter(
+        ([a, b]) =>
+          capa.material === null ||
+          !capas.some(
+            (otra) =>
+              otra.muroId !== capa.muroId &&
+              otra.material === capa.material &&
+              otra.lados.some(([c, d]) => (mismo(a, c) && mismo(b, d)) || (mismo(a, d) && mismo(b, c)))
+          )
+      );
+      lineas.set(`${capa.muroId}-${capa.k}`, queda);
+    }
+    return lineas;
+  }, [dibujo.muros, franjas, tipos]);
+
   // Las caras de los muros con sus m² y sus capas: lo que se termina.
   const alturaDePlanta = Number(altura) || 0;
   const mapaDeTipos = useMemo(() => new Map(tipos.map((t) => [t.id, t])), [tipos]);
@@ -5385,8 +5434,13 @@ export default function EditorPlanta({
                           key={k}
                           points={puntos.map((p) => `${p.x},${p.y}`).join(" ")}
                           fill={pasada === "relleno" ? "#ffffff" : "none"}
-                          stroke={pasada === "trazo" ? "#1f1f1f" : "none"}
-                          strokeWidth={pasada === "trazo" ? 3 * u : 0}
+                          // El relleno lleva un trazo blanco finito: donde dos
+                          // piezas se tocan —la diagonal de una esquina— el
+                          // borde suavizado de cada una dejaba ver el trazo
+                          // negro de abajo como una raya gris. El negro es más
+                          // ancho lo mismo, y de afuera se ve igual que antes.
+                          stroke={pasada === "trazo" ? "#1f1f1f" : "#ffffff"}
+                          strokeWidth={(pasada === "trazo" ? 4 : 1) * u}
                           strokeLinejoin="miter"
                         />
                       ))}
@@ -5400,6 +5454,19 @@ export default function EditorPlanta({
                       // muros no se dibuja—: sólo se tiñe el elegido o el
                       // encimado. Las capas de antes, su línea fina.
                       if (nucleo && !elegido && !encimados.has(m.id)) return null;
+                      if (!nucleo && !elegido) {
+                        const lados = lineasDeCapas.get(`${m.id}-${k}`) ?? [];
+                        if (lados.length === 0) return null;
+                        return (
+                          <path
+                            key={`${m.id}-${f.clase}-${k}`}
+                            d={lados.map(([a, b]) => `M${a.x},${a.y}L${b.x},${b.y}`).join("")}
+                            fill="none"
+                            stroke="#7a7a7a"
+                            strokeWidth={0.6 * u}
+                          />
+                        );
+                      }
                       return (
                         <polygon
                           key={`${m.id}-${f.clase}-${k}`}

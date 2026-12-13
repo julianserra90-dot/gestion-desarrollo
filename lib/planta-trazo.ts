@@ -717,11 +717,12 @@ export type FranjaEnPlanta = {
  * En cada punta que comparte con otro muro (no paralelo), cada franja termina
  * en una línea del otro:
  *
- *   esquina (L)   la capa del lado de afuera de la esquina, en la cara
- *                 terminada de afuera del otro; el núcleo, en la cara de afuera
- *                 de su núcleo; la capa del lado de adentro, en la cara de
- *                 adentro de su núcleo, que es donde empieza la capa de adentro
- *                 del otro.
+ *   esquina (L)   todo a inglete: cada franja termina en la diagonal que va
+ *                 del cruce de sus bordes con los del otro —la cara con la
+ *                 cara, el borde del núcleo con el borde del núcleo—. Así la
+ *                 capa de un muro y la del otro se tocan en una línea y no se
+ *                 pisan: donde sigue el mismo material, esa línea no se
+ *                 dibuja y la capa da la vuelta entera.
  *   T             cuando el otro sigue de largo —tiene un compañero en línea en
  *                 esa punta—: el núcleo entra hasta la cara cercana del núcleo
  *                 del otro, y las capas terminan en su cara terminada cercana.
@@ -797,7 +798,15 @@ export function franjasEnPlanta(muro: Muro, muros: Muro[], mpp: number | null): 
         // cara lejana del ladrillo del otro, el de adentro a la cercana. Cada
         // muro se queda con medio rincón, que es como se lo computa (por eje).
         if (franja.clase === "nucleo") return afuera(lado) ? nucleoLejos : nucleoCerca;
-        return afuera(franja.clase === "exterior" ? -1 : 1) ? caraLejos : nucleoCerca;
+        // Las capas, también a inglete: su cara con la cara del otro, su borde
+        // contra el ladrillo con el del otro. Antes cada una seguía hasta la
+        // cara del otro muro y las dos se pisaban en un cuadradito, que se veía
+        // como una junta aunque fuera el mismo revoque (pedido del usuario,
+        // 13/12/2026).
+        const suLado = franja.clase === "exterior" ? -1 : 1;
+        const esCara = lado === suLado;
+        if (afuera(suLado)) return esCara ? caraLejos : nucleoLejos;
+        return esCara ? caraCerca : nucleoCerca;
       };
       const s0 = corteEn(franja.n0, lineas, lineaDe(-1));
       const s1 = corteEn(franja.n1, lineas, lineaDe(1));
