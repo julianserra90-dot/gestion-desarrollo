@@ -386,6 +386,7 @@ export default function DesgloseTarea({
                 <th style={thIzq}>Subtarea</th>
                 <th style={thCentro}>Unidad</th>
                 <th style={thCentro}>Cant. por {unidadTarea}</th>
+                {!modelo && <th style={thDer}>Cant. en la obra</th>}
                 <th style={thCentro}>Precio unit.</th>
                 <th style={thDer}>Por {unidadTarea}</th>
                 {!modelo && <th style={thDer}>En la obra</th>}
@@ -481,6 +482,17 @@ export default function DesgloseTarea({
                       aplicar={(cambios) => aplicar(r.clave, cambios)}
                     />
                   </td>
+                  {/* Cuánto lleva la obra entera: lo de cada unidad por lo
+                      computado. Pedido del usuario (13/12/2026): con 8 tomas,
+                      4 simples y 4 dobles, se ven 4 tapas de 2 módulos y 4 de
+                      4, no el 0,5 por toma. */}
+                  {!modelo && (
+                    <td style={celdaNumero}>
+                      {num(r.cantidad) > 0
+                        ? `${(num(r.cantidad) * cantidadTarea).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ${r.unidad}`
+                        : "—"}
+                    </td>
+                  )}
                   <td style={celdaCentro}>
                     <InputMonto
                       value={r.precio}

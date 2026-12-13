@@ -4067,6 +4067,16 @@ detecta las cotas desde las paredes para poder ubicar los centros".
 - Probado en el Estar-Comedor Frente, sin guardar: 2,47 → 1,50 a la
   izquierda y la derecha pasó de 3,07 a 4,04.
 
+### Cómputo: el desglose muestra la cantidad en la obra (13/12/2026)
+Pedido del usuario: con 8 tomas, 4 simples y 4 dobles, el desglose decía 0,5
+de cada tapa y se leía mal; "mostrar el total según la cantidad".
+- `DesgloseTarea`: columna "Cant. en la obra" al lado de "Cant. por un", de
+  sólo lectura: la cantidad por unidad por lo computado, con su unidad (4 un
+  de tapa de 2 módulos, 4 de 4, 8 cajas). En el modelo del catálogo no está:
+  ahí no hay obra.
+- La cantidad por unidad sigue siendo lo que se guarda y se edita: es la
+  composición, y la que sirve para las demás obras.
+
 
 ### Imagen de portada
 El listado de obras (`/`) muestra una imagen por obra, **apaisada 16:9**
