@@ -46,7 +46,10 @@ export default function TareasDelRubro({
   leerComposicion,
   guardarComposicion,
   vincular,
+  mover,
 }: {
+  /** Pasa una tarea al lugar de otra de su grupo: las flechas ▲▼. */
+  mover: (tareaId: string, conId: string) => Promise<{ error?: string }>;
   /** Hace de una tarea la subtarea de otra, o la suelta (null). */
   vincular: (subtareaId: string, madreId: string | null) => Promise<{ error?: string }>;
   rubro: string;
@@ -117,6 +120,25 @@ export default function TareasDelRubro({
   const unir = (subtareaId: string, madreId: string | null) =>
     iniciar(async () => {
       const r = await vincular(subtareaId, madreId);
+      if (r.error) {
+        setError(r.error);
+        return;
+      }
+      limpiar();
+      router.refresh();
+    });
+
+  // Las flechas ▲▼ (pedido del usuario, 13/12/2026): cada tarea cambia de
+  // lugar con la de al lado en su grupo —mismo subrubro, o misma madre si es
+  // subtarea—. Buscando no hay grupo a la vista, así que no se muestran.
+  const hermanasDe = (t: TareaDelRubro) =>
+    t.madre && delRubro.has(t.madre)
+      ? hijasDe(t.madre)
+      : visibles.filter((v) => !(v.madre && delRubro.has(v.madre)) && (v.subrubro ?? null) === (t.subrubro ?? null));
+
+  const cambiarDeLugar = (tareaId: string, conId: string) =>
+    iniciar(async () => {
+      const r = await mover(tareaId, conId);
       if (r.error) {
         setError(r.error);
         return;
@@ -262,6 +284,12 @@ export default function TareasDelRubro({
           {t.enEstaObra && <span style={marcaObra}>en el cómputo de esta obra</span>}
         </span>
         <span style={unidad}>{t.unidad}</span>
+        <FlechasDeOrden
+          tarea={t}
+          hermanas={termino ? [] : hermanasDe(t)}
+          ocupado={ocupado}
+          alMover={cambiarDeLugar}
+        />
         <button
           type="button"
           onClick={() => {
@@ -586,6 +614,56 @@ const flecha = {
 const filaDeSubtarea = { paddingLeft: "34px" };
 
 const lugarDeQuitar = { width: "22px", flex: "0 0 22px", textAlign: "center" as const };
+
+/**
+ * Subir y bajar una tarea en su grupo. El lugar se guarda aunque esté en una
+ * punta o buscando, para que las columnas sigan alineadas.
+ */
+function FlechasDeOrden({
+  tarea,
+  hermanas,
+  ocupado,
+  alMover,
+}: {
+  tarea: TareaDelRubro;
+  hermanas: TareaDelRubro[];
+  ocupado: boolean;
+  alMover: (tareaId: string, conId: string) => void;
+}) {
+  const i = hermanas.findIndex((h) => h.id === tarea.id);
+  const arriba = i > 0 ? hermanas[i - 1] : null;
+  const abajo = i >= 0 && i < hermanas.length - 1 ? hermanas[i + 1] : null;
+  const flechaDe = (otra: TareaDelRubro | null, simbolo: string, hacia: string) => (
+    <button
+      type="button"
+      onClick={() => otra && alMover(tarea.id, otra.id)}
+      disabled={!otra || ocupado}
+      style={{ ...flechaDeOrden, visibility: otra ? "visible" : "hidden" }}
+      title={hacia === "arriba" ? "Subir" : "Bajar"}
+      aria-label={`Mover ${tarea.nombre} hacia ${hacia}`}
+    >
+      {simbolo}
+    </button>
+  );
+  return (
+    <span style={lugarDeOrden}>
+      {flechaDe(arriba, "▲", "arriba")}
+      {flechaDe(abajo, "▼", "abajo")}
+    </span>
+  );
+}
+
+const lugarDeOrden = { flex: "0 0 40px", display: "flex", justifyContent: "center", gap: "2px" };
+
+const flechaDeOrden = {
+  background: "none",
+  border: "none",
+  color: "#999999",
+  fontSize: "10px",
+  lineHeight: 1,
+  cursor: "pointer",
+  padding: "4px 3px",
+};
 
 // A la altura del nombre de las subtareas: 34 de sangría, 18 de flecha y 12
 // de separación.

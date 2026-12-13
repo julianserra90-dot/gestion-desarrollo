@@ -12,6 +12,7 @@ import {
   eliminarTareaDelCatalogo,
   guardarModeloDeTarea,
   leerModeloDeTarea,
+  moverTareaDelCatalogo,
   vincularSubtarea,
 } from "../../presupuestos/computo/actions";
 
@@ -106,6 +107,7 @@ export default async function TareasDelRubroPage({
         leerComposicion={leerModeloDeTarea}
         guardarComposicion={guardarModeloDeTarea}
         vincular={vincularSubtarea}
+        mover={moverTareaDelCatalogo}
       />
     </AppShell>
   );

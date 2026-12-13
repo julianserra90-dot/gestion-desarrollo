@@ -789,6 +789,48 @@ export async function vincularSubtarea(subtareaId: string, madreId: string | nul
   return {};
 }
 
+/**
+ * Pasa una tarea del catálogo al lugar de otra de su rubro, la de arriba o la
+ * de abajo en su grupo: las flechas ▲▼ del catálogo (pedido del usuario,
+ * 13/12/2026, para ordenar las tareas a mano).
+ *
+ * Renumera todo el rubro de 1 en adelante, así un orden repetido o con
+ * huecos no deja trabado el cambio.
+ */
+export async function moverTareaDelCatalogo(tareaId: string, conId: string): Promise<Resultado> {
+  if (tareaId === conId) return {};
+  const supabase = await createClient();
+
+  const { data: dos, error: alLeer } = await supabase.from("tareas").select("id, rubro").in("id", [tareaId, conId]);
+  if (alLeer) return { error: alLeer.message };
+  if (!dos || dos.length < 2) return { error: "Esa tarea ya no está en el catálogo." };
+  if (dos[0].rubro !== dos[1].rubro) return { error: "Las dos tareas tienen que ser del mismo rubro." };
+
+  const { data: delRubro, error: alLeerRubro } = await supabase
+    .from("tareas")
+    .select("id, orden")
+    .eq("rubro", dos[0].rubro)
+    .order("orden")
+    .order("nombre");
+  if (alLeerRubro) return { error: alLeerRubro.message };
+
+  const ids = (delRubro ?? []).map((t) => t.id);
+  const a = ids.indexOf(tareaId);
+  const b = ids.indexOf(conId);
+  [ids[a], ids[b]] = [ids[b], ids[a]];
+
+  const antes = new Map((delRubro ?? []).map((t) => [t.id, t.orden]));
+  const cambios = ids.map((id, i) => ({ id, orden: i + 1 })).filter((t) => antes.get(t.id) !== t.orden);
+  for (const { id, orden } of cambios) {
+    const { data, error } = await supabase.from("tareas").update({ orden }).eq("id", id).select("id");
+    if (error) return { error: error.message };
+    if (noTocoNada(data)) return { error: sinPermisoPara("modificar el catálogo de tareas") };
+  }
+
+  revalidarComputo();
+  return {};
+}
+
 export async function crearTareaDelCatalogo(
   rubro: string,
   subrubro: string,

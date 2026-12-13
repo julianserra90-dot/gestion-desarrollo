@@ -4839,3 +4839,17 @@ cargado desde la planilla; gasto en varias facturas (`gasto_facturas`);
 pesos pagados con los dólares de la cuenta; acopios con retiros con fecha;
 "← Volver" automático en toda pantalla honda. Todas las migraciones hasta
 `20260913190000` están aplicadas.
+
+### Catálogo: flechas para ordenar las tareas (13/12/2026)
+Pedido del usuario: ordenar a mano las tareas del catálogo de un rubro.
+- Cada fila de `TareasDelRubro` tiene ▲▼ (`FlechasDeOrden`), entre la unidad y
+  la composición: la tarea cambia de lugar con la de al lado en su grupo
+  (mismo subrubro; las subtareas, entre las de su madre). En las puntas la
+  flecha que no va queda oculta, y buscando no hay flechas, pero el lugar se
+  guarda para que las columnas sigan alineadas.
+- `moverTareaDelCatalogo(tareaId, conId)` intercambia las dos y renumera el
+  `orden` de todo el rubro de 1 en adelante, así un orden repetido o con
+  huecos no traba el cambio. El orden es el del catálogo: lo usan esta
+  pantalla y el cómputo.
+- Probado: bajar "Artefacto de iluminación" y volver a subirlo; el orden
+  quedó como estaba.
