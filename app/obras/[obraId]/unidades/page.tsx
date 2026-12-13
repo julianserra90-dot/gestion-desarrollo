@@ -2,10 +2,11 @@ import AppShell from "@/components/AppShell";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import TablaDeUnidades from "@/components/TablaDeUnidades";
+import Ventas3D from "@/components/Ventas3D";
 import * as ui from "@/components/ui";
 import { formatM2, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
-import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
+import { getEdificioDeVenta, getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
 import { pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
 import { borrarUnidad, guardarUnidad } from "./actions";
 
@@ -17,12 +18,21 @@ import { borrarUnidad, guardarUnidad } from "./actions";
  * planta dicen de qué unidad son); acá se carga lo que el plano no sabe. El
  * comprador es su ficha de Inversores, con sus pagos: lo cobrado sale de ahí.
  */
-export default async function UnidadesPage({ params }: { params: Promise<{ obraId: string }> }) {
+export default async function UnidadesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ obraId: string }>;
+  /** `unidad`: la que se abre elegida en el 3D, desde la ficha de su comprador. */
+  searchParams: Promise<{ unidad?: string }>;
+}) {
   const { obraId } = await params;
+  const { unidad } = await searchParams;
   const obra = await getObraPorSlug(obraId);
   if (!obra) return <AppShell>Obra no encontrada</AppShell>;
 
-  const { enElPlano, fueraDelPlano, compradores, pisos } = await getUnidadesDeLaObra(obra);
+  const { enElPlano, fueraDelPlano, compradores, pisos, plantas } = await getUnidadesDeLaObra(obra);
+  const edificio = await getEdificioDeVenta(obra, plantas, pisos);
   const valorM2 = obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd);
 
   const precioDe = (f: (typeof enElPlano)[number]) => f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2);
@@ -68,6 +78,40 @@ export default async function UnidadesPage({ params }: { params: Promise<{ obraI
           </p>
         </div>
       </section>
+
+      {edificio.pisos.length > 0 && enElPlano.some((f) => f.delPlano?.piso !== null) && (
+        <Ventas3D
+          edificio={edificio}
+          obraSlug={obra.slug}
+          inicial={unidad ?? null}
+          unidades={enElPlano.flatMap((f) => {
+            const u = f.delPlano;
+            if (!u) return [];
+            const comprador = compradores.find((c) => c.id === f.datos.compradorId) ?? null;
+            return [
+              {
+                clave: f.clave,
+                rotulo: u.rotulo,
+                piso: u.piso,
+                plantaId: u.plantaId,
+                superficies: u.superficies,
+                tipo: f.datos.tipo,
+                estado: f.datos.estado,
+                medida: u.medida,
+                precio: precioDe(f),
+                precioCalculado: f.datos.precioUsd === null,
+                comprador: comprador && {
+                  id: comprador.id,
+                  nombre: comprador.nombreCompleto,
+                  aportadoUsd: comprador.aportadoUsd,
+                  restaUsd: comprador.restaUsd,
+                  sinCompromiso: comprador.sinCompromiso,
+                },
+              },
+            ];
+          })}
+        />
+      )}
 
       <TablaDeUnidades
         obraId={obra.id}

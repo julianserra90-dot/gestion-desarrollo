@@ -4890,9 +4890,32 @@ venta de las plantas; lo que el plano no sabe se carga en una tabla.
   su fila no se pierde: va a "Ya no están en el plano", con × para borrarla.
 - Pozo: `lib/unidades.ts` ya existía (las unidades de medida del catálogo de
   materiales); por eso éstas viven en `unidades-funcionales.ts`.
-- Pendiente: pintar en el 3D cada unidad por su estado. Las piezas del 3D se
-  funden por planta y se copian por piso, así que hace falta armar las
-  láminas de venta piso por piso.
+- **El 3D de ventas, en Unidades** (pedido del usuario, mismo día: "se
+  debería mostrar en otro 3D pensado para eso"). Primero se pintó por estado
+  en el 3D de la obra (1f7a8a4) y se volvió atrás (d3ebb7c): el 3D de obra
+  sigue mostrando las superficies de venta por su tipo. El de ventas es
+  `components/Ventas3D.tsx`, arriba de la tabla de Unidades:
+  - `getEdificioDeVenta` (en `lib/unidades-de-la-obra.ts`) saca del mismo
+    `modeloDePlanta` sólo los muros y la huella de cada superficie de venta,
+    así cada unidad cae donde está.
+  - Los muros van transparentes, para ubicarse. Cada unidad es un volumen
+    del color de su estado (`COLOR_DE_ESTADO`) con su nombre en el medio
+    (arriba de todo, visto desde lo alto, parecía del piso de arriba).
+  - El panel de la derecha suma m² de venta y cuántas hay por estado. Tocar
+    una la resalta (las demás se aclaran) y muestra sus m², su precio
+    (cargado o "por m²") y su comprador, con lo que pagó y lo que resta y
+    un enlace a su ficha. Sin comprador, un enlace para cargar uno.
+  - `?unidad=<clave>` la abre elegida.
+- **El vínculo de vuelta, en la ficha del comprador**: "Sus unidades", con
+  tipo, m² de venta, precio y estado. Cada una lleva a Unidades con esa
+  unidad elegida en el 3D. De paso, el enlace al comprador de la tabla de
+  Unidades apuntaba a `/inversores/<id>`, que no existe: la ficha es
+  `/inversores/<id>/editar`.
 - Probado: el armado por piso con datos de ejemplo (el balcón al 50 % suma a
   su depto, el hall no es de nadie), el campo Unidad en el editor sin guardar
-  y la tabla con filas de ejemplo en una página temporal ya borrada.
+  y la tabla con filas de ejemplo en una página temporal ya borrada. El 3D de
+  ventas, con los ambientes de la planta tipo como unidades A y B metidos un
+  rato: los 8 volúmenes con su nombre, el panel por estado y la ficha de
+  3.º A. Sin probar con datos guardados: Andonaegui no tiene superficies con
+  unidad, así que "Sus unidades" y el comprador en la ficha del 3D esperan a
+  la primera venta cargada.

@@ -174,7 +174,7 @@ export default function TablaDeUnidades({
         </td>
         <td style={ui.tdRight}>
           {comprador ? (
-            <Link href={`/obras/${obraSlug}/inversores/${comprador.id}`} style={enlace}>
+            <Link href={`/obras/${obraSlug}/inversores/${comprador.id}/editar`} style={enlace}>
               {formatUSD(comprador.aportadoUsd)}
               {!comprador.sinCompromiso && comprador.restaUsd > 0 && (
                 <span style={{ ...apagado, display: "block" }}>resta {formatUSD(comprador.restaUsd)}</span>

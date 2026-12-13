@@ -4,10 +4,12 @@ import InversorForm from "@/components/InversorForm";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
-import { formatDate, formatMoney, formatUSD } from "@/lib/format";
+import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getInversor } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
+import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
+import { COLOR_DE_ESTADO, pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
 import { actualizarInversor, eliminarInversor } from "../../actions";
 
 /**
@@ -38,6 +40,24 @@ export default async function EditarInversorPage({
   }
 
   const supabase = await createClient();
+
+  // Las unidades que compró: la otra punta del vínculo con Unidades (pedido
+  // del usuario, 13/12/2026: cada unidad vinculada con su comprador).
+  const unidades = await getUnidadesDeLaObra(obra);
+  const valorM2 = obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd);
+  const suyas = [...unidades.enElPlano, ...unidades.fueraDelPlano]
+    .filter((f) => f.datos.compradorId === inversorId)
+    .map((f) => ({
+      clave: f.clave,
+      rotulo:
+        f.delPlano?.rotulo ??
+        [pisoCorto(unidades.pisos.find((p) => p.numero === f.datos.piso) ?? null), f.datos.nombre].filter(Boolean).join(" "),
+      enElPlano: f.delPlano !== null,
+      tipo: f.datos.tipo,
+      estado: f.datos.estado,
+      venta: f.delPlano?.medida.venta ?? null,
+      precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
+    }));
 
   const { data: aportes } = await supabase
     .from("ingresos")
@@ -74,6 +94,49 @@ export default async function EditarInversorPage({
         aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
         textoBoton="Guardar cambios"
       />
+
+      {suyas.length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>Sus unidades</h3>
+          </div>
+          <section style={ui.panel}>
+            <table style={ui.table}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Unidad</th>
+                  <th style={ui.th}>Tipo</th>
+                  <th style={ui.thRight}>De venta</th>
+                  <th style={ui.thRight}>Precio</th>
+                  <th style={ui.th}>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {suyas.map((u) => (
+                  <tr key={u.clave}>
+                    <td style={ui.td}>
+                      {u.enElPlano ? (
+                        <Link
+                          href={`/obras/${obra.slug}/unidades?unidad=${encodeURIComponent(u.clave)}`}
+                          style={{ ...editarLink, fontWeight: 600 }}
+                        >
+                          {u.rotulo}
+                        </Link>
+                      ) : (
+                        <strong>{u.rotulo}</strong>
+                      )}
+                    </td>
+                    <td style={ui.td}>{u.tipo}</td>
+                    <td style={ui.tdRight}>{u.venta === null ? "—" : formatM2(u.venta)}</td>
+                    <td style={ui.tdRight}>{u.precio === null ? "—" : formatUSD(u.precio)}</td>
+                    <td style={{ ...ui.td, color: COLOR_DE_ESTADO[u.estado], fontWeight: 600 }}>{u.estado}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
 
       <div style={ui.toolbar}>
         <h3 style={ui.sectionTitle}>Sus aportes</h3>

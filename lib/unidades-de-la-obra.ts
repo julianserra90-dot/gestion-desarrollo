@@ -1,9 +1,11 @@
 // SÓLO SERVIDOR.
 import { getInversores } from "@/lib/inversores";
+import { modeloDePlanta } from "@/lib/planta-3d";
 import { metrosPorPixel } from "@/lib/planta-dibujo";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
-import { getPisos, getPlantas } from "@/lib/plantas";
+import { getPisos, getPlantas, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { createClient } from "@/lib/supabase/server";
+import { conSusTipos } from "@/lib/tipos-de-muro";
 import {
   claveDe,
   ESTADOS_DE_UNIDAD,
@@ -107,5 +109,71 @@ export async function getUnidadesDeLaObra(obra: {
     fueraDelPlano,
     compradores: compradores.filter((c) => c.tipo === "Comprador"),
     pisos,
+    plantas,
+  };
+}
+
+/** Una huella en metros, como la del 3D: x0, y0, x1, y1… */
+type Huella = { puntos: number[]; desde: number; hasta: number };
+
+/** Lo que el 3D de ventas necesita del edificio, ya en metros. */
+export type EdificioDeVenta = {
+  pisos: { numero: number; cota: number; altura: number; planta: string }[];
+  /** Los muros de cada planta, para ubicarse. */
+  muros: Record<string, Huella[]>;
+  /** La huella de cada superficie de venta, por planta y por su id. */
+  superficies: Record<string, Record<string, number[]>>;
+};
+
+/**
+ * El edificio para el 3D de ventas (pedido del usuario, 13/12/2026: las
+ * ventas en un 3D propio, en Unidades): sólo los muros, para ubicarse, y la
+ * huella de cada superficie de venta. Sale del mismo modelo que el 3D de la
+ * obra, así cada unidad cae donde está.
+ */
+export async function getEdificioDeVenta(
+  obra: Parameters<typeof getUnidadesDeLaObra>[0],
+  plantas: Awaited<ReturnType<typeof getPlantas>>,
+  pisos: Awaited<ReturnType<typeof getPisos>>
+): Promise<EdificioDeVenta> {
+  const tipos = new Map((await getTiposDeMuroDeObra(obra.id)).map((t) => [t.id, t]));
+  // Por el punto guía sólo si lo tienen todas las del edificio, como en el 3D.
+  const delEdificio = plantas.filter((p) => p.escala && pisos.some((piso) => piso.plantaId === p.id));
+  const porGuia = delEdificio.length > 0 && delEdificio.every((p) => p.dibujo.guia !== null);
+
+  const muros: EdificioDeVenta["muros"] = {};
+  const superficies: EdificioDeVenta["superficies"] = {};
+  for (const planta of delEdificio) {
+    const suPiso = pisos.find((p) => p.plantaId === planta.id);
+    if (!suPiso) continue;
+    const modelo = modeloDePlanta(
+      { ...planta, dibujo: { ...planta.dibujo, muros: conSusTipos(planta.dibujo.muros, tipos) } },
+      suPiso.altura,
+      new Map(),
+      tipos,
+      new Map(),
+      new Set(),
+      porGuia,
+      porcentajesDeLaObra(obra)
+    );
+    if (!modelo) continue;
+    muros[planta.id] = modelo.solidos
+      .filter((s) => s.clase === "muro")
+      .map((s) => ({ puntos: s.puntos, desde: s.desde, hasta: s.hasta }));
+    superficies[planta.id] = Object.fromEntries(
+      modelo.solidos
+        .filter((s) => s.objeto.startsWith("superficie:"))
+        .map((s) => [s.objeto.slice("superficie:".length), s.puntos])
+    );
+  }
+
+  return {
+    pisos: pisos.flatMap((p) =>
+      p.plantaId && muros[p.plantaId]
+        ? [{ numero: p.numero, cota: p.cota, altura: p.altura, planta: p.plantaId }]
+        : []
+    ),
+    muros,
+    superficies,
   };
 }
