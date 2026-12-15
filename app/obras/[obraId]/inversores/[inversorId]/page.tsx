@@ -8,6 +8,7 @@ import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getIndicesCac } from "@/lib/computo";
 import { getInversor, getPlanDePago } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
+import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
 import { COLOR_DE_ESTADO, pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
@@ -67,6 +68,14 @@ export default async function FichaDeInversorPage({
     .eq("inversor_id", inversorId)
     .order("fecha", { ascending: false });
 
+  // Los resúmenes que se le mandaron (pedido del usuario, 15/12/2026: "que se
+  // pueda tener un registro"). Sin la migración, la consulta falla y no hay lista.
+  const { data: enviados } = await supabase
+    .from("resumenes_enviados")
+    .select("id, creado_en")
+    .eq("inversor_id", inversorId)
+    .order("creado_en", { ascending: false });
+
   return (
     <AppShell
       sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="inversores" />}
@@ -106,6 +115,9 @@ export default async function FichaDeInversorPage({
         <div style={ui.toolbar}>
           <h3 style={ui.sectionTitle}>Cuenta corriente</h3>
           <div style={botones}>
+            <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/resumen`} style={ui.secondaryButton}>
+              Resumen
+            </Link>
             <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/editar`} style={ui.secondaryButton}>
               Editar ficha
             </Link>
@@ -123,6 +135,7 @@ export default async function FichaDeInversorPage({
           aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
           cobrarHref={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversor.id}`}
           editarHref={`/obras/${obra.slug}/inversores/${inversor.id}/editar`}
+          resumenHref={`/obras/${obra.slug}/inversores/${inversor.id}/resumen`}
         />
       )}
 
@@ -216,6 +229,39 @@ export default async function FichaDeInversorPage({
         )}
       </section>
 
+      {(enviados ?? []).length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>Resúmenes enviados</h3>
+          </div>
+          <section style={ui.panel}>
+            <table style={ui.table}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Fecha</th>
+                  <th style={ui.th}>Hora</th>
+                  <th style={ui.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {(enviados ?? []).map((e) => (
+                  <tr key={e.id}>
+                    <td style={{ ...ui.td, ...compacta }}>{formatDate(diaEnBuenosAires(e.creado_en))}</td>
+                    <td style={ui.td}>
+                      {new Date(e.creado_en).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
+                    </td>
+                    <td style={ui.td}>
+                      <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/resumen?registro=${e.id}`} style={editarLink}>
+                        Ver
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
     </AppShell>
   );
 }

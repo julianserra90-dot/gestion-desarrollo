@@ -2826,6 +2826,36 @@ export type Database = {
           },
         ]
       }
+      resumenes_enviados: {
+        Row: {
+          id: string
+          obra_id: string
+          inversor_id: string
+          datos: Json
+          imagen: string | null
+          creado_por: string | null
+          creado_en: string
+        }
+        Insert: {
+          id?: string
+          obra_id: string
+          inversor_id: string
+          datos: Json
+          imagen?: string | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Update: {
+          id?: string
+          obra_id?: string
+          inversor_id?: string
+          datos?: Json
+          imagen?: string | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Relationships: []
+      }
       pagos_pactados: {
         Row: {
           id: string

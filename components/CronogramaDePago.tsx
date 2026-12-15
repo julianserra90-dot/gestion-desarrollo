@@ -19,6 +19,7 @@ export default function CronogramaDePago({
   aportado,
   cobrarHref,
   editarHref,
+  resumenHref,
 }: {
   tramos: Tramo[];
   indices: IndiceCac[];
@@ -27,6 +28,8 @@ export default function CronogramaDePago({
   cobrarHref?: string;
   /** El formulario de la ficha: datos, unidades y plan. */
   editarHref?: string;
+  /** La hoja para mandarle. */
+  resumenHref?: string;
 }) {
   const hoy = mesActual();
   const cuenta = cuentaCorriente(tramos, indices, aportado, hoy);
@@ -118,6 +121,11 @@ export default function CronogramaDePago({
       <div style={ui.toolbar}>
         <h3 style={ui.sectionTitle}>Cuotas</h3>
         <div style={botones}>
+          {resumenHref && (
+            <Link href={resumenHref} style={ui.secondaryButton}>
+              Resumen
+            </Link>
+          )}
           {editarHref && (
             <Link href={editarHref} style={ui.secondaryButton}>
               Editar ficha

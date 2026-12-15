@@ -5160,3 +5160,27 @@ directamente la cuenta corriente, saldo pendiente de pago, cuotas".
   pendiente, atrasado o al día, cobrado—, y "Editar ficha" va junto a
   "Registrar cobro" arriba de la tabla de cuotas. Sin plan, igual: tarjetas
   y los dos botones juntos.
+
+## Resumen para mandarle a un inversor o comprador, con registro (15/12/2026)
+
+Pedido del usuario: "de cada ficha que se va generando, comprador, inversor,
+etc., se pueda ir armando un resumen en 3D para enviarle, y que se pueda tener
+un registro también". Primera etapa de "todo vinculado" con las personas;
+después siguen contratistas y proveedores con la misma lógica.
+
+- **`inversores/[inversorId]/resumen`**: una hoja sola, sin la barra de la
+  app, para bajar en PDF (el de imprimir del navegador; los botones llevan
+  `data-no-imprimir`). Trae el logo, el nombre, el 3D del edificio con **sus
+  unidades en verde** y lo demás gris, sus unidades (m² y precio), las
+  tarjetas de la cuenta, todas las cuotas y los pagos recibidos. Sin plan:
+  comprometido, pagado y saldo.
+- **`lib/resumen-de-ficha.ts`** arma los datos (`DatosDelResumen`, todo
+  serializable) y la escena del 3D. **`components/Resumen3D.tsx`** dibuja el
+  3D una vez con three.js (reusa `extruir` y `marcaDeCochera` de Ventas3D) y
+  lo pasa a JPG, así sale igual en el PDF y se guarda.
+- **Registro**: tabla `resumenes_enviados` (migración
+  `20261215100000_resumenes_enviados.sql`, **hay que correr `npx supabase db
+  push`**). "Guardar en el registro" vuelve a armar los datos en el servidor
+  y guarda esa foto más la imagen del 3D; `?registro=<id>` la reabre tal como
+  se mandó. La ficha lista los "Resúmenes enviados" con fecha y hora.
+- En la ficha, "Resumen" va junto a "Editar ficha" y "Registrar cobro".
