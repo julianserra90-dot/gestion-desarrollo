@@ -4965,7 +4965,7 @@ ajuste CAC; pueden ser cuotas… debería tener cierta flexibilidad la carga".
 
 - **Unidades**: un desplegable "Agregar unidad…" y las elegidas al lado, en
   negro con su cruz para sacarlas.
-- **Plan de pago** (migración `20261214100000_plan_de_pago.sql`, la corre el
+- **Plan de pago** (migración `20261214110000_plan_de_pago.sql`, la corre el
   usuario; hasta entonces el bloque no aparece y nada se rompe): tabla
   `pagos_pactados`, uno por **tramo**: concepto, moneda (ARS/USD), monto de
   una cuota a valores de la firma, cantidad de cuotas, mes de la primera,
