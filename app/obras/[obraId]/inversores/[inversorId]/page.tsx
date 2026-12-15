@@ -73,15 +73,10 @@ export default async function FichaDeInversorPage({
     >
       <ObraHeader obra={obra} activeSection="inversores" ocultarNav />
 
-      <section style={{ ...ui.sectionHeader, display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "16px" }}>
-        <div>
-          <p style={ui.eyebrow}>{inversor.tipo}</p>
-          <h2 style={ui.pageTitle}>{inversor.nombreCompleto}</h2>
-          {inversor.observaciones && <p style={{ ...ui.note, marginTop: "8px" }}>{inversor.observaciones}</p>}
-        </div>
-        <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/editar`} style={ui.secondaryButton}>
-          Editar ficha
-        </Link>
+      <section style={ui.sectionHeader}>
+        <p style={ui.eyebrow}>{inversor.tipo}</p>
+        <h2 style={ui.pageTitle}>{inversor.nombreCompleto}</h2>
+        {inversor.observaciones && <p style={{ ...ui.note, marginTop: "8px" }}>{inversor.observaciones}</p>}
       </section>
 
       {/* Sin plan de pago no hay cuotas: lo firmado contra lo puesto. */}
@@ -107,6 +102,19 @@ export default async function FichaDeInversorPage({
           </div>
         </section>
       )}
+      {plan.tramos.length === 0 && (
+        <div style={ui.toolbar}>
+          <h3 style={ui.sectionTitle}>Cuenta corriente</h3>
+          <div style={botones}>
+            <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/editar`} style={ui.secondaryButton}>
+              Editar ficha
+            </Link>
+            <Link href={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversor.id}`} style={ui.button}>
+              Registrar cobro
+            </Link>
+          </div>
+        </div>
+      )}
 
       {plan.tramos.length > 0 && (
         <CronogramaDePago
@@ -114,6 +122,7 @@ export default async function FichaDeInversorPage({
           indices={indices}
           aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
           cobrarHref={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversor.id}`}
+          editarHref={`/obras/${obra.slug}/inversores/${inversor.id}/editar`}
         />
       )}
 
@@ -162,9 +171,6 @@ export default async function FichaDeInversorPage({
 
       <div style={ui.toolbar}>
         <h3 style={ui.sectionTitle}>Sus cobros</h3>
-        <Link href={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversor.id}`} style={ui.secondaryButton}>
-          Registrar cobro
-        </Link>
       </div>
 
       <section style={ui.panel}>
@@ -225,6 +231,8 @@ function Montos({ ars, usd, color }: { ars: number; usd: number; color?: string 
     </>
   );
 }
+
+const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 
 const compacta = { whiteSpace: "nowrap" as const };
 

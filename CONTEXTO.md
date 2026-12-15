@@ -5154,3 +5154,9 @@ directamente la cuenta corriente, saldo pendiente de pago, cuotas".
 - Cuenta corriente: suma "Saldo pendiente" por moneda, y la tabla muestra
   hasta la próxima cuota y dos más; el resto, plegado en "Ver las N
   restantes", con las mismas columnas (`tableLayout: fixed`).
+- Después (pedido del usuario: "siempre manejemos la misma lógica de
+  diseño"): el resumen de la cuenta va en las cuatro tarjetas de siempre
+  (`ui.statsGrid`) a todo el ancho —cuotas pagadas con la rueda, saldo
+  pendiente, atrasado o al día, cobrado—, y "Editar ficha" va junto a
+  "Registrar cobro" arriba de la tabla de cuotas. Sin plan, igual: tarjetas
+  y los dos botones juntos.

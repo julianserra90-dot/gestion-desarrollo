@@ -18,12 +18,15 @@ export default function CronogramaDePago({
   indices,
   aportado,
   cobrarHref,
+  editarHref,
 }: {
   tramos: Tramo[];
   indices: IndiceCac[];
   aportado: { ars: number; usd: number };
   /** El ingreso nuevo con esta ficha y su cuota más vieja sin pagar. */
   cobrarHref?: string;
+  /** El formulario de la ficha: datos, unidades y plan. */
+  editarHref?: string;
 }) {
   const hoy = mesActual();
   const cuenta = cuentaCorriente(tramos, indices, aportado, hoy);
@@ -63,51 +66,71 @@ export default function CronogramaDePago({
     </tr>
   );
 
+  // Por moneda, uno debajo del otro: sólo los lados que tiene el plan.
+  const enCadaMoneda = (f: (r: (typeof cuenta.porMoneda)[number]) => number, color?: (n: number) => string | undefined) =>
+    cuenta.porMoneda.map((r) => (
+      <h3 key={r.moneda} style={{ ...ui.statNumber, margin: 0, color: color?.(f(r)) }}>
+        {plata(r.moneda)(f(r))}
+      </h3>
+    ));
+  const atrasado = cuenta.porMoneda.some((r) => r.saldoVencido > 0.005);
+
   return (
     <>
+      {/* Las tarjetas de siempre de la app, a todo el ancho (pedido del
+          usuario, 15/12/2026: "siempre la misma lógica de diseño"). */}
+      <section style={ui.statsGrid}>
+        <div style={{ ...ui.statCard, display: "flex", alignItems: "center", gap: "16px" }}>
+          <Rueda hechas={cuenta.pagadas} de={cuotas.length} />
+          <div>
+            <p style={ui.label}>Cuotas pagadas</p>
+            <h3 style={{ ...ui.statNumber, margin: 0 }}>
+              {cuenta.pagadas} de {cuotas.length}
+            </h3>
+            <p style={ui.note}>
+              {proxima
+                ? `Próxima: ${nombreDelMes(proxima.mes)} · ${plata(proxima.moneda)(proxima.pendiente)}`
+                : cuenta.estado === "Saldado"
+                  ? "Saldado"
+                  : "Sin cuotas por vencer"}
+            </p>
+          </div>
+        </div>
+        <div style={ui.statCard}>
+          <p style={ui.label}>Saldo pendiente</p>
+          {enCadaMoneda((r) => r.saldo)}
+          <p style={ui.note}>
+            de {cuenta.porMoneda.map((r) => plata(r.moneda)(r.total)).join(" + ")}
+            {cuenta.porMoneda.some((r) => r.ajustable) ? " con CAC" : ""}
+          </p>
+        </div>
+        <div style={ui.statCard}>
+          <p style={ui.label}>{atrasado ? "Atrasado" : "Al día"}</p>
+          {enCadaMoneda((r) => r.saldoVencido, (n) => (n > 0.005 ? ui.ROJO : ui.VERDE))}
+          <p style={ui.note}>vencido a hoy: {cuenta.porMoneda.map((r) => plata(r.moneda)(r.vencido)).join(" + ")}</p>
+        </div>
+        <div style={ui.statCard}>
+          <p style={ui.label}>Cobrado</p>
+          {enCadaMoneda((r) => r.cobrado)}
+        </div>
+      </section>
+
       <div style={ui.toolbar}>
-        <h3 style={ui.sectionTitle}>Cuenta corriente</h3>
-        {cobrarHref && cuenta.estado !== "Saldado" && (
-          <Link href={cobrarHref} style={ui.button}>
-            Registrar cobro
-          </Link>
-        )}
+        <h3 style={ui.sectionTitle}>Cuotas</h3>
+        <div style={botones}>
+          {editarHref && (
+            <Link href={editarHref} style={ui.secondaryButton}>
+              Editar ficha
+            </Link>
+          )}
+          {cobrarHref && cuenta.estado !== "Saldado" && (
+            <Link href={cobrarHref} style={ui.button}>
+              Registrar cobro
+            </Link>
+          )}
+        </div>
       </div>
       <section style={ui.panel}>
-        <div style={tarjetas}>
-          <div style={{ ...tarjeta, gridTemplateColumns: "auto 1fr", alignItems: "center", gap: "16px" }}>
-            <Rueda hechas={cuenta.pagadas} de={cuotas.length} />
-            <div style={{ display: "grid", gap: "6px" }}>
-              <p style={ui.label}>Cuotas pagadas</p>
-              <strong style={{ fontSize: "22px" }}>
-                {cuenta.pagadas} de {cuotas.length}
-              </strong>
-              <span style={apagado}>
-                {proxima
-                  ? `Próxima: ${nombreDelMes(proxima.mes)} · ${plata(proxima.moneda)(proxima.pendiente)}`
-                  : cuenta.estado === "Saldado"
-                    ? "Saldado"
-                    : "Sin cuotas por vencer"}
-              </span>
-            </div>
-          </div>
-          {cuenta.porMoneda.map((r) => (
-            <div key={r.moneda} style={tarjeta}>
-              <p style={ui.label}>{r.moneda === "USD" ? "En dólares" : "En pesos"}</p>
-              <Renglon que={r.ajustable ? "Total con CAC" : "Pactado"} valor={plata(r.moneda)(r.total)} />
-              <Renglon que="Vencido a hoy" valor={plata(r.moneda)(r.vencido)} />
-              <Renglon que="Cobrado" valor={plata(r.moneda)(r.cobrado)} />
-              <Renglon que="Saldo pendiente" valor={plata(r.moneda)(r.saldo)} />
-              <div style={{ ...renglon, borderTop: "1px solid #eeeeee", paddingTop: "10px", marginTop: "4px" }}>
-                <strong>{r.saldoVencido > 0.005 ? "Atrasado" : "Al día"}</strong>
-                <strong style={{ color: r.saldoVencido > 0.005 ? ui.ROJO : ui.VERDE }}>
-                  {r.saldoVencido > 0.005 ? plata(r.moneda)(r.saldoVencido) : "✓"}
-                </strong>
-              </div>
-            </div>
-          ))}
-        </div>
-
         <table style={tabla}>
           {columnas}
           <thead>
@@ -171,27 +194,10 @@ function Rueda({ hechas, de }: { hechas: number; de: number }) {
   );
 }
 
-function Renglon({ que, valor }: { que: string; valor: string }) {
-  return (
-    <div style={renglon}>
-      <span style={{ color: "#666666" }}>{que}</span>
-      <span>{valor}</span>
-    </div>
-  );
-}
-
-const tarjetas = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-  gap: "16px",
-  marginBottom: "20px",
-};
-
-const tarjeta = { border: "1px solid #e5e5e5", borderRadius: "10px", padding: "16px", display: "grid", gap: "6px" };
-
-const renglon = { display: "flex", justifyContent: "space-between", fontSize: "14px" };
 
 const apagado = { color: "#888888", fontSize: "13px" };
+
+const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 
 const tabla = { ...ui.table, width: "100%", tableLayout: "fixed" as const };
 
