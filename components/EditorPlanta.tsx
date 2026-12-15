@@ -191,6 +191,7 @@ import {
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import {
+  areaDeSuperficie,
   claveDeUnidad,
   medirSuperficies,
   TIPOS_DE_SUPERFICIE,
@@ -199,6 +200,12 @@ import {
   type TipoDeSuperficie,
 } from "@/lib/planta-superficies";
 import { NOMBRE_DE_COCHERA, siguienteCochera, ubicarCochera } from "@/lib/cocheras";
+import {
+  siguienteUnidad,
+  superficiesDeSuUnidad,
+  ubicarCopia,
+  type CopiaDeUnidad,
+} from "@/lib/repetir-unidad";
 
 type Herramienta =
   | "seleccionar"
@@ -224,7 +231,8 @@ type Herramienta =
   | "debiles"
   | "tablero"
   | "superficie"
-  | "cochera";
+  | "cochera"
+  | "repetir";
 
 /**
  * Qué se está dibujando: la arquitectura —muros, ambientes, aberturas— o la
@@ -464,6 +472,8 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "superficie", nombre: "Superficie" },
     // Un rectángulo de 2,5 × 5 con un clic, numerado solo (lib/cocheras.ts).
     { valor: "cochera", nombre: "Cochera" },
+    // Una unidad entera, otra vez, con el nombre que sigue (lib/repetir-unidad.ts).
+    { valor: "repetir", nombre: "Repetir unidad" },
     { valor: "medir", nombre: "Medir" },
     { valor: "guia", nombre: "Punto guía" },
   ],
@@ -837,7 +847,14 @@ export default function EditorPlanta({
   /** Con qué sale la próxima superficie de venta: su tipo, su unidad y, si se escribe, su nombre. */
   // `acostada`, de la cochera: va acá y no en un estado propio para no sumarle
   // hooks al editor (al recargarse en desarrollo se perdería lo no guardado).
-  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string; unidad: string; acostada?: boolean }>({
+  // `copia`, la unidad que se está repitiendo, también.
+  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{
+    tipo: TipoDeSuperficie;
+    nombre: string;
+    unidad: string;
+    acostada?: boolean;
+    copia?: CopiaDeUnidad;
+  }>({
     tipo: "cubierta",
     nombre: "",
     unidad: "",
@@ -1327,6 +1344,7 @@ export default function EditorPlanta({
     setGuias([]);
     setMedicion(null);
     if (h !== "copiar") setCopiado(null);
+    if (h !== "repetir") setMoldeDeSuperficie((m) => (m.copia ? { ...m, copia: undefined } : m));
     if (h !== "escala") setReglaMarcada(null);
   };
 
@@ -1632,6 +1650,31 @@ export default function EditorPlanta({
       ubicarCochera(centro, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u),
       { nombre: NOMBRE_DE_COCHERA, unidad: siguienteCochera(unidadesDeLaPlanta) }
     );
+  };
+
+  /** Toma la unidad de una superficie para repetirla: desde ahí sigue al puntero. */
+  const tomarUnidad = (tocada: Superficie) => {
+    const copia: CopiaDeUnidad = {
+      superficies: superficiesDeSuUnidad(tocada, dibujo.superficies),
+      giro: 0,
+      espejada: false,
+    };
+    setMoldeDeSuperficie((m) => ({ ...m, copia }));
+  };
+
+  /** Repite la unidad tomada donde se hizo clic, con el nombre que sigue. Se
+   *  siguen poniendo, como las cocheras: Unidad 2, Unidad 3… */
+  const ponerCopia = (centro: Punto) => {
+    const { copia } = moldeDeSuperficie;
+    if (!copia) return;
+    const unidad = siguienteUnidad(copia.superficies[0]?.unidad ?? "", unidadesDeLaPlanta);
+    const puestas = ubicarCopia(copia, centro, verticesMenos(), IMAN * u).map((s) => ({
+      ...s,
+      id: crypto.randomUUID(),
+      unidad,
+    }));
+    if (puestas.length === 0) return;
+    cambiar({ escala, dibujo: { ...dibujo, superficies: [...dibujo.superficies, ...puestas] } });
   };
 
   /** Cierra una superficie: la dibujada con el molde, o una cochera con su
@@ -3140,6 +3183,22 @@ export default function EditorPlanta({
       return;
     }
 
+    // Con una unidad tomada, el clic la pone; si no, toma la de la superficie
+    // tocada (las de venta no se tocan solas fuera de Seleccionar).
+    if (herramienta === "repetir") {
+      const p = aPlano(e);
+      if (moldeDeSuperficie.copia) {
+        ponerCopia(p);
+      } else {
+        const tocada = [...dibujo.superficies].reverse().find((s) => adentro(p, s.puntos));
+        if (tocada) {
+          tomarUnidad(tocada);
+          setCursor({ punto: p, iman: false });
+        }
+      }
+      return;
+    }
+
     if (herramienta === "boca" || herramienta === "tablero") {
       colocarBoca(aPlano(e));
       return;
@@ -3805,8 +3864,8 @@ export default function EditorPlanta({
     }
 
     // La cochera sigue al puntero por su centro; lo que se pega son sus
-    // esquinas (ubicarCochera), no el puntero.
-    if (herramienta === "cochera") {
+    // esquinas (ubicarCochera), no el puntero. La unidad repetida, igual.
+    if (herramienta === "cochera" || herramienta === "repetir") {
       setCursor({ punto: aPlano(e), iman: false });
       setGuias([]);
       return;
@@ -4173,6 +4232,7 @@ export default function EditorPlanta({
       else if (reglaMarcada) setReglaMarcada(null);
       else if (medicion) setMedicion(null);
       else if (copiado) setCopiado(null);
+      else if (moldeDeSuperficie.copia) setMoldeDeSuperficie({ ...moldeDeSuperficie, copia: undefined });
       else if (primeroDeEsquina) setPrimeroDeEsquina(null);
       // Primero se sale del modo cielorraso y recién después se suelta lo
       // elegido: salir es lo que se busca con Escape estando adentro.
@@ -4855,6 +4915,20 @@ export default function EditorPlanta({
     herramienta === "cochera" && cursor && mpp !== null
       ? ubicarCochera(cursor.punto, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u)
       : null;
+  const copiaFantasma =
+    herramienta === "repetir" && moldeDeSuperficie.copia && cursor
+      ? ubicarCopia(moldeDeSuperficie.copia, cursor.punto, verticesMenos(), IMAN * u)
+      : null;
+  /** La unidad con la que sale la próxima copia. */
+  const unidadDeLaCopia = moldeDeSuperficie.copia
+    ? siguienteUnidad(moldeDeSuperficie.copia.superficies[0]?.unidad ?? "", unidadesDeLaPlanta)
+    : "";
+  /** Su nombre va en la más grande: el depto, no el patio. */
+  const rotuloDeLaCopia = copiaFantasma?.length
+    ? centroDe(
+        copiaFantasma.reduce((a, b) => (areaDeSuperficie(b, 1) > areaDeSuperficie(a, 1) ? b : a)).puntos
+      )
+    : null;
   const columnaFantasma =
     herramienta === "columna" && cursor && mpp !== null
       ? huellaDeColumna(
@@ -6263,6 +6337,37 @@ export default function EditorPlanta({
               />
             )}
 
+            {copiaFantasma && copiaFantasma.length > 0 && (
+              <g style={{ pointerEvents: "none" }}>
+                {copiaFantasma.map((s) => (
+                  <polygon
+                    key={s.id}
+                    points={enPuntos(s.puntos)}
+                    fill={COLOR_DE_SUPERFICIE[s.tipo]}
+                    fillOpacity={0.15}
+                    stroke={COLOR_DE_SUPERFICIE[s.tipo]}
+                    strokeWidth={1.5 * u}
+                    strokeDasharray={`${4 * u} ${3 * u}`}
+                  />
+                ))}
+                {unidadDeLaCopia && rotuloDeLaCopia && (
+                  <text
+                    x={rotuloDeLaCopia.x}
+                    y={rotuloDeLaCopia.y}
+                    textAnchor="middle"
+                    fontSize={12 * u}
+                    fontWeight={600}
+                    fill="#111111"
+                    stroke="#ffffff"
+                    strokeWidth={3 * u}
+                    paintOrder="stroke"
+                  >
+                    {unidadDeLaCopia}
+                  </text>
+                )}
+              </g>
+            )}
+
             {columnaFantasma && (
               <polygon
                 points={enPuntos(columnaFantasma)}
@@ -7327,7 +7432,7 @@ export default function EditorPlanta({
               modo,
               herramienta === "capa" ? puntosDeCapa.length : enCurso.length,
               reglaMarcada !== null,
-              copiado !== null,
+              herramienta === "repetir" ? !!moldeDeSuperficie.copia : copiado !== null,
               capaAMano
             )}
           </p>
@@ -8117,6 +8222,53 @@ export default function EditorPlanta({
               </section>
             )}
 
+            {herramienta === "repetir" && moldeDeSuperficie.copia && (() => {
+              const copia = moldeDeSuperficie.copia;
+              const medida = mpp !== null ? medirSuperficies(copia.superficies, mpp, venta.porcentajes) : null;
+              const cambiarCopia = (cambios: Partial<CopiaDeUnidad>) =>
+                setMoldeDeSuperficie({ ...moldeDeSuperficie, copia: { ...copia, ...cambios } });
+              return (
+                <section style={bloqueDePanel}>
+                  <Encabezado
+                    icono="ambiente"
+                    color={COLOR_DE_SUPERFICIE.cubierta}
+                    titulo={unidadDeLaCopia || "Sin unidad"}
+                    detalle={`Copia de ${copia.superficies[0]?.unidad.trim() || "la superficie"}`}
+                  >
+                    <BotonIcono
+                      icono="quitar"
+                      nombre="Soltar la copia"
+                      onClick={() => setMoldeDeSuperficie({ ...moldeDeSuperficie, copia: undefined })}
+                    />
+                  </Encabezado>
+                  <Seccion titulo="Copia">
+                    <Fila icono="ambiente" nombre="Sentido">
+                      <Desplegable
+                        valor={copia.espejada ? "espejada" : "igual"}
+                        opciones={SENTIDOS_DE_COPIA}
+                        alCambiar={(s) => cambiarCopia({ espejada: s === "espejada" })}
+                      />
+                    </Fila>
+                    <Fila icono="agarre" nombre="Giro">
+                      <Desplegable
+                        valor={String(copia.giro) as "0" | "1" | "2" | "3"}
+                        opciones={GIROS_DE_COPIA}
+                        alCambiar={(g) => cambiarCopia({ giro: Number(g) })}
+                      />
+                    </Fila>
+                  </Seccion>
+                  {medida && (
+                    <Medidas
+                      valores={[
+                        { valor: String(copia.superficies.length), nombre: copia.superficies.length === 1 ? "superficie" : "superficies" },
+                        { valor: formatM2(medida.venta), nombre: "de venta" },
+                      ]}
+                    />
+                  )}
+                </section>
+              );
+            })()}
+
             {superficieElegida && (
               <section style={bloqueDePanel}>
                 <Encabezado
@@ -8125,6 +8277,15 @@ export default function EditorPlanta({
                   titulo={superficieElegida.nombre || "Superficie"}
                   detalle={NOMBRE_DE_TIPO[superficieElegida.tipo]}
                 >
+                  <BotonIcono
+                    icono="duplicar"
+                    nombre={superficieElegida.unidad.trim() ? "Repetir su unidad" : "Repetir"}
+                    onClick={() => {
+                      const tocada = superficieElegida;
+                      elegirHerramienta("repetir");
+                      tomarUnidad(tocada);
+                    }}
+                  />
                   <BotonIcono icono="borrar" nombre="Borrar superficie" peligro onClick={borrarSeleccion} />
                 </Encabezado>
                 <Seccion titulo="Superficie">
@@ -12268,6 +12429,10 @@ function pistaDe(
       return copiado
         ? "Clic en cada uno que va igual. Esc para tomar otro."
         : "Clic en un muro, una abertura o un ambiente para tomar sus propiedades.";
+    case "repetir":
+      return copiado
+        ? "Clic donde va la siguiente: se pega a las esquinas. Esc para tomar otra."
+        : "Clic en una superficie para tomar su unidad entera.";
     case "boca":
       return "Clic sobre la cara del muro donde va la caja. Con Seleccionar se desliza a lo largo del muro y pasa de cara.";
     case "centro":
@@ -12393,6 +12558,20 @@ const COLOR_DE_SUPERFICIE: Record<TipoDeSuperficie, string> = {
 const SENTIDOS_DE_COCHERA = [
   { valor: "parada" as const, nombre: "Parada (2,5 × 5)" },
   { valor: "acostada" as const, nombre: "Acostada (5 × 2,5)" },
+];
+
+/** Cómo sale la unidad repetida: igual, o espejada para la de enfrente. */
+const SENTIDOS_DE_COPIA = [
+  { valor: "igual" as const, nombre: "Igual" },
+  { valor: "espejada" as const, nombre: "Espejada" },
+];
+
+/** Cuartos de vuelta de la unidad repetida. */
+const GIROS_DE_COPIA = [
+  { valor: "0" as const, nombre: "0°" },
+  { valor: "1" as const, nombre: "90°" },
+  { valor: "2" as const, nombre: "180°" },
+  { valor: "3" as const, nombre: "270°" },
 ];
 
 const NOMBRE_DE_TIPO = Object.fromEntries(TIPOS_DE_SUPERFICIE.map((t) => [t.valor, t.nombre])) as Record<

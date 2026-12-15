@@ -31,6 +31,7 @@ export type NombreHerramienta =
   | "tablero"
   | "superficie"
   | "cochera"
+  | "repetir"
   | "deshacer"
   | "encuadrar"
   | "pintura";
@@ -107,6 +108,13 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M6 3v18M18 3v18M6 21h12" />
       <path d="M10 16V8h2.6a2.2 2.2 0 0 1 0 4.4H10" />
+    </>
+  ),
+  // La unidad marcada y, al lado, la misma otra vez: punteada, por poner.
+  repetir: (
+    <>
+      <path d="M3 4.5h8v15H3z" />
+      <path d="M14 4.5h7v15h-7z" strokeDasharray="2.6 2" />
     </>
   ),
   // Un muro en esquina y, pegada a su cara, la capa que da la vuelta.

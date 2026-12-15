@@ -5315,3 +5315,29 @@ Se midieron con un script todas las pantallas de 3 de Febrero y Andonaegui y
 las de afuera de la obra. Los únicos huecos chicos que quedan son a
 propósito: la volanta y el título (8px) y los renglones de una lista con su
 línea divisoria.
+
+## Repetir una unidad en la planta (15/12/2026)
+
+Pedido del usuario: "en 3 de Febrero cargué una planta con siluetas de venta
+y esa misma silueta se repite en las 3 unidades; podría estar bueno poder
+copiar las siluetas para que sea más rápido".
+
+- Herramienta **Repetir unidad** en el modo Venta, después de Cochera. Un
+  clic en una superficie toma **su unidad entera** (todas las superficies
+  con la misma unidad: el depto, la galería, los patios); sin unidad, sólo
+  esa. También desde la superficie elegida, con el botón de duplicar junto
+  a Borrar ("Repetir su unidad").
+- La copia sigue al puntero por su centro y se pega como una cochera: si
+  una esquina cae cerca de un punto del dibujo —la esquina de la unidad de
+  al lado—, se corre entera. Cada clic pone una y se sigue poniendo; Esc la
+  suelta para tomar otra.
+- Cada una sale con la **unidad que sigue** (`siguienteUnidad`): "Unidad 1"
+  → "Unidad 2" → "Unidad 3" (la siguiente a la más alta de la planta),
+  "A" → "B", "1.º A" → "1.º B"; sin número ni letra al final, " 2". Nombre,
+  tipo y porcentaje van igual.
+- Panel: la unidad que sale, Sentido (igual o **espejada**, para la de
+  enfrente) y Giro (de a 90°), y cuántas superficies y m² de venta lleva.
+- `lib/repetir-unidad.ts`. La copia vive en `moldeDeSuperficie.copia`, no
+  en un estado nuevo, por lo mismo que `acostada`. Sin migraciones.
+- Probado en 3 de Febrero: la Unidad 1 (5 superficies, 55,18 m² de venta)
+  se puso al lado como Unidad 2 y la siguiente salía Unidad 3; se deshizo.

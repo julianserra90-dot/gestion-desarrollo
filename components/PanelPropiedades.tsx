@@ -37,6 +37,8 @@ const TRAZOS = {
   abertura: "M3 20h3M18 20h3M6 20V8M6 8a12 12 0 0 1 12 12",
   ambiente: "M4 4h16v9h-7v7H4z",
   copiar: "M4 3.5h13v6H4zM17 6.5h3v5h-8v3M10.2 14.5h3.6v6h-3.6z",
+  // Dos contornos iguales, uno corrido: lo mismo, otra vez.
+  duplicar: "M9 9h11v11H9zM15 9V4H4v11h5",
   piso: "M3 17l9-5 9 5-9 5zM3 12l9-5 9 5",
   cajon: "M3 5h18M3 5v8h11V5",
   // El cajón dado vuelta: el piso abajo y la banquina que sube de él.
