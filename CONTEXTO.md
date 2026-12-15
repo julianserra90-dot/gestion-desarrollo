@@ -5114,3 +5114,24 @@ tablas nuevas.
 - Probado con datos de ejemplo en una página temporal (ya borrada): no hay
   ninguna ficha con plan cargado todavía. Pendiente para más adelante: estado
   "Cedido", avisos de pago.
+
+## Ingresos unidos con la cuenta corriente (15/12/2026)
+
+Pedido del usuario: "¿los ingresos no se deberían vincular además con los
+de los inversores y compradores?". Ya lo estaban de un lado (un ingreso de
+comprador elige su ficha y suma en su cuenta); faltaba el otro.
+
+- **`lib/cobros.ts`**: `getCuotasACobrar` (de cada ficha con plan, las
+  cuotas vencidas sin pagar enteras y la próxima) y `getCobroDe` (la cuota
+  más vieja sin pagar de una ficha, con lo pendiente y su detalle "Anticipo ·
+  3 de 36").
+- **Ingresos**: sección "A cobrar" arriba de "Lo que entró", con quién, la
+  cuota, cuándo vence, lo pendiente y si está vencida. "Registrar cobro"
+  abre `ingresos/nuevo?cobro=<ficha>`.
+- **Ingreso nuevo** con `?cobro=`: sale con el origen (Comprador o Inversor),
+  la ficha, el detalle, el monto pendiente y la moneda de esa cuota
+  (`cobro` en `IngresoForm`). Al guardarlo paga esa cuota en la cuenta
+  corriente, porque lo puesto se imputa en orden.
+- **Ficha**: botón "Registrar cobro" en su Cuenta corriente, al mismo lugar.
+- Probado con la ficha de Julián Serra en Andonaegui (36 cuotas de
+  $ 5.000.000 con CAC desde dic. 2026), sin guardar ningún ingreso.

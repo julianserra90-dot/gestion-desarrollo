@@ -4,6 +4,7 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { getCaja } from "@/lib/caja";
+import { getCobroDe } from "@/lib/cobros";
 import { getDetalles } from "@/lib/detalles";
 import { getIngresoPrevisto } from "@/lib/ingresos-previstos";
 import { getInversores } from "@/lib/inversores";
@@ -17,10 +18,11 @@ export default async function NuevoIngresoPage({
   searchParams,
 }: {
   params: Promise<{ obraId: string }>;
-  searchParams: Promise<{ error?: string; previsto?: string }>;
+  /** `cobro`: la ficha cuyo cobro se carga, desde su cuenta corriente o desde Ingresos. */
+  searchParams: Promise<{ error?: string; previsto?: string; cobro?: string }>;
 }) {
   const { obraId } = await params;
-  const { error, previsto: previstoId } = await searchParams;
+  const { error, previsto: previstoId, cobro: cobroDe } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
   if (!obra) {
@@ -29,7 +31,7 @@ export default async function NuevoIngresoPage({
 
   const supabase = await createClient();
 
-  const [{ data: socios }, cotizacion, caja, inversores, previsto, detalles] =
+  const [{ data: socios }, cotizacion, caja, inversores, previsto, detalles, cobro] =
     await Promise.all([
       supabase
         .from("obra_socios")
@@ -41,6 +43,8 @@ export default async function NuevoIngresoPage({
       // Desde la agenda se llega con la cuota a cumplir: se precarga todo.
       previstoId ? getIngresoPrevisto(obra.id, previstoId) : null,
       getDetalles("Ingreso"),
+      // Desde la cuenta corriente: la ficha y su cuota más vieja sin pagar.
+      cobroDe && !previstoId ? getCobroDe(obra.id, cobroDe) : null,
     ]);
 
   // Una cuota que ya entró no se cumple dos veces: se cae al alta común.
@@ -92,6 +96,7 @@ export default async function NuevoIngresoPage({
           saldosCaja={{ ars: caja.arsSaldo, usd: caja.usdSaldo }}
           error={error}
           previsto={cuota}
+          cobro={cobro ?? undefined}
           detallesPredefinidos={detalles}
           cotizacion={cotizacion?.promedio ?? null}
         />

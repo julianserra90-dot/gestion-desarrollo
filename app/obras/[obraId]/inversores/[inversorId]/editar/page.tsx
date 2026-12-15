@@ -106,6 +106,7 @@ export default async function EditarInversorPage({
           tramos={plan.tramos}
           indices={indices}
           aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
+          cobrarHref={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversor.id}`}
         />
       )}
 

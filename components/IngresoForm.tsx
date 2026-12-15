@@ -52,6 +52,18 @@ export type IngresoExistente = {
   comprobante_nombre: string | null;
 };
 
+/**
+ * El cobro de una cuota de un comprador o inversor: su ficha, y —si tiene
+ * plan— la cuota más vieja que falta pagar, con lo pendiente.
+ */
+export type CobroDeFicha = {
+  inversorId: string;
+  origen: string;
+  moneda: string | null;
+  monto: number | null;
+  detalle: string | null;
+};
+
 /** La cuota de la agenda que este ingreso viene a cumplir, si es el caso. */
 export type CuotaPrevista = {
   id: string;
@@ -72,6 +84,7 @@ export default function IngresoForm({
   error,
   ingreso,
   previsto,
+  cobro,
   cotizacion,
   detallesPredefinidos = [],
   textoBoton = "Guardar ingreso",
@@ -89,6 +102,8 @@ export default function IngresoForm({
   ingreso?: IngresoExistente;
   /** Si viene, el ingreso nuevo cumple esa cuota: todo llega precargado. */
   previsto?: CuotaPrevista;
+  /** Si viene, el ingreso nuevo es el cobro de esa ficha: llega precargado. */
+  cobro?: CobroDeFicha;
   /** Dólar blue de hoy, sólo para la vista previa de la conversión. */
   cotizacion?: number | null;
   /** El catálogo de detalles de ingreso, para elegir uno en vez de escribirlo. */
@@ -104,14 +119,16 @@ export default function IngresoForm({
       ? String(ingreso.moneda === "USD" ? (ingreso.monto_usd ?? "") : ingreso.monto)
       : previsto
         ? String(previsto.monto)
-        : ""
+        : cobro?.monto
+          ? String(cobro.monto)
+          : ""
   );
-  const [moneda, setMoneda] = useState(ingreso?.moneda ?? previsto?.moneda ?? "ARS");
-  const [origen, setOrigen] = useState(ingreso?.origen ?? DE_SOCIA);
+  const [moneda, setMoneda] = useState(ingreso?.moneda ?? previsto?.moneda ?? cobro?.moneda ?? "ARS");
+  const [origen, setOrigen] = useState(ingreso?.origen ?? cobro?.origen ?? DE_SOCIA);
   const [empresaId, setEmpresaId] = useState(
     ingreso?.empresa_id ?? previsto?.empresaId ?? ""
   );
-  const [inversorId, setInversorId] = useState(ingreso?.inversor_id ?? "");
+  const [inversorId, setInversorId] = useState(ingreso?.inversor_id ?? cobro?.inversorId ?? "");
   const [reemplazar, setReemplazar] = useState(false);
   const [montosDiferentes, setMontosDiferentes] = useState(false);
   const [montoPorSocia, setMontoPorSocia] = useState<Record<string, string>>({});
@@ -292,7 +309,7 @@ export default function IngresoForm({
             <div style={fieldAncho}>
               <DetallePredefinido
                 catalogo={detallesPredefinidos}
-                defaultValue={ingreso?.concepto ?? previsto?.detalle ?? ""}
+                defaultValue={ingreso?.concepto ?? previsto?.detalle ?? cobro?.detalle ?? ""}
                 placeholder={
                   esDeSocia
                     ? "Ej: Fondos para cubrir gastos de agosto"

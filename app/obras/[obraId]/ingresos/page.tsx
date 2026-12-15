@@ -5,9 +5,11 @@ import ObraSidebar from "@/components/ObraSidebar";
 import TablaMovimientos from "@/components/TablaMovimientos";
 import * as ui from "@/components/ui";
 import { getCaja } from "@/lib/caja";
+import { detalleDeLaCuota, getCuotasACobrar } from "@/lib/cobros";
 import { formatMoney, formatUSD } from "@/lib/format";
 import { nombreCompleto } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
+import { mesActual, nombreDelMes } from "@/lib/plan-de-pago";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -63,7 +65,7 @@ export default async function IngresosPage({
 
   const supabase = await createClient();
 
-  const [{ data: ingresos }, { data: gastos }, caja] = await Promise.all([
+  const [{ data: ingresos }, { data: gastos }, caja, aCobrar] = await Promise.all([
     supabase
       .from("ingresos")
       .select(
@@ -80,7 +82,10 @@ export default async function IngresosPage({
       .eq("estado", "Pagado")
       .gt("caja_usd", 0),
     getCaja(obra.id),
+    // Las cuotas de los planes de pago de compradores e inversores.
+    getCuotasACobrar(obra.id),
   ]);
+  const hoy = mesActual();
 
   const volver = `/obras/${obra.slug}/ingresos`;
 
@@ -174,6 +179,65 @@ export default async function IngresosPage({
         </div>
       </section>
 
+      {/* Lo que tienen que pagar los compradores e inversores según su plan:
+          lo vencido y lo próximo de cada uno. "Registrar cobro" abre el
+          ingreso con la ficha y la cuota ya puestas, y al guardarlo paga esa
+          cuota en su cuenta corriente (pedido del usuario, 15/12/2026). */}
+      {aCobrar.length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>A cobrar</h3>
+            <Link href={`/obras/${obra.slug}/inversores`} style={ui.secondaryButton}>
+              Cuentas corrientes
+            </Link>
+          </div>
+          <section style={{ ...ui.panel, marginBottom: "32px" }}>
+            <table style={ui.table}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Quién</th>
+                  <th style={ui.th}>Cuota</th>
+                  <th style={ui.th}>Vence</th>
+                  <th style={ui.thRight}>Pendiente</th>
+                  <th style={ui.th}>Estado</th>
+                  <th style={ui.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {aCobrar.map(({ inversorId, nombre, tipo, cuota }) => {
+                  const atrasada = cuota.mes <= hoy;
+                  return (
+                    <tr key={`${inversorId}-${cuota.tramo}-${cuota.numero}`}>
+                      <td style={ui.td}>
+                        <Link href={`/obras/${obra.slug}/inversores/${inversorId}/editar`} style={nombreFicha}>
+                          {nombre}
+                        </Link>
+                        <div style={apagado}>{tipo}</div>
+                      </td>
+                      <td style={ui.td}>{detalleDeLaCuota(cuota)}</td>
+                      <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{nombreDelMes(cuota.mes)}</td>
+                      <td style={{ ...ui.tdRight, color: atrasada ? ui.ROJO : undefined }}>
+                        {(cuota.moneda === "USD" ? formatUSD : formatMoney)(cuota.pendiente)}
+                      </td>
+                      <td style={ui.td}>
+                        <span style={{ ...chip, color: atrasada ? ui.ROJO : "#999999", borderColor: atrasada ? ui.ROJO : "#999999" }}>
+                          {atrasada ? (cuota.pagado > 0 ? "Parcial" : "Vencida") : "A vencer"}
+                        </span>
+                      </td>
+                      <td style={{ ...ui.td, textAlign: "right" }}>
+                        <Link href={`/obras/${obra.slug}/ingresos/nuevo?cobro=${inversorId}`} style={enlaceCobro}>
+                          Registrar cobro
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+
       <div style={ui.toolbar}>
         {/* No "Movimientos": la tabla es lo que entró, y nombrarla por lo que
             tiene adentro es lo que evita esperar también lo que salió. */}
@@ -203,6 +267,22 @@ export default async function IngresosPage({
     </AppShell>
   );
 }
+
+const nombreFicha = { color: "#111111", fontWeight: 600, textDecoration: "none" };
+
+const apagado = { fontSize: "13px", color: "#999999", marginTop: "4px" };
+
+const enlaceCobro = { color: "#111111", fontSize: "14px", textDecoration: "underline", whiteSpace: "nowrap" as const };
+
+const chip = {
+  display: "inline-block",
+  border: "1px solid",
+  borderRadius: "999px",
+  padding: "2px 10px",
+  fontSize: "12px",
+  fontWeight: 600,
+  whiteSpace: "nowrap" as const,
+};
 
 const botones = {
   display: "flex",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import * as ui from "@/components/ui";
 import type { IndiceCac } from "@/lib/cac";
 import { formatMoney, formatUSD } from "@/lib/format";
@@ -16,10 +17,13 @@ export default function CronogramaDePago({
   tramos,
   indices,
   aportado,
+  cobrarHref,
 }: {
   tramos: Tramo[];
   indices: IndiceCac[];
   aportado: { ars: number; usd: number };
+  /** El ingreso nuevo con esta ficha y su cuota más vieja sin pagar. */
+  cobrarHref?: string;
 }) {
   const hoy = mesActual();
   const cuenta = cuentaCorriente(tramos, indices, aportado, hoy);
@@ -32,6 +36,11 @@ export default function CronogramaDePago({
     <>
       <div style={ui.toolbar}>
         <h3 style={ui.sectionTitle}>Cuenta corriente</h3>
+        {cobrarHref && cuenta.estado !== "Saldado" && (
+          <Link href={cobrarHref} style={ui.button}>
+            Registrar cobro
+          </Link>
+        )}
       </div>
       <section style={ui.panel}>
         <div style={tarjetas}>
