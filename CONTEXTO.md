@@ -22,6 +22,8 @@ en la nube y son los mismos para las dos.
   rápido.
 - **Google Drive** para archivos (fotos, comprobantes, documentos). En la base
   va sólo el id de Drive; se sirve por una ruta del server que verifica permiso.
+  En Drive cada obra se ordena por rubro y por mes, igual que el Archivo (ver
+  "Drive ordenado por rubro y por mes").
 - **Ámbito Financiero** para la cotización del dólar blue (endpoint `informal`).
 
 Convenciones de código:
@@ -3322,6 +3324,49 @@ cuenta que su solapa: el balance entre socias se sacó del Balance a
 `lib/balance-socias.ts` y lo usan los dos (comprobado que el Balance da lo
 mismo que antes).
 
+### Drive ordenado por rubro y por mes (15/12/2026)
+Pedido del usuario: "el drive no está organizado… que vaya organizando en
+carpetas por rubros". Hasta acá cada obra tenía cinco carpetas sueltas
+(`documentos`, `comprobantes`, `fotos`, `plantas`, `portada`; después también `unidades`) con todo junto:
+las cotizaciones mezcladas con los documentos, y gastos, ingresos y pagos del
+lote en una sola carpeta. El Archivo de la app ya lo ordenaba, pero sólo en
+pantalla.
+
+Ahora Drive repite el orden del Archivo, para que un archivo esté en el mismo
+lugar se lo busque en la app o en Drive. El camino de cada cosa sale de
+`carpetaDrive` (`lib/carpetas-drive.ts`): Proyecto y Obra por rubro,
+Administrativa y Lote por título, Lote/Pagos, Planos, Portada, Unidades (la
+imagen de cada una), Cotizaciones
+por rubro, y **Fotos, Facturas (gastos) y Cobros (ingresos) por mes**. Los
+meses van como **"2026-12 Diciembre"** y no como en el Archivo, porque Drive
+ordena por nombre. Cobros no está en el Archivo de la app: los comprobantes
+de ingresos no se listan ahí.
+
+- **Al subir**, cada server action le pasa a `subirArchivo` el camino en
+  `carpeta` (antes era `tipo`). El borrador de gasto puede no tener fecha:
+  su comprobante va al mes de hoy y al terminar el gasto se muda al suyo.
+- **Al editar** se muda lo que cambia de lugar (`acomodarEnDrive` +
+  `de…` en `lib/orden-drive.ts`): gasto o ingreso con fecha en otro mes
+  (sólo si cambió el mes: si no, ni se le pregunta a Drive), cotización
+  pasada a otro rubro, documento editado. Si Drive falla ahí, lo guardado
+  queda y el archivo se sigue abriendo: sólo queda en la carpeta vieja.
+- `moverArchivo` cambia la carpeta y no el id, así que lo guardado en la base
+  sigue sirviendo. `asegurarCarpeta` compara el nombre exacto, porque
+  "Portada" no tiene que reusar la "portada" vieja.
+- **Ordenar lo ya subido**: `/obras/<obra>/drive/ordenar`, sólo admin. GET
+  cuenta qué iría a cada carpeta sin tocar nada; POST lo mueve de a uno y
+  manda a la papelera de Drive las carpetas viejas que quedaron vacías (una
+  con algo adentro se deja). Si algún archivo da error, no toca las carpetas
+  viejas. Se puede volver a correr, por ejemplo después de renombrar un
+  rubro: lo que ya está en su lugar da "ya estaba". Corrido el 15/12/2026 en
+  las tres obras (3 de Febrero 18, Andonaegui 8, Lar III 3): todo movido y la
+  segunda pasada dio "ya estaba" en los 29. Es lento, unos 2 s por archivo:
+  en Vercel una obra grande podría pasarse del tiempo de la función, así que
+  conviene correrlo en local.
+- **Ojo:** el conector de Google Drive de Claude no ve esta carpeta. La app
+  usa su propia autorización con permiso `drive.file`, que solo alcanza a los
+  archivos que crea la propia app.
+
 ### Beneficio estimado (si el negocio cierra)
 La app contestaba cuánto sale la obra, pero no si conviene. La solapa
 **Beneficio** (última de Economía) pone las dos patas juntas:
@@ -4740,7 +4785,12 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (13/12/2026)**: **superficies de venta en las plantas** (modo
+**Lo último (15/12/2026)**: Drive ordenado como el Archivo, por rubro y por
+mes. Lo nuevo se sube ya en su carpeta, lo editado se muda solo y lo viejo se
+ordenó con `/obras/<obra>/drive/ordenar`. Está en "Drive ordenado por rubro y
+por mes". Sin migraciones.
+
+**Antes (13/12/2026)**: **superficies de venta en las plantas** (modo
 Venta): cubierta, semicubierta y descubierta, cada una a su porcentaje; dan los
 m² de venta y de obra de la obra y reemplazan los cargados a mano, avisando.
 Se ven en el 3D. Está en "Superficies de venta marcadas en las plantas".

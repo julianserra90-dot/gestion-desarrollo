@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Database } from "@/lib/database.types";
 import { convertirMonto } from "@/lib/dolar";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
+import { acomodarEnDrive, dePresupuestos, nombreDeRubro } from "@/lib/orden-drive";
 import { leerItems, sumaDeItems } from "@/lib/items-material";
 import type { ItemMaterial } from "@/lib/items-material";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
@@ -194,7 +196,7 @@ export async function crearPresupuesto(formData: FormData) {
       archivo: campos.comprobante,
       nombre: campos.comprobante.name,
       obraSlug: slug,
-      tipo: "documentos",
+      carpeta: carpetaDrive.cotizacion(await nombreDeRubro(supabase, campos.rubroId)),
     }).catch((e) => {
       volver(`No se pudo subir la cotización: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -280,7 +282,7 @@ export async function actualizarPresupuesto(formData: FormData) {
 
   const { data: actual } = await supabase
     .from("presupuestos")
-    .select("comprobante_drive_id, estado, obra_id")
+    .select("comprobante_drive_id, estado, obra_id, rubro_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -334,7 +336,7 @@ export async function actualizarPresupuesto(formData: FormData) {
       archivo: campos.comprobante,
       nombre: campos.comprobante.name,
       obraSlug: slug,
-      tipo: "documentos",
+      carpeta: carpetaDrive.cotizacion(await nombreDeRubro(supabase, campos.rubroId)),
     }).catch((e) => {
       volver(`No se pudo subir la cotización: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -385,6 +387,12 @@ export async function actualizarPresupuesto(formData: FormData) {
   const seReemplazo = subidoAhora && actual.comprobante_drive_id;
   if ((seReemplazo || quitarComprobante) && actual.comprobante_drive_id) {
     await eliminarArchivo(actual.comprobante_drive_id).catch(() => {});
+  }
+
+  // Pasada a otro rubro, la cotización que ya tenía se muda a la carpeta de
+  // ese rubro (una recién subida ya fue a parar ahí).
+  if (actual.rubro_id !== campos.rubroId && actual.comprobante_drive_id && !subidoAhora && !quitarComprobante) {
+    await acomodarEnDrive(slug, await dePresupuestos(supabase, actual.obra_id, id));
   }
 
   revalidatePath("/", "layout");

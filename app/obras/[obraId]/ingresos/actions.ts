@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import type { Database } from "@/lib/database.types";
 import { guardarDetalleSiCorresponde } from "@/lib/detalles";
 import { convertirMonto } from "@/lib/dolar";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
+import { acomodarEnDrive, deIngresos } from "@/lib/orden-drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -169,7 +171,7 @@ export async function crearIngreso(formData: FormData) {
         archivo: campos.comprobante,
         nombre: campos.comprobante.name,
         obraSlug: slug,
-        tipo: "comprobantes",
+        carpeta: carpetaDrive.cobro(campos.fecha),
       }).catch((e) => {
         return e instanceof Error ? e : new Error("error");
       });
@@ -265,7 +267,7 @@ export async function actualizarIngreso(formData: FormData) {
 
   const { data: actual } = await supabase
     .from("ingresos")
-    .select("comprobante_drive_id")
+    .select("comprobante_drive_id, fecha, obra_id")
     .eq("id", ingresoId)
     .maybeSingle();
 
@@ -296,7 +298,7 @@ export async function actualizarIngreso(formData: FormData) {
       archivo: campos.comprobante,
       nombre: campos.comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      carpeta: carpetaDrive.cobro(campos.fecha),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -339,6 +341,12 @@ export async function actualizarIngreso(formData: FormData) {
   const seReemplazo = subidoAhora && actual.comprobante_drive_id;
   if ((seReemplazo || quitarComprobante) && actual.comprobante_drive_id) {
     await eliminarArchivo(actual.comprobante_drive_id).catch(() => {});
+  }
+
+  // Con la fecha en otro mes, el comprobante que ya tenía se muda a la
+  // carpeta de ese mes. Si es el mismo mes no se le pregunta nada a Drive.
+  if (actual.fecha.slice(0, 7) !== campos.fecha.slice(0, 7)) {
+    await acomodarEnDrive(slug, await deIngresos(supabase, actual.obra_id, ingresoId));
   }
 
   revalidatePath("/", "layout");

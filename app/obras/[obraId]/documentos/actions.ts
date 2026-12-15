@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type Ambito, esAmbito, mismaLinea, usaRubro } from "@/lib/ambitos";
 import { getDocumentosBreves, resolverLinea } from "@/lib/documentos";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
+import { acomodarEnDrive, deDocumentos, nombreDeRubro } from "@/lib/orden-drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -118,6 +120,11 @@ export async function subirDocumento(formData: FormData) {
   // ---- Recién ahora los archivos ------------------------------------------
 
   const subidos: string[] = [];
+  const carpeta = carpetaDrive.documento(
+    ambito,
+    llevaRubro ? await nombreDeRubro(supabase, rubroId) : null,
+    llevaRubro ? null : titulo
+  );
 
   try {
     for (const archivo of archivos) {
@@ -125,7 +132,7 @@ export async function subirDocumento(formData: FormData) {
         archivo,
         nombre: archivo.name,
         obraSlug: slug,
-        tipo: "documentos",
+        carpeta,
       });
 
       subidos.push(subida.id);
@@ -276,13 +283,22 @@ export async function actualizarDocumento(formData: FormData) {
     }
   }
 
+  // Si pasó a otro rubro o ámbito, los archivos que ya tenía se mudan a esa
+  // carpeta; los que ya estaban en su lugar quedan como están.
+  await acomodarEnDrive(slug, await deDocumentos(supabase, obraId, id));
+
   // Los archivos que se agreguen se suman a los que ya tenía.
+  const carpeta = carpetaDrive.documento(
+    ambito,
+    llevaRubro ? await nombreDeRubro(supabase, rubroId) : null,
+    llevaRubro ? null : titulo
+  );
   for (const archivo of nuevos) {
     const subida = await subirArchivo({
       archivo,
       nombre: archivo.name,
       obraSlug: slug,
-      tipo: "documentos",
+      carpeta,
     }).catch(() => null);
 
     if (!subida) {

@@ -12,6 +12,8 @@
  * creó. Aunque el token se filtrara, el resto del Drive queda fuera de alcance.
  */
 
+import type { Camino } from "@/lib/carpetas-drive";
+
 const CARPETA_MIME = "application/vnd.google-apps.folder";
 const RAIZ = "Gestión de desarrollo";
 
@@ -98,13 +100,16 @@ async function asegurarCarpeta(nombre: string, padreId?: string): Promise<string
   ].filter(Boolean);
 
   const busqueda = await api(
-    `files?q=${encodeURIComponent(filtros.join(" and "))}&fields=files(id)&pageSize=1`
+    `files?q=${encodeURIComponent(filtros.join(" and "))}&fields=files(id,name)&orderBy=createdTime&pageSize=10`
   );
-  const { files } = await busqueda.json();
+  const { files } = (await busqueda.json()) as { files?: { id: string; name: string }[] };
 
-  if (files?.[0]?.id) {
-    carpetasCache.set(clave, files[0].id);
-    return files[0].id;
+  // El nombre se compara acá, exacto: "Portada" no es la "portada" de antes,
+  // por más que a Drive le pueda dar igual la mayúscula.
+  const existente = files?.find((f) => f.name === nombre);
+  if (existente) {
+    carpetasCache.set(clave, existente.id);
+    return existente.id;
   }
 
   const creacion = await api("files?fields=id", {
@@ -122,26 +127,22 @@ async function asegurarCarpeta(nombre: string, padreId?: string): Promise<string
   return id;
 }
 
-export type TipoArchivo =
-  | "documentos"
-  | "fotos"
-  | "comprobantes"
-  | "portada"
-  | "plantas"
-  | "unidades";
-
 /**
  * Devuelve la carpeta donde va un archivo, creando el árbol si hace falta:
  *
- *   Gestión de desarrollo / <obra> / <tipo>
+ *   Gestión de desarrollo / <obra> / <camino>
+ *
+ * El camino sale de `carpetaDrive` (`lib/carpetas-drive.ts`).
  */
-export async function carpetaDe(obraSlug: string, tipo: TipoArchivo) {
-  return asegurarCarpeta(tipo, await carpetaDeObra(obraSlug));
+export async function carpetaDe(obraSlug: string, camino: Camino) {
+  let id = await carpetaDeObra(obraSlug);
+  for (const nombre of camino) id = await asegurarCarpeta(nombre, id);
+  return id;
 }
 
 /**
  * La carpeta de la obra (Gestión de desarrollo / <obra>), con las de fotos,
- * documentos, comprobantes y plantas adentro. Se crea si todavía no subió
+ * facturas, cotizaciones y demás adentro. Se crea si todavía no subió
  * nada, así el enlace nunca lleva a una carpeta que no existe.
  */
 export async function carpetaDeObra(obraSlug: string) {
@@ -165,14 +166,14 @@ export async function subirArchivo({
   archivo,
   nombre,
   obraSlug,
-  tipo,
+  carpeta,
 }: {
   archivo: File | Blob;
   nombre: string;
   obraSlug: string;
-  tipo: TipoArchivo;
+  carpeta: Camino;
 }): Promise<ArchivoSubido> {
-  const carpetaId = await carpetaDe(obraSlug, tipo);
+  const carpetaId = await carpetaDe(obraSlug, carpeta);
   const mimeType = archivo.type || "application/octet-stream";
   const boundary = `gd-${crypto.randomUUID()}`;
 
@@ -225,6 +226,82 @@ export async function descargarArchivo(fileId: string) {
 
 export async function eliminarArchivo(fileId: string) {
   await api(`files/${fileId}`, { method: "DELETE" });
+}
+
+/**
+ * Lleva un archivo ya subido a su carpeta, si no está ahí. El id no cambia, así
+ * que lo que la base tiene guardado sigue apuntando al mismo archivo.
+ *
+ * Un archivo que ya no está en Drive (se borró a mano) vuelve como "falta" en
+ * vez de cortar todo: el reordenamiento de una obra entera sigue con los demás.
+ */
+export async function moverArchivo(
+  fileId: string,
+  obraSlug: string,
+  camino: Camino
+): Promise<"movido" | "ya estaba" | "falta"> {
+  const destino = await carpetaDe(obraSlug, camino);
+
+  let padres: string[];
+  try {
+    const respuesta = await api(`files/${encodeURIComponent(fileId)}?fields=parents,trashed`);
+    const datos = (await respuesta.json()) as { parents?: string[]; trashed?: boolean };
+    if (datos.trashed) return "falta";
+    padres = datos.parents ?? [];
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("Drive respondió 404")) return "falta";
+    throw e;
+  }
+
+  if (padres.length === 1 && padres[0] === destino) return "ya estaba";
+
+  const quitar = padres.filter((p) => p !== destino).join(",");
+  await api(
+    `files/${encodeURIComponent(fileId)}?addParents=${destino}` +
+      (quitar ? `&removeParents=${quitar}` : "") +
+      "&fields=id",
+    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }
+  );
+  return "movido";
+}
+
+/**
+ * Las carpetas de antes del orden por rubro y por mes: `documentos`,
+ * `comprobantes`, `fotos`, `plantas` y `portada`, cada una con todo junto
+ * adentro. Las que quedaron vacías van a la papelera de Drive —de ahí se
+ * recuperan durante 30 días—; una que todavía tenga algo se deja, para no
+ * perder nada que la base no conozca.
+ */
+export async function retirarCarpetasViejas(obraSlug: string) {
+  const obra = await carpetaDeObra(obraSlug);
+  const hijas = await api(
+    `files?q=${encodeURIComponent(
+      `'${obra}' in parents and mimeType = '${CARPETA_MIME}' and trashed = false`
+    )}&fields=files(id,name)&pageSize=100`
+  );
+  const { files } = (await hijas.json()) as { files?: { id: string; name: string }[] };
+
+  const resultado: { carpeta: string; quedan: number }[] = [];
+  for (const nombre of ["documentos", "comprobantes", "fotos", "plantas", "portada", "unidades"]) {
+    const vieja = files?.find((f) => f.name === nombre);
+    if (!vieja) continue;
+
+    const contenido = await api(
+      `files?q=${encodeURIComponent(`'${vieja.id}' in parents and trashed = false`)}&fields=files(id)&pageSize=10`
+    );
+    const quedan = ((await contenido.json()) as { files?: unknown[] }).files?.length ?? 0;
+
+    if (quedan === 0) {
+      await api(`files/${vieja.id}?fields=id`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trashed: true }),
+      });
+    }
+    resultado.push({ carpeta: nombre, quedan });
+  }
+
+  return resultado;
 }
 
 /** Chequeo de configuración: confirma que las credenciales funcionan. */

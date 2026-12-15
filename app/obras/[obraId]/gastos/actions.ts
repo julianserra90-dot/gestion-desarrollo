@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Database } from "@/lib/database.types";
 import { convertirMonto, getCotizacionDeFecha } from "@/lib/dolar";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
+import { acomodarEnDrive, deGastos } from "@/lib/orden-drive";
 import { getCaja } from "@/lib/caja";
 import { guardarDetalleSiCorresponde } from "@/lib/detalles";
 import { camposDelFormulario } from "@/lib/borradores";
@@ -375,6 +377,7 @@ async function guardarFacturas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   gastoId: string,
   slug: string,
+  fecha: string,
   facturas: FacturaValuada[]
 ): Promise<string | null> {
   const { data: previas } = await supabase
@@ -403,7 +406,7 @@ async function guardarFacturas(
         archivo: f.archivo,
         nombre: f.archivo.name,
         obraSlug: slug,
-        tipo: "comprobantes",
+        carpeta: carpetaDrive.factura(fecha),
       }).catch(() => null);
       if (!nuevo) {
         await Promise.all(subidos.map((id) => eliminarArchivo(id).catch(() => {})));
@@ -628,7 +631,7 @@ export async function crearGasto(formData: FormData) {
       archivo: comprobante,
       nombre: comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      carpeta: carpetaDrive.factura(fecha),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -818,6 +821,12 @@ export async function crearGasto(formData: FormData) {
     }
   }
 
+  // El comprobante que venía del borrador está en el mes en que se cargó el
+  // borrador; pasa al mes del gasto.
+  if (creado && comprobanteDelBorrador) {
+    await acomodarEnDrive(slug, await deGastos(supabase, obraId, creado.id));
+  }
+
   // El gasto ya está guardado. Si el detalle falla, se avisa desde la pantalla
   // de edición en vez de perder la carga entera: es el desglose, no el gasto.
   if (creado) {
@@ -842,6 +851,7 @@ export async function crearGasto(formData: FormData) {
       supabase,
       creado.id,
       slug,
+      fecha,
       facturasParaGuardar
     );
     if (problemaFacturas) {
@@ -905,7 +915,7 @@ export async function actualizarGasto(formData: FormData) {
 
   const { data: actual } = await supabase
     .from("gastos")
-    .select("comprobante_drive_id, obra_id, caja_ars, caja_usd, estado")
+    .select("comprobante_drive_id, obra_id, caja_ars, caja_usd, estado, fecha")
     .eq("id", gastoId)
     .maybeSingle();
 
@@ -1029,7 +1039,7 @@ export async function actualizarGasto(formData: FormData) {
       archivo: comprobante,
       nombre: comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      carpeta: carpetaDrive.factura(fecha),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -1094,10 +1104,17 @@ export async function actualizarGasto(formData: FormData) {
     supabase,
     gastoId,
     slug,
+    fecha,
     facturasParaGuardar
   );
   if (problemaFacturas) {
     volver(`El gasto se guardó, pero las facturas no: ${problemaFacturas}`);
+  }
+
+  // Con la fecha en otro mes, los comprobantes que ya tenía se mudan a la
+  // carpeta de ese mes. Si es el mismo mes no se le pregunta nada a Drive.
+  if (actual.fecha.slice(0, 7) !== fecha.slice(0, 7)) {
+    await acomodarEnDrive(slug, await deGastos(supabase, actual.obra_id, gastoId));
   }
 
   revalidatePath("/", "layout");
@@ -1269,7 +1286,9 @@ export async function guardarBorrador(formData: FormData) {
       archivo: comprobante,
       nombre: comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      // Todavía puede no tener fecha: va al mes de hoy y, al terminar el
+      // gasto, se muda al suyo.
+      carpeta: carpetaDrive.factura(null),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;

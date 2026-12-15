@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Database } from "@/lib/database.types";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { esCategoriaLote, PAGO_COMPARTIDO } from "@/lib/lote-tipos";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
@@ -150,7 +151,7 @@ export async function crearPagoLote(formData: FormData) {
       archivo: comprobante,
       nombre: comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      carpeta: carpetaDrive.pagoDelLote(),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;
@@ -240,7 +241,7 @@ export async function actualizarPagoLote(formData: FormData) {
       archivo: comprobante,
       nombre: comprobante.name,
       obraSlug: slug,
-      tipo: "comprobantes",
+      carpeta: carpetaDrive.pagoDelLote(),
     }).catch((e) => {
       volver(`No se pudo subir el comprobante: ${e instanceof Error ? e.message : "error"}`);
       return null;

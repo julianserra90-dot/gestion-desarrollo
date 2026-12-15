@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { subirArchivo } from "@/lib/drive";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,7 +61,7 @@ export async function crearRegistroFotos(formData: FormData) {
         archivo: imagen,
         nombre: imagen.name || `foto-${i + 1}.jpg`,
         obraSlug: slug,
-        tipo: "fotos",
+        carpeta: carpetaDrive.foto(fecha),
       });
       subidas.push(archivo.id);
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { normalizar } from "@/lib/ambitos";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { PORCENTAJES_INICIALES, TIPOS_DE_SUPERFICIE } from "@/lib/planta-superficies";
@@ -146,7 +147,7 @@ export async function subirImagenObra(formData: FormData) {
     archivo: imagen as File,
     nombre: (imagen as File).name || "portada.jpg",
     obraSlug: slug,
-    tipo: "portada",
+    carpeta: carpetaDrive.portada(),
   }).catch((e) => {
     volver(`No se pudo subir la imagen: ${e instanceof Error ? e.message : "error"}`);
   });

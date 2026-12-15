@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
@@ -95,7 +96,7 @@ export async function subirImagenDeUnidad(formData: FormData): Promise<Resultado
       archivo: imagen,
       nombre: imagen.name || `${datos.nombre}.jpg`,
       obraSlug: slug,
-      tipo: "unidades",
+      carpeta: carpetaDrive.unidad(),
     });
   } catch (e) {
     return { error: `No se pudo subir la imagen: ${e instanceof Error ? e.message : "error"}` };

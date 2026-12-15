@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Json } from "@/lib/database.types";
+import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { capasAlDibujo, soloNucleo, tieneCapasDeAntes } from "@/lib/capas-al-dibujo";
 import { getPase, type Pase } from "@/lib/pase-al-computo";
@@ -87,7 +88,7 @@ export async function crearPlanta(
       archivo: imagen,
       nombre: imagen.name,
       obraSlug: slug,
-      tipo: "plantas",
+      carpeta: carpetaDrive.plano(),
     });
   } catch (e) {
     return { error: `No se pudo subir el plano: ${e instanceof Error ? e.message : "error"}` };
@@ -262,7 +263,7 @@ export async function girarPlano(slug: string, plantaId: string, formData: FormD
 
   let subida;
   try {
-    subida = await subirArchivo({ archivo: imagen, nombre: imagen.name, obraSlug: slug, tipo: "plantas" });
+    subida = await subirArchivo({ archivo: imagen, nombre: imagen.name, obraSlug: slug, carpeta: carpetaDrive.plano() });
   } catch (e) {
     return { error: `No se pudo subir el plano girado: ${e instanceof Error ? e.message : "error"}` };
   }
