@@ -5184,3 +5184,31 @@ después siguen contratistas y proveedores con la misma lógica.
   y guarda esa foto más la imagen del 3D; `?registro=<id>` la reabre tal como
   se mandó. La ficha lista los "Resúmenes enviados" con fecha y hora.
 - En la ficha, "Resumen" va junto a "Editar ficha" y "Registrar cobro".
+
+## Ficha de contratista o proveedor, con resumen y registro (15/12/2026)
+
+Segunda etapa del pedido del usuario: "lo mismo para los contratistas de las
+obras o proveedores, que todo se vaya vinculando y teniendo una relación".
+
+- **`proveedor/[proveedorId]`** pasa a ser una ficha con la lógica de la de
+  un comprador. Las cuatro tarjetas son cotizado, pagado, falta pagar y
+  **avance de sus rubros**: el acumulado de cada rubro cotizado, pesado por
+  lo que cotizó. Debajo, "Le corresponde $X" (cotizado × avance) o, si se le
+  pagó más que eso, "Adelantado $Y" en rojo. Después vienen sus rubros (con
+  la barra de avance, según avance, pagado y falta pagar), sus cotizaciones
+  (todas, con su estado y "Ver"), sus pagos y los resúmenes enviados.
+  Botones: "Resumen" y "Registrar pago".
+- **`lib/ficha-de-proveedor.ts`** arma todo (`FichaDeProveedor`, también
+  serializable). **`components/CuentaDelProveedor.tsx`** tiene las tarjetas
+  y la tabla de rubros, que son las mismas en la ficha y en el resumen.
+- **"Registrar pago"** abre `gastos/nuevo?pagar=<id>`, con la fecha de hoy y
+  él ya elegido. Si cotizó un solo rubro en la obra, también trae el rubro y
+  el tipo de gasto.
+- **`proveedor/[proveedorId]/resumen`**: la misma hoja que la del comprador,
+  sin 3D por ahora, con el mismo PDF y el mismo "Guardar en el registro".
+- `resumenes_enviados` ahora tiene `proveedor_id`, e `inversor_id` dejó de
+  ser obligatorio: tiene que estar uno de los dos. Se cambió la misma
+  migración `20261215100000`, porque todavía no se había corrido.
+- Su nombre lleva a la ficha desde Gastos (como antes), un rubro,
+  **Presupuestos**, el **detalle de un gasto** y el catálogo de contratistas
+  ("Ver ficha" en cada renglón).

@@ -1,28 +1,28 @@
+import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import { RubrosDelProveedor, TarjetasDelProveedor } from "@/components/CuentaDelProveedor";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
-import TablaPagosProveedor, {
-  type FilaPagoProveedor,
-} from "@/components/TablaPagosProveedor";
+import TablaPagosProveedor from "@/components/TablaPagosProveedor";
 import * as ui from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { getFichaDeProveedor } from "@/lib/ficha-de-proveedor";
+import { formatDate, formatMoney, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
+import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Los pagos de una obra a un destino puntual (proveedor, contratista o
- * varios), contra lo que tiene cotizado acá.
+ * La ficha de un contratista o proveedor en una obra (pedido del usuario,
+ * 15/12/2026: "lo mismo para los contratistas o proveedores, que todo se vaya
+ * vinculando"). Con la misma lógica que la de un comprador: arriba la cuenta
+ * en cuatro tarjetas; después sus rubros con el avance —lo que le corresponde
+ * cobrar hasta hoy—, sus cotizaciones, sus pagos y los resúmenes que se le
+ * mandaron.
  *
- * Se entra tocando el destino en el listado de Gastos o en el detalle de un
- * rubro. Responde la cuenta corriente con esa persona: cuánto cotizó, cuánto
- * se le pagó y cuánto falta. Acá la comparación cierra porque los dos lados
- * son del mismo destino —no como los totales por rubro, que mezclaban la
- * cotización de uno con los gastos de todos—.
- *
- * El catálogo de proveedores es uno para todas las obras, pero esta pantalla
- * mira una sola: la ruta es de la obra y los pagos de otra no dicen nada acá.
+ * Se entra tocando su nombre en Gastos, en un rubro, en Presupuestos o en el
+ * catálogo de contratistas. El catálogo es uno para todas las obras, pero la
+ * ficha mira una sola: lo de otra obra no dice nada acá.
  */
-
 export default async function ProveedorDetalle({
   params,
 }: {
@@ -35,151 +35,164 @@ export default async function ProveedorDetalle({
     return <AppShell>Obra no encontrada</AppShell>;
   }
 
-  const supabase = await createClient();
+  const ficha = await getFichaDeProveedor(obra, proveedorId);
 
-  const [{ data: proveedor }, { data: gastos }, { data: cotizaciones }] =
-    await Promise.all([
-      supabase
-        .from("proveedores")
-        .select("id, nombre, tipo, telefono, rubros(nombre)")
-        .eq("id", proveedorId)
-        .maybeSingle(),
-      supabase
-        .from("gastos")
-        .select(
-          "id, fecha, concepto, monto, monto_caja, tipo_gasto, tipo_factura, estado, compartido, comprobante_drive_id, rubros(nombre), pagadora:empresas!gastos_empresa_pagadora_id_fkey(nombre)"
-        )
-        .eq("obra_id", obra.id)
-        .eq("proveedor_id", proveedorId)
-        .order("fecha", { ascending: false }),
-      supabase
-        .from("obra_presupuesto")
-        .select("rubro_id, tipo, cotizado")
-        .eq("obra_id", obra.id)
-        .eq("proveedor_id", proveedorId)
-        .gt("cotizado", 0),
-    ]);
-
-  if (!proveedor) {
+  if (!ficha) {
     return <AppShell>Proveedor no encontrado</AppShell>;
   }
 
-  // Los anulados no se le pagaron: quedan afuera, igual que en todos los
-  // totales de la app.
-  const vigentes = (gastos ?? []).filter((g) => g.estado !== "Anulado");
-  const pagado = vigentes.reduce((acc, g) => acc + Number(g.monto), 0);
+  // Los resúmenes que se le mandaron. Sin la migración, no hay lista.
+  const supabase = await createClient();
+  const { data: enviados } = await supabase
+    .from("resumenes_enviados")
+    .select("id, creado_en")
+    .eq("obra_id", obra.id)
+    .eq("proveedor_id", proveedorId)
+    .order("creado_en", { ascending: false });
 
-  const aprobadas = cotizaciones ?? [];
-  const cotizado = aprobadas.reduce((acc, c) => acc + Number(c.cotizado ?? 0), 0);
-  const hayCotizacion = cotizado > 0;
-
-  // Los nombres de los rubros cotizados se piden aparte: puede haber una
-  // cotización en un rubro donde todavía no hay ningún gasto.
-  const idsRubros = [
-    ...new Set(aprobadas.map((c) => c.rubro_id).filter(Boolean)),
-  ] as string[];
-
-  const { data: rubros } = idsRubros.length
-    ? await supabase.from("rubros").select("id, nombre").in("id", idsRubros)
-    : { data: [] };
-
-  const nombreRubro = new Map((rubros ?? []).map((r) => [r.id, r.nombre]));
-
-  /** Quién puso la plata, con las mismas reglas que el listado de gastos. */
-  const quienPago = (gasto: (typeof vigentes)[number]) => {
-    if (gasto.compartido) return "Entre las socias";
-    if (gasto.pagadora?.nombre) return gasto.pagadora.nombre;
-    return Number(gasto.monto_caja) > 0 ? "Dinero en cuenta" : "—";
-  };
-
-  // La ficha compacta del catálogo: sólo lo que esté cargado.
-  const ficha = [proveedor.rubros?.nombre, proveedor.telefono]
-    .filter(Boolean)
-    .join(" · ");
+  const p = ficha.proveedor;
+  const datos = [p.rubro, p.telefono].filter(Boolean).join(" · ");
+  const base = `/obras/${obra.slug}/proveedor/${proveedorId}`;
 
   return (
-    <AppShell
-      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="gastos" />}
-    >
+    <AppShell sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="gastos" />}>
       <ObraHeader obra={obra} activeSection="gastos" ocultarNav />
 
       <section style={ui.sectionHeader}>
-        <p style={ui.eyebrow}>{proveedor.tipo}</p>
-        <h2 style={ui.pageTitle}>{proveedor.nombre}</h2>
-        {ficha && <p style={ui.subtitle}>{ficha}</p>}
+        <p style={ui.eyebrow}>{p.tipo}</p>
+        <h2 style={ui.pageTitle}>{p.nombre}</h2>
+        {datos && <p style={{ ...ui.note, marginTop: "8px" }}>{datos}</p>}
       </section>
 
-      {/* Lo que no se puede calcular es un guión, no un cero: sin cotización
-          aprobada no hay contra qué comparar el "falta pagar". */}
-      <section style={ui.statsGrid}>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Cotizado</p>
-          <h3 style={ui.statNumber}>
-            {hayCotizacion ? formatMoney(cotizado) : "—"}
-          </h3>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Pagado</p>
-          <h3 style={ui.statNumber}>{formatMoney(pagado)}</h3>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Falta pagar</p>
-          <h3 style={{ ...ui.statNumber, ...(hayCotizacion ? estiloFalta : {}) }}>
-            {hayCotizacion ? formatMoney(cotizado - pagado) : "—"}
-          </h3>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Pagos</p>
-          <h3 style={ui.statNumber}>{vigentes.length}</h3>
-        </div>
-      </section>
+      <TarjetasDelProveedor ficha={ficha} />
 
-      {aprobadas.length > 0 && (
-        <section style={ui.panelConMargen}>
-          <h3 style={ui.sectionTitle}>Cotizaciones aprobadas</h3>
-
-          {aprobadas.map((c) => (
-            <div key={`${c.rubro_id}-${c.tipo}`} style={ui.row}>
-              <span>
-                {nombreRubro.get(c.rubro_id ?? "") ?? "—"} — {c.tipo}
-              </span>
-              <strong>{formatMoney(Number(c.cotizado ?? 0))}</strong>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section style={ui.panelConMargen}>
-        <h3 style={ui.sectionTitle}>Pagos</h3>
-
-        {vigentes.length === 0 ? (
-          <p style={ui.vacio}>Sin pagos en esta obra todavía.</p>
+      <div style={ui.toolbar}>
+        <h3 style={ui.sectionTitle}>Sus rubros</h3>
+        <div style={botones}>
+          <Link href={`${base}/resumen`} style={ui.secondaryButton}>
+            Resumen
+          </Link>
+          <Link href={`/obras/${obra.slug}/gastos/nuevo?pagar=${proveedorId}`} style={ui.button}>
+            Registrar pago
+          </Link>
+        </div>
+      </div>
+      <section style={ui.panel}>
+        {ficha.rubros.length === 0 ? (
+          <p style={ui.vacio}>—</p>
         ) : (
-          /* Las columnas van en el mismo orden que en Gastos; falta Destino,
-             que acá sería la misma respuesta en todas las filas. */
-          <TablaPagosProveedor
-            filas={vigentes.map(
-              (gasto): FilaPagoProveedor => ({
-                id: gasto.id,
-                fecha: gasto.fecha,
-                rubro: gasto.rubros?.nombre ?? "—",
-                tipo: gasto.tipo_gasto,
-                detalle: gasto.concepto,
-                tipoFactura: gasto.tipo_factura,
-                comprobanteDriveId: gasto.comprobante_drive_id,
-                pago: quienPago(gasto),
-                monto: Number(gasto.monto),
-              })
-            )}
-            volverHref={`/obras/${obra.slug}/proveedor/${proveedorId}`}
-            gastosHref={`/obras/${obra.slug}/gastos`}
-          />
+          <RubrosDelProveedor ficha={ficha} slug={obra.slug} />
         )}
       </section>
+
+      {ficha.cotizaciones.length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>Sus cotizaciones</h3>
+          </div>
+          <section style={ui.panel}>
+            <table style={{ ...ui.table, width: "100%" }}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Fecha</th>
+                  <th style={ui.th}>N.°</th>
+                  <th style={ui.th}>Rubro</th>
+                  <th style={ui.th}>Tipo</th>
+                  <th style={ui.th}>Estado</th>
+                  <th style={ui.thRight}>Monto</th>
+                  <th style={ui.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {ficha.cotizaciones.map((c) => (
+                  <tr key={c.id}>
+                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{formatDate(c.fecha)}</td>
+                    <td style={ui.td}>{c.numero ?? "—"}</td>
+                    <td style={ui.td}>{c.rubro}</td>
+                    <td style={{ ...ui.td, color: "#666666" }}>{c.tipo}</td>
+                    <td style={ui.td}>
+                      <span style={{ ...chip, ...colorDeEstado(c.estado) }}>{c.estado}</span>
+                    </td>
+                    <td style={ui.tdRight}>{c.moneda === "USD" ? formatUSD(c.monto) : formatMoney(c.monto)}</td>
+                    <td style={ui.td}>
+                      <Link href={`/obras/${obra.slug}/presupuestos/${c.id}/editar`} style={enlace}>
+                        Ver
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+
+      <div style={ui.toolbar}>
+        <h3 style={ui.sectionTitle}>Sus pagos</h3>
+      </div>
+      <section style={ui.panel}>
+        {ficha.pagos.length === 0 ? (
+          <p style={ui.vacio}>Sin pagos en esta obra todavía.</p>
+        ) : (
+          // Las columnas van en el mismo orden que en Gastos; falta Destino,
+          // que acá sería la misma respuesta en todas las filas.
+          <TablaPagosProveedor filas={ficha.pagos} volverHref={base} gastosHref={`/obras/${obra.slug}/gastos`} />
+        )}
+      </section>
+
+      {(enviados ?? []).length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>Resúmenes enviados</h3>
+          </div>
+          <section style={ui.panel}>
+            <table style={ui.table}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Fecha</th>
+                  <th style={ui.th}>Hora</th>
+                  <th style={ui.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {(enviados ?? []).map((e) => (
+                  <tr key={e.id}>
+                    <td style={{ ...ui.td, width: "1%", whiteSpace: "nowrap" }}>{formatDate(diaEnBuenosAires(e.creado_en))}</td>
+                    <td style={ui.td}>
+                      {new Date(e.creado_en).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
+                    </td>
+                    <td style={ui.td}>
+                      <Link href={`${base}/resumen?registro=${e.id}`} style={enlace}>
+                        Ver
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
     </AppShell>
   );
 }
 
-// El mismo rojo pleno del "falta pagar" del detalle por rubro: es plata que
-// todavía hay que poner, y suave quedaba desdibujado.
-const estiloFalta = { color: "#b91c1c" };
+function colorDeEstado(estado: string) {
+  if (estado === "Aprobado") return { color: ui.VERDE, borderColor: ui.VERDE };
+  if (estado === "Rechazado") return { color: ui.ROJO, borderColor: ui.ROJO };
+  return { color: "#666666", borderColor: "#cccccc" };
+}
+
+const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
+
+const enlace = { color: "#111111", fontSize: "14px", textDecoration: "underline", textUnderlineOffset: "3px" };
+
+const chip = {
+  display: "inline-block",
+  border: "1px solid",
+  borderRadius: "999px",
+  padding: "2px 10px",
+  fontSize: "12px",
+  fontWeight: 600,
+  whiteSpace: "nowrap" as const,
+};

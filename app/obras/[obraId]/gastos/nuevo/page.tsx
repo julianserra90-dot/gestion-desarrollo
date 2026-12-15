@@ -30,10 +30,10 @@ export default async function NuevoGastoPage({
   searchParams,
 }: {
   params: Promise<{ obraId: string }>;
-  searchParams: Promise<{ error?: string; borrador?: string; repetir?: string }>;
+  searchParams: Promise<{ error?: string; borrador?: string; repetir?: string; pagar?: string }>;
 }) {
   const { obraId } = await params;
-  const { error, borrador: borradorId, repetir: repetirId } = await searchParams;
+  const { error, borrador: borradorId, repetir: repetirId, pagar } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
   if (!obra) {
@@ -132,7 +132,22 @@ export default async function NuevoGastoPage({
   const proveedores = await getProveedoresDeObra(obra.id, [
     repetido?.proveedor_id,
     borrador ? resumenDelBorrador(borrador.campos).proveedorId : null,
+    pagar,
   ]);
+
+  // Se le paga a un contratista o proveedor desde su ficha (pedido del
+  // usuario, 15/12/2026: que todo se vaya vinculando): arranca con él puesto,
+  // y con el rubro y el tipo si cotizó uno solo en la obra.
+  const { data: suCotizado } =
+    pagar && !borrador && !repetido
+      ? await supabase
+          .from("obra_presupuesto")
+          .select("rubro_id, tipo")
+          .eq("obra_id", obra.id)
+          .eq("proveedor_id", pagar)
+          .gt("cotizado", 0)
+      : { data: null };
+
 
   // La fecha la pone la pantalla, no el módulo: el servidor corre en UTC y a
   // la noche "hoy" en Buenos Aires todavía es ayer allá.
@@ -192,7 +207,7 @@ export default async function NuevoGastoPage({
         // uno nuevo): es la misma página, y sin ella el estado quedaría del
         // anterior.
         <GastoForm
-          key={borrador?.id ?? (repetirId ? `repetir-${repetirId}` : "nuevo")}
+          key={borrador?.id ?? (repetirId ? `repetir-${repetirId}` : pagar ? `pagar-${pagar}` : "nuevo")}
           action={crearGasto}
           obraId={obra.id}
           slug={obra.slug}
@@ -209,7 +224,19 @@ export default async function NuevoGastoPage({
           detallesPredefinidos={detallesPredefinidos}
           materiales={materiales}
           borrador={borrador}
-          camposIniciales={repetido ? camposParaRepetir(repetido, hoy) : undefined}
+          camposIniciales={
+            repetido
+              ? camposParaRepetir(repetido, hoy)
+              : suCotizado && pagar && proveedores.some((p) => p.id === pagar)
+                ? {
+                    fecha: [hoy],
+                    proveedor_id: [pagar],
+                    ...(suCotizado.length === 1 && suCotizado[0].rubro_id && suCotizado[0].tipo
+                      ? { rubro_id: [suCotizado[0].rubro_id], tipo_gasto: [suCotizado[0].tipo] }
+                      : {}),
+                  }
+                : undefined
+          }
           itemsIniciales={
             borrador
               ? itemsDelBorrador(borrador.campos)

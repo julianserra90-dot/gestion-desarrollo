@@ -69,8 +69,7 @@ export default async function ResumenDeFichaPage({
       <BotonesDelResumen
         volver={`/obras/${obra.slug}/inversores/${inversorId}`}
         guardar={registro ? undefined : guardarResumen}
-        slug={obra.slug}
-        inversorId={inversorId}
+        campos={{ slug: obra.slug, inversor_id: inversorId }}
       />
       {error && (
         <p data-no-imprimir style={{ ...ui.note, color: ui.ROJO, marginBottom: "16px" }}>

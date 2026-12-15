@@ -77,7 +77,7 @@ export default async function PresupuestosPage({
     supabase
       .from("presupuestos")
       .select(
-        "id, rubro_id, tipo, numero, monto, moneda, monto_usd, fecha, validez_hasta, estado, detalle, comprobante_drive_id, proveedores(nombre), presupuesto_materiales(cantidad, precio_unitario, orden, materiales(nombre, unidad))"
+        "id, rubro_id, tipo, numero, monto, moneda, monto_usd, fecha, validez_hasta, estado, detalle, comprobante_drive_id, proveedor_id, proveedores(nombre), presupuesto_materiales(cantidad, precio_unitario, orden, materiales(nombre, unidad))"
       )
       .eq("obra_id", obra.id)
       .order("monto"),
@@ -383,8 +383,15 @@ export default async function PresupuestosPage({
                                   <div style={cabeceraCotizacion}>
                                     <div>
                                       <strong>
-                                        {c.proveedores?.nombre ??
-                                          (esPedido ? "Sin proveedor" : "—")}
+                                        {c.proveedores?.nombre && c.proveedor_id ? (
+                                          <Link href={`/obras/${obra.slug}/proveedor/${c.proveedor_id}`} style={nombreConFicha}>
+                                            {c.proveedores.nombre}
+                                          </Link>
+                                        ) : esPedido ? (
+                                          "Sin proveedor"
+                                        ) : (
+                                          "—"
+                                        )}
                                       </strong>
                                       {esPedido && (
                                         <span style={tagPedido}>A cotizar</span>
@@ -617,6 +624,8 @@ export default async function PresupuestosPage({
 }
 
 const VERDE = "#15803d";
+
+const nombreConFicha = { color: "inherit", textDecoration: "underline", textDecorationColor: "#cccccc", textUnderlineOffset: "3px" };
 
 const tagPedido = {
   marginLeft: "8px",

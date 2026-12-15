@@ -11,14 +11,13 @@ import * as ui from "@/components/ui";
 export default function BotonesDelResumen({
   volver,
   guardar,
-  slug,
-  inversorId,
+  campos,
 }: {
   volver: string;
   /** Sin él, es un resumen ya guardado: sólo se vuelve a bajar. */
   guardar?: (formData: FormData) => void;
-  slug: string;
-  inversorId: string;
+  /** De quién es: van ocultos al guardar. */
+  campos: Record<string, string>;
 }) {
   return (
     <div data-no-imprimir style={barra}>
@@ -38,8 +37,9 @@ export default function BotonesDelResumen({
               campo.value = img?.src ?? "";
             }}
           >
-            <input type="hidden" name="slug" value={slug} />
-            <input type="hidden" name="inversor_id" value={inversorId} />
+            {Object.entries(campos).map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
             <input type="hidden" name="imagen" value="" />
             <button type="submit" style={ui.button}>
               Guardar en el registro

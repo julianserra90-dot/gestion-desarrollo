@@ -2830,7 +2830,8 @@ export type Database = {
         Row: {
           id: string
           obra_id: string
-          inversor_id: string
+          inversor_id: string | null
+          proveedor_id: string | null
           datos: Json
           imagen: string | null
           creado_por: string | null
@@ -2839,7 +2840,8 @@ export type Database = {
         Insert: {
           id?: string
           obra_id: string
-          inversor_id: string
+          inversor_id?: string | null
+          proveedor_id?: string | null
           datos: Json
           imagen?: string | null
           creado_por?: string | null
@@ -2848,7 +2850,8 @@ export type Database = {
         Update: {
           id?: string
           obra_id?: string
-          inversor_id?: string
+          inversor_id?: string | null
+          proveedor_id?: string | null
           datos?: Json
           imagen?: string | null
           creado_por?: string | null

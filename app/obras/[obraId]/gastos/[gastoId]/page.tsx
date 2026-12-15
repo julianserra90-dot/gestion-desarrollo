@@ -43,7 +43,7 @@ export default async function FichaGastoPage({
     supabase
       .from("gastos")
       .select(
-        "id, fecha, concepto, tipo_gasto, es_acopio, tipo_pago, tipo_factura, numero_factura, alicuota_iva, iva, precios_con_iva, descuento_detalle, monto, monto_usd, moneda, cotizacion, cotizacion_manual, caja_ars, caja_usd, monto_caja, compartido, estado, observaciones, comprobante_drive_id, comprobante_nombre, rubros(nombre), proveedores(nombre), pagadora:empresas!gastos_empresa_pagadora_id_fkey(nombre), receptora:empresas!gastos_empresa_receptora_id_fkey(nombre), titular:empresas!gastos_empresa_factura_id_fkey(nombre), gasto_facturas(empresa_id, monto, monto_usd, numero, comprobante_drive_id, orden, empresas(nombre))"
+        "id, fecha, concepto, tipo_gasto, es_acopio, tipo_pago, tipo_factura, numero_factura, alicuota_iva, iva, precios_con_iva, descuento_detalle, monto, monto_usd, moneda, cotizacion, cotizacion_manual, caja_ars, caja_usd, monto_caja, compartido, estado, observaciones, comprobante_drive_id, comprobante_nombre, proveedor_id, rubros(nombre), proveedores(nombre), pagadora:empresas!gastos_empresa_pagadora_id_fkey(nombre), receptora:empresas!gastos_empresa_receptora_id_fkey(nombre), titular:empresas!gastos_empresa_factura_id_fkey(nombre), gasto_facturas(empresa_id, monto, monto_usd, numero, comprobante_drive_id, orden, empresas(nombre))"
       )
       .eq("id", gastoId)
       .eq("obra_id", obra.id)
@@ -172,7 +172,15 @@ export default async function FichaGastoPage({
             <>
               <Dato etiqueta="Rubro">{gasto.rubros?.nombre ?? "Sin rubro"}</Dato>
               <Dato etiqueta="Tipo de gasto">{gasto.tipo_gasto}</Dato>
-              <Dato etiqueta="Proveedor">{gasto.proveedores?.nombre ?? "—"}</Dato>
+              <Dato etiqueta="Proveedor">
+                {gasto.proveedores?.nombre && gasto.proveedor_id ? (
+                  <Link href={`/obras/${obra.slug}/proveedor/${gasto.proveedor_id}`} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: "3px" }}>
+                    {gasto.proveedores.nombre}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </Dato>
               <Dato etiqueta="Comprobante">
                 <EtiquetaComprobante
                   tipoFactura={gasto.tipo_factura}

@@ -4,6 +4,7 @@ import {
   eliminarProveedor,
   quitarProveedorDeObra,
 } from "@/app/obras/[obraId]/presupuestos/contratistas/actions";
+import Link from "next/link";
 import * as ui from "@/components/ui";
 import type { UsoDeProveedor } from "@/lib/proveedores";
 import { TIPOS_DE_PROVEEDOR } from "@/lib/proveedores-tipos";
@@ -166,7 +167,14 @@ export default function FilaProveedor({
           />
         </div>
 
-        <p style={usoTexto}>{describirUso(uso)}</p>
+        {/* Su ficha en esta obra: cotizaciones, pagos y avance (pedido del
+            usuario, 15/12/2026: que todo se vaya vinculando). */}
+        <p style={usoTexto}>
+          {describirUso(uso)} ·{" "}
+          <Link href={`/obras/${obra.slug}/proveedor/${p.id}`} style={{ color: "#111111", textDecoration: "underline", textUnderlineOffset: "3px" }}>
+            Ver ficha
+          </Link>
+        </p>
       </div>
     </div>
   );
