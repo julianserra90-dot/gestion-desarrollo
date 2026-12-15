@@ -18,13 +18,17 @@ import { GASTO_COMPARTIDO } from "@/lib/reparto";
  * - La fecha. Va la de hoy, que es el sentido del botón.
  * - El comprobante y el número de factura. El papel es otro; copiar el número
  *   dejaría dos gastos declarando la misma factura.
- * - La cotización que se puso a mano. Ese fue el cambio de ese día; hoy rige
- *   el de hoy, y si hace falta otro se vuelve a escribir.
  * - De qué cotización salió la compra (`presupuesto_id`). Es la procedencia de
  *   aquella compra; heredarla en silencio sería afirmar algo que nadie dijo.
  *
  * Todo lo demás se copia y se puede editar, que es lo que se pidió: lo normal
  * es que cambie el monto y nada más.
+ *
+ * La cotización personalizada también se copia, tildada y con su valor. Antes
+ * no se copiaba, con la idea de que fue el cambio de ese día; pero al cargar
+ * varios gastos seguidos con el mismo cambio conseguido, había que volver a
+ * escribirla en cada uno (pedido del usuario, 15/12/2026). Si hoy rige otro,
+ * se destilda o se corrige.
  */
 
 /**
@@ -59,6 +63,7 @@ export type GastoParaRepetir = PagoConLaCuenta & {
   observaciones: string | null;
   empresa_pagadora_id: string | null;
   compartido: boolean;
+  cotizacion_manual: boolean;
 };
 
 /**
@@ -144,6 +149,13 @@ export function camposParaRepetir(
   if (gasto.precios_con_iva) poner("precios_con_iva", "on");
   if (gasto.es_acopio) poner("es_acopio", "on");
   if (gasto.descuento_detalle) poner("descuento_detalle", String(gasto.descuento_detalle));
+
+  // A dos decimales, como la muestra el formulario al editar: en pesos con
+  // dólares la guardada es la implícita (1.443,0005).
+  if (gasto.cotizacion_manual && gasto.cotizacion) {
+    poner("cotizacion_manual", "on");
+    poner("cotizacion_valor", String(Math.round(Number(gasto.cotizacion) * 100) / 100));
+  }
 
   const cuenta = loPedidoALaCuenta(gasto);
 

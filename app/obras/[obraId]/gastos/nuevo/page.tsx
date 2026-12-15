@@ -105,7 +105,7 @@ export default async function NuevoGastoPage({
     ? await supabase
         .from("gastos")
         .select(
-          "rubro_id, proveedor_id, empresa_receptora_id, tipo_gasto, es_acopio, concepto, tipo_pago, tipo_factura, alicuota_iva, precios_con_iva, pesos_con_dolares, empresa_factura_id, monto, monto_usd, moneda, caja_ars, caja_usd, cotizacion, descuento_detalle, observaciones, empresa_pagadora_id, compartido"
+          "rubro_id, proveedor_id, empresa_receptora_id, tipo_gasto, es_acopio, concepto, tipo_pago, tipo_factura, alicuota_iva, precios_con_iva, pesos_con_dolares, empresa_factura_id, monto, monto_usd, moneda, caja_ars, caja_usd, cotizacion, cotizacion_manual, descuento_detalle, observaciones, empresa_pagadora_id, compartido"
         )
         .eq("id", repetirId)
         .eq("obra_id", obra.id)
