@@ -10,6 +10,7 @@
 
 import type { Punto } from "@/lib/planta-dibujo";
 import { claveDeUnidad, type Superficie } from "@/lib/planta-superficies";
+import { correr, corrimientoParaPegar, type Recta } from "@/lib/pegar-figura";
 
 /** Lo que se lleva la copia: las superficies tal como estaban, y cómo se ponen. */
 export type CopiaDeUnidad = {
@@ -74,14 +75,13 @@ function centroDeTodas(superficies: Superficie[]): Punto {
 
 /**
  * La copia bajo el puntero, con su centro en `centro`, girada y espejada
- * como se pidió, y pegada: si alguna esquina cae cerca de un punto del
- * dibujo —la esquina de la unidad de al lado, de un muro—, se corre entera
- * para que coincidan, como una cochera.
+ * como se pidió, y pegada a lo dibujado (`corrimientoParaPegar`).
  */
 export function ubicarCopia(
   copia: CopiaDeUnidad,
   centro: Punto,
   puntos: Punto[],
+  lineas: Recta[],
   tolerancia: number
 ): Superficie[] {
   if (copia.superficies.length === 0) return [];
@@ -95,19 +95,11 @@ export function ubicarCopia(
     return { x: centro.x + x, y: centro.y + y };
   };
   const puestas = copia.superficies.map((s) => ({ ...s, puntos: s.puntos.map(mover) }));
-
-  let mejor: { dx: number; dy: number; d: number } | null = null;
-  for (const s of puestas) {
-    for (const esquina of s.puntos) {
-      for (const p of puntos) {
-        const dx = p.x - esquina.x;
-        const dy = p.y - esquina.y;
-        const d = Math.hypot(dx, dy);
-        if (d <= tolerancia && (!mejor || d < mejor.d)) mejor = { dx, dy, d };
-      }
-    }
-  }
-  if (!mejor) return puestas;
-  const { dx, dy } = mejor;
-  return puestas.map((s) => ({ ...s, puntos: s.puntos.map((q) => ({ x: q.x + dx, y: q.y + dy })) }));
+  const en = corrimientoParaPegar(
+    puestas.flatMap((s) => s.puntos),
+    puntos,
+    lineas,
+    tolerancia
+  );
+  return puestas.map((s) => ({ ...s, puntos: correr(s.puntos, en) }));
 }

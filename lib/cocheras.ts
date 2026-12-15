@@ -10,6 +10,7 @@
  */
 
 import type { Punto } from "@/lib/planta-dibujo";
+import { correr, corrimientoParaPegar, type Recta } from "@/lib/pegar-figura";
 
 /** El ancho y el largo de una cochera, en metros. */
 export const COCHERA = { ancho: 2.5, largo: 5 };
@@ -49,24 +50,18 @@ export function rectanguloDeCochera(centro: Punto, mpp: number, acostada: boolea
 /**
  * La cochera bajo el puntero, pegada: si alguna de sus esquinas cae cerca de
  * un punto del dibujo —la esquina de otra cochera, de un muro—, se corre
- * entera para que coincidan. Así se arma una fila sin puntería.
+ * entera para que coincidan; si no, sus lados se apoyan en las líneas guía y
+ * en las caras derechas (`corrimientoParaPegar`). Así se arma una fila sin
+ * puntería.
  */
 export function ubicarCochera(
   centro: Punto,
   mpp: number,
   acostada: boolean,
   puntos: Punto[],
+  lineas: Recta[],
   tolerancia: number
 ): Punto[] {
   const rect = rectanguloDeCochera(centro, mpp, acostada);
-  let mejor: { dx: number; dy: number; d: number } | null = null;
-  for (const esquina of rect) {
-    for (const p of puntos) {
-      const dx = p.x - esquina.x;
-      const dy = p.y - esquina.y;
-      const d = Math.hypot(dx, dy);
-      if (d <= tolerancia && (!mejor || d < mejor.d)) mejor = { dx, dy, d };
-    }
-  }
-  return mejor ? rect.map((q) => ({ x: q.x + mejor.dx, y: q.y + mejor.dy })) : rect;
+  return correr(rect, corrimientoParaPegar(rect, puntos, lineas, tolerancia));
 }

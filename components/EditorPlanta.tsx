@@ -200,6 +200,7 @@ import {
   type TipoDeSuperficie,
 } from "@/lib/planta-superficies";
 import { NOMBRE_DE_COCHERA, siguienteCochera, ubicarCochera } from "@/lib/cocheras";
+import { correr, corrimientoParaPegar } from "@/lib/pegar-figura";
 import {
   siguienteUnidad,
   superficiesDeSuUnidad,
@@ -1650,7 +1651,7 @@ export default function EditorPlanta({
   const ponerCochera = (centro: Punto) => {
     if (mpp === null) return;
     void cerrarSuperficie(
-      ubicarCochera(centro, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u),
+      ubicarCochera(centro, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), lineasDeApoyo(), IMAN * u),
       { nombre: NOMBRE_DE_COCHERA, unidad: siguienteCochera(unidadesDeLaPlanta) }
     );
   };
@@ -1671,7 +1672,7 @@ export default function EditorPlanta({
     const { copia } = moldeDeSuperficie;
     if (!copia) return;
     const unidad = siguienteUnidad(copia.superficies[0]?.unidad ?? "", unidadesDeLaPlanta);
-    const puestas = ubicarCopia(copia, centro, verticesMenos(), IMAN * u).map((s) => ({
+    const puestas = ubicarCopia(copia, centro, verticesMenos(), lineasDeApoyo(), IMAN * u).map((s) => ({
       ...s,
       id: crypto.randomUUID(),
       unidad,
@@ -3334,30 +3335,18 @@ export default function EditorPlanta({
         const antes = base.superficies.find((s) => s.id === agarrado.id);
         if (!antes) return;
         const p = aPlano(e);
-        let dx = p.x - agarrado.inicio.x;
-        let dy = p.y - agarrado.inicio.y;
-        // Se pega como una cochera: si una de sus esquinas cae cerca de un
-        // punto del dibujo —la esquina de la unidad de al lado—, va ahí.
-        const otros = verticesMenos(undefined, new Set([antes.id]));
-        let mejor: { x: number; y: number; d: number } | null = null;
-        for (const q of antes.puntos) {
-          const esquina = { x: q.x + dx, y: q.y + dy };
-          for (const o of otros) {
-            const d = distancia(esquina, o);
-            if (d <= IMAN * u && (!mejor || d < mejor.d)) mejor = { x: o.x - esquina.x, y: o.y - esquina.y, d };
-          }
-        }
-        if (mejor) {
-          dx += mejor.x;
-          dy += mejor.y;
-        }
+        // Se pega como una cochera: esquina con esquina —la de la unidad de
+        // al lado—, o sus lados contra las líneas guía y las caras derechas.
+        const llevada = correr(antes.puntos, { x: p.x - agarrado.inicio.x, y: p.y - agarrado.inicio.y });
+        const puntos = correr(
+          llevada,
+          corrimientoParaPegar(llevada, verticesMenos(undefined, new Set([antes.id])), lineasDeApoyo(), IMAN * u)
+        );
         setTrazo({
           escala,
           dibujo: {
             ...dibujo,
-            superficies: dibujo.superficies.map((s) =>
-              s.id === antes.id ? { ...s, puntos: antes.puntos.map((q) => ({ x: q.x + dx, y: q.y + dy })) } : s
-            ),
+            superficies: dibujo.superficies.map((s) => (s.id === antes.id ? { ...s, puntos } : s)),
           },
         });
         setSucio(true);
@@ -4953,11 +4942,11 @@ export default function EditorPlanta({
   // la viga con su ancho hacia el lado que le toca.
   const cocheraFantasma =
     herramienta === "cochera" && cursor && mpp !== null
-      ? ubicarCochera(cursor.punto, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u)
+      ? ubicarCochera(cursor.punto, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), lineasDeApoyo(), IMAN * u)
       : null;
   const copiaFantasma =
     herramienta === "repetir" && moldeDeSuperficie.copia && cursor
-      ? ubicarCopia(moldeDeSuperficie.copia, cursor.punto, verticesMenos(), IMAN * u)
+      ? ubicarCopia(moldeDeSuperficie.copia, cursor.punto, verticesMenos(), lineasDeApoyo(), IMAN * u)
       : null;
   /** La unidad con la que sale la próxima copia. */
   const unidadDeLaCopia = moldeDeSuperficie.copia

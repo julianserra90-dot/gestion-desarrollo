@@ -5356,3 +5356,23 @@ sus bordes pero no la figura entera".
   Un clic sin mover sólo la elige.
 - Probado en 3 de Febrero con el patio de ingreso de la Unidad 1: se movió,
   se pegó a la esquina de la galería y volvió con Ctrl+Z.
+
+## Las figuras enteras se apoyan en las líneas guía (15/12/2026)
+
+Pedido del usuario: "las siluetas deberían detectar las líneas guía
+también". Dibujar una superficie punto por punto y mover una esquina ya se
+pegaban a las guías (`ajustar` con `lineasDeApoyo`); lo que no las miraba era
+lo que se lleva entero: arrastrar una superficie, la copia de Repetir unidad
+y la cochera, que sólo buscaban esquinas.
+
+- **`lib/pegar-figura.ts`**, `corrimientoParaPegar(esquinas, puntos, lineas,
+  tolerancia)`: primero esquina con esquina (como antes); si no hay, de a un
+  eje contra las líneas derechas de `lineasDeApoyo()` —las guías y las caras
+  de muros horizontales o verticales—. Un lado cerca de una guía vertical se
+  corre de costado hasta ella, uno cerca de una horizontal, de arriba abajo,
+  y las dos a la vez. Una cara de muro sólo atrae a lo largo de su largo.
+- La usan el arrastre entero de la superficie, `ubicarCopia` y
+  `ubicarCochera` (ahora reciben las líneas).
+- Probado en 3 de Febrero, en una pestaña aparte y sin guardar: con una guía
+  vertical, el borde del patio arrastrado y el de la copia de la Unidad 1
+  quedaron justo sobre ella.
