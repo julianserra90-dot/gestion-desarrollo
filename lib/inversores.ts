@@ -131,17 +131,48 @@ export async function getPlanDePago(inversorId: string): Promise<{ tramos: Tramo
   if (error) return { tramos: [], disponible: false };
   return {
     disponible: true,
-    tramos: (data ?? []).map((t) => ({
-      concepto: t.concepto,
-      moneda: t.moneda === "ARS" ? "ARS" : "USD",
-      monto: Number(t.monto),
-      cuotas: t.cuotas,
-      desde: t.desde.slice(0, 7),
-      cadaMeses: t.cada_meses,
-      ajuste: t.ajuste === "CAC" ? "CAC" : "ninguno",
-      mesBase: t.mes_base ? t.mes_base.slice(0, 7) : null,
-    })),
+    tramos: (data ?? []).map(aTramo),
   };
+}
+
+type FilaDeTramo = {
+  concepto: string;
+  moneda: string;
+  monto: number | string;
+  cuotas: number;
+  desde: string;
+  cada_meses: number;
+  ajuste: string;
+  mes_base: string | null;
+};
+
+function aTramo(t: FilaDeTramo): Tramo {
+  return {
+    concepto: t.concepto,
+    moneda: t.moneda === "ARS" ? "ARS" : "USD",
+    monto: Number(t.monto),
+    cuotas: t.cuotas,
+    desde: t.desde.slice(0, 7),
+    cadaMeses: t.cada_meses,
+    ajuste: t.ajuste === "CAC" ? "CAC" : "ninguno",
+    mesBase: t.mes_base ? t.mes_base.slice(0, 7) : null,
+  };
+}
+
+/** Los planes de pago de todas las fichas de la obra, para la cuenta corriente de la lista. */
+export async function getPlanesDeLaObra(obraId: string): Promise<Map<string, Tramo[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pagos_pactados")
+    .select("inversor_id, concepto, moneda, monto, cuotas, desde, cada_meses, ajuste, mes_base")
+    .eq("obra_id", obraId)
+    .order("orden");
+  const planes = new Map<string, Tramo[]>();
+  if (error) return planes;
+  for (const fila of data ?? []) {
+    planes.set(fila.inversor_id, [...(planes.get(fila.inversor_id) ?? []), aTramo(fila)]);
+  }
+  return planes;
 }
 
 /** Si ya se corrió la migración del plan de pago: para el alta, que no tiene ficha que leer. */

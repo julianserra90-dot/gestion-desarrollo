@@ -5090,3 +5090,27 @@ nombre del emprendimiento y el logo de LAR está bien".
   aire abajo: unos 45 px más para el contenido en cada pantalla de obra.
 - El 3D de Unidades ahora mide `calc(100vh - 290px)` para seguir ocupando
   justo el resto de la ventana.
+
+## Cuenta corriente de inversores y compradores (15/12/2026)
+
+Pedido del usuario, mirando cómo lo resuelve otra plataforma de desarrollos:
+llevar la cuenta corriente por cliente y unidad. Con nuestro diseño, sin
+tablas nuevas.
+
+- **`cuentaCorriente`** (`lib/plan-de-pago.ts`): toma el plan, el CAC y lo
+  que puso en cada moneda, e **imputa lo puesto a las cuotas en orden, la
+  más vieja primero**. Cada cuota queda Pagada, Parcial, Vencida o A vencer,
+  con lo pagado y lo pendiente. Por moneda: total, vencido, cobrado, saldo
+  vencido (el atraso) y saldo. Además cuántas pagó, la próxima por vencer y
+  el estado (Al día, Atrasado, Saldado). Pesos y dólares no se mezclan.
+- **Lista** (Inversores y compradores): ahora "Cuentas corrientes". Por
+  persona: unidades (con enlace al 3D), estado, cuotas pagadas, cobrado,
+  vencido sin cobrar, saldo y próximo pago. Arriba: cobrado, vencido sin
+  cobrar, por cobrar y cuántos están al día. Sin plan, el saldo es lo firmado
+  menos lo puesto, como antes. `getPlanesDeLaObra` lee todos los planes de una.
+- **Ficha**: "Cuenta corriente" con una rueda de cuotas pagadas y la próxima,
+  las tarjetas por moneda, y la tabla de cuotas con Pagado, Pendiente y
+  Estado (la próxima, resaltada).
+- Probado con datos de ejemplo en una página temporal (ya borrada): no hay
+  ninguna ficha con plan cargado todavía. Pendiente para más adelante: estado
+  "Cedido", avisos de pago.

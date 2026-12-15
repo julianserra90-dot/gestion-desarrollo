@@ -1,13 +1,16 @@
 import * as ui from "@/components/ui";
 import type { IndiceCac } from "@/lib/cac";
 import { formatMoney, formatUSD } from "@/lib/format";
-import { cronograma, cuotaAjustada, mesActual, nombreDelMes, type Moneda, type Tramo } from "@/lib/plan-de-pago";
+import { cuentaCorriente, mesActual, nombreDelMes, type EstadoDeCuota, type Moneda, type Tramo } from "@/lib/plan-de-pago";
 
 /**
- * El plan de pago de una ficha, cuota por cuota (pedido del usuario,
- * 14/12/2026). Las de pesos con CAC van a valores de su mes (o del último
- * índice que salió); arriba, por moneda, lo vencido a hoy contra lo que ya
- * puso, para saber si está al día.
+ * La cuenta corriente de una ficha (pedidos del usuario, 14 y 15/12/2026):
+ * su plan de pago cuota por cuota, con lo que se le pagó a cada una. Lo
+ * puesto se imputa en orden, la más vieja primero (`cuentaCorriente`). Las
+ * de pesos con CAC van a valores de su mes (o del último índice que salió).
+ *
+ * Arriba, cuántas cuotas pagó, la próxima que vence y, por moneda, lo vencido
+ * contra lo cobrado: si está al día.
  */
 export default function CronogramaDePago({
   tramos,
@@ -19,38 +22,45 @@ export default function CronogramaDePago({
   aportado: { ars: number; usd: number };
 }) {
   const hoy = mesActual();
-  const cuotas = cronograma(tramos).map((c) => ({ ...c, ...cuotaAjustada(c, indices), firma: c.monto }));
+  const cuenta = cuentaCorriente(tramos, indices, aportado, hoy);
+  const { cuotas, proxima } = cuenta;
   const plata = (m: Moneda) => (m === "USD" ? formatUSD : formatMoney);
   const conCac = cuotas.some((c) => c.ajuste === "CAC");
   const sinIndice = cuotas.some((c) => !c.ajustada);
 
-  const resumen = (["USD", "ARS"] as const).flatMap((moneda) => {
-    const deEsta = cuotas.filter((c) => c.moneda === moneda);
-    if (deEsta.length === 0) return [];
-    const vencido = deEsta.filter((c) => c.mes <= hoy).reduce((t, c) => t + c.monto, 0);
-    const total = deEsta.reduce((t, c) => t + c.monto, 0);
-    const puso = moneda === "USD" ? aportado.usd : aportado.ars;
-    const ajustable = deEsta.some((c) => c.ajuste === "CAC");
-    return [{ moneda, vencido, total, puso, debe: Math.max(0, vencido - puso), ajustable }];
-  });
-
   return (
     <>
       <div style={ui.toolbar}>
-        <h3 style={ui.sectionTitle}>Plan de pago</h3>
+        <h3 style={ui.sectionTitle}>Cuenta corriente</h3>
       </div>
       <section style={ui.panel}>
         <div style={tarjetas}>
-          {resumen.map((r) => (
+          <div style={{ ...tarjeta, gridTemplateColumns: "auto 1fr", alignItems: "center", gap: "16px" }}>
+            <Rueda hechas={cuenta.pagadas} de={cuotas.length} />
+            <div style={{ display: "grid", gap: "6px" }}>
+              <p style={ui.label}>Cuotas pagadas</p>
+              <strong style={{ fontSize: "22px" }}>
+                {cuenta.pagadas} de {cuotas.length}
+              </strong>
+              <span style={apagado}>
+                {proxima
+                  ? `Próxima: ${nombreDelMes(proxima.mes)} · ${plata(proxima.moneda)(proxima.pendiente)}`
+                  : cuenta.estado === "Saldado"
+                    ? "Saldado"
+                    : "Sin cuotas por vencer"}
+              </span>
+            </div>
+          </div>
+          {cuenta.porMoneda.map((r) => (
             <div key={r.moneda} style={tarjeta}>
               <p style={ui.label}>{r.moneda === "USD" ? "En dólares" : "En pesos"}</p>
               <Renglon que={r.ajustable ? "Total con CAC" : "Pactado"} valor={plata(r.moneda)(r.total)} />
               <Renglon que="Vencido a hoy" valor={plata(r.moneda)(r.vencido)} />
-              <Renglon que="Ya puso" valor={plata(r.moneda)(r.puso)} />
+              <Renglon que="Cobrado" valor={plata(r.moneda)(r.cobrado)} />
               <div style={{ ...renglon, borderTop: "1px solid #eeeeee", paddingTop: "10px", marginTop: "4px" }}>
-                <strong>{r.debe > 0 ? "Atrasado" : "Al día"}</strong>
-                <strong style={{ color: r.debe > 0 ? ui.ROJO : ui.VERDE }}>
-                  {r.debe > 0 ? plata(r.moneda)(r.debe) : "✓"}
+                <strong>{r.saldoVencido > 0.005 ? "Atrasado" : "Al día"}</strong>
+                <strong style={{ color: r.saldoVencido > 0.005 ? ui.ROJO : ui.VERDE }}>
+                  {r.saldoVencido > 0.005 ? plata(r.moneda)(r.saldoVencido) : "✓"}
                 </strong>
               </div>
             </div>
@@ -64,12 +74,14 @@ export default function CronogramaDePago({
               <th style={ui.th}>Pago</th>
               <th style={ui.thRight}>Monto</th>
               {conCac && <th style={ui.thRight}>Con CAC</th>}
-              <th style={ui.th}></th>
+              <th style={ui.thRight}>Pagado</th>
+              <th style={ui.thRight}>Pendiente</th>
+              <th style={ui.th}>Estado</th>
             </tr>
           </thead>
           <tbody>
             {cuotas.map((c, i) => (
-              <tr key={i} style={c.mes <= hoy ? undefined : { color: "#777777" }}>
+              <tr key={i} style={c === proxima ? { background: "#f7f7f5" } : undefined}>
                 <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{nombreDelMes(c.mes)}</td>
                 <td style={ui.td}>
                   {c.concepto || "Pago"}
@@ -77,11 +89,15 @@ export default function CronogramaDePago({
                 </td>
                 <td style={ui.tdRight}>{plata(c.moneda)(c.firma)}</td>
                 {conCac && (
-                  <td style={ui.tdRight}>
-                    {c.ajuste !== "CAC" ? "" : c.ajustada ? plata(c.moneda)(c.monto) : "—"}
-                  </td>
+                  <td style={ui.tdRight}>{c.ajuste !== "CAC" ? "" : c.ajustada ? plata(c.moneda)(c.monto) : "—"}</td>
                 )}
-                <td style={{ ...ui.td, ...apagado }}>{c.mes <= hoy ? "Vencida" : ""}</td>
+                <td style={ui.tdRight}>{c.pagado > 0 ? plata(c.moneda)(c.pagado) : <span style={sinDato}>—</span>}</td>
+                <td style={{ ...ui.tdRight, color: c.estado === "Vencida" || c.estado === "Parcial" ? ui.ROJO : undefined }}>
+                  {c.pendiente > 0.005 ? plata(c.moneda)(c.pendiente) : <span style={sinDato}>—</span>}
+                </td>
+                <td style={ui.td}>
+                  <EstadoDeLaCuota estado={c.estado} vencio={c.mes <= hoy} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -91,6 +107,35 @@ export default function CronogramaDePago({
         )}
       </section>
     </>
+  );
+}
+
+/** Pagada en verde; a medias o vencida, en rojo si ya venció; a vencer, gris. */
+function EstadoDeLaCuota({ estado, vencio }: { estado: EstadoDeCuota; vencio: boolean }) {
+  const color =
+    estado === "Pagada" ? ui.VERDE : estado === "Vencida" || (estado === "Parcial" && vencio) ? ui.ROJO : "#999999";
+  return <span style={{ ...chip, color, borderColor: color }}>{estado}</span>;
+}
+
+/** La rueda de las cuotas pagadas: el arco verde es lo pagado. */
+function Rueda({ hechas, de }: { hechas: number; de: number }) {
+  const r = 26;
+  const largo = 2 * Math.PI * r;
+  const parte = de > 0 ? hechas / de : 0;
+  return (
+    <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx={32} cy={32} r={r} fill="none" stroke="#eeeeee" strokeWidth={8} />
+      <circle
+        cx={32}
+        cy={32}
+        r={r}
+        fill="none"
+        stroke={ui.VERDE}
+        strokeWidth={8}
+        strokeDasharray={`${largo * parte} ${largo}`}
+        transform="rotate(-90 32 32)"
+      />
+    </svg>
   );
 }
 
@@ -115,3 +160,15 @@ const tarjeta = { border: "1px solid #e5e5e5", borderRadius: "10px", padding: "1
 const renglon = { display: "flex", justifyContent: "space-between", fontSize: "14px" };
 
 const apagado = { color: "#888888", fontSize: "13px" };
+
+const sinDato = { color: "#bbbbbb" };
+
+const chip = {
+  display: "inline-block",
+  border: "1px solid",
+  borderRadius: "999px",
+  padding: "2px 10px",
+  fontSize: "12px",
+  fontWeight: 600,
+  whiteSpace: "nowrap" as const,
+};

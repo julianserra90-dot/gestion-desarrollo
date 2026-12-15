@@ -131,3 +131,98 @@ export function cuotaAjustada(c: Cuota, indices: IndiceCac[]) {
   const factor = actual / base;
   return { monto: Math.round(c.monto * factor * 100) / 100, factor, ajustada: true };
 }
+
+export type EstadoDeCuota = "Pagada" | "Parcial" | "Vencida" | "A vencer";
+
+export type CuotaDeLaCuenta = Cuota & {
+  /** A valores de la firma. */
+  firma: number;
+  /** Con su ajuste, si lo tiene (si no, igual a la firma). */
+  monto: number;
+  ajustada: boolean;
+  pagado: number;
+  pendiente: number;
+  estado: EstadoDeCuota;
+};
+
+export type CuentaPorMoneda = {
+  moneda: Moneda;
+  /** Todo el plan, con el CAC donde va. */
+  total: number;
+  /** Lo que venció hasta este mes, inclusive. */
+  vencido: number;
+  /** Lo que puso en esta moneda. */
+  cobrado: number;
+  /** Lo vencido que no cubre lo que puso: el atraso. */
+  saldoVencido: number;
+  /** Lo que falta del plan entero. */
+  saldo: number;
+  ajustable: boolean;
+};
+
+export type CuentaCorriente = {
+  cuotas: CuotaDeLaCuenta[];
+  porMoneda: CuentaPorMoneda[];
+  pagadas: number;
+  /** La primera que falta pagar y todavía no venció. */
+  proxima: CuotaDeLaCuenta | null;
+  estado: "Al día" | "Atrasado" | "Saldado";
+};
+
+/**
+ * La cuenta corriente de una ficha (pedido del usuario, 15/12/2026): cada
+ * cuota con lo que se le pagó. Lo puesto en cada moneda se imputa a sus
+ * cuotas **en orden, la más vieja primero**, sin anotar a mano qué pago fue
+ * de qué cuota: así se sabe cuáles están pagas, cuál quedó a medias y cuánto
+ * está atrasado. Pesos y dólares no se mezclan: lo puesto en pesos sólo paga
+ * cuotas en pesos.
+ */
+export function cuentaCorriente(
+  tramos: Tramo[],
+  indices: IndiceCac[],
+  aportado: { ars: number; usd: number },
+  hoy = mesActual()
+): CuentaCorriente {
+  const queda = { ARS: aportado.ars, USD: aportado.usd };
+  const cuotas: CuotaDeLaCuenta[] = cronograma(tramos).map((c) => {
+    const ajuste = cuotaAjustada(c, indices);
+    const pagado = Math.min(Math.max(queda[c.moneda], 0), ajuste.monto);
+    queda[c.moneda] -= pagado;
+    const pendiente = Math.round((ajuste.monto - pagado) * 100) / 100;
+    const estado: EstadoDeCuota =
+      pendiente <= 0.005 ? "Pagada" : pagado > 0 ? "Parcial" : c.mes <= hoy ? "Vencida" : "A vencer";
+    return { ...c, firma: c.monto, monto: ajuste.monto, ajustada: ajuste.ajustada, pagado, pendiente, estado };
+  });
+
+  const porMoneda = (["USD", "ARS"] as const).flatMap((moneda) => {
+    const deEsta = cuotas.filter((c) => c.moneda === moneda);
+    if (deEsta.length === 0) return [];
+    const suma = (l: CuotaDeLaCuenta[], f: (c: CuotaDeLaCuenta) => number) => l.reduce((t, c) => t + f(c), 0);
+    const vencidas = deEsta.filter((c) => c.mes <= hoy);
+    return [
+      {
+        moneda,
+        total: suma(deEsta, (c) => c.monto),
+        vencido: suma(vencidas, (c) => c.monto),
+        cobrado: moneda === "USD" ? aportado.usd : aportado.ars,
+        saldoVencido: suma(vencidas, (c) => c.pendiente),
+        saldo: suma(deEsta, (c) => c.pendiente),
+        ajustable: deEsta.some((c) => c.ajuste === "CAC"),
+      },
+    ];
+  });
+
+  const pagadas = cuotas.filter((c) => c.estado === "Pagada").length;
+  return {
+    cuotas,
+    porMoneda,
+    pagadas,
+    proxima: cuotas.find((c) => c.pendiente > 0.005 && c.mes > hoy) ?? null,
+    estado:
+      cuotas.length > 0 && pagadas === cuotas.length
+        ? "Saldado"
+        : porMoneda.some((m) => m.saldoVencido > 0.005)
+          ? "Atrasado"
+          : "Al día",
+  };
+}
