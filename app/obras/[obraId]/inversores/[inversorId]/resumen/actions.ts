@@ -8,13 +8,13 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Guarda el resumen en el registro de la ficha. Los datos se vuelven a armar
- * acá, en el servidor —no se confía en lo que manda la página—; de la página
- * sólo viene la imagen del 3D, que se dibuja en el navegador.
+ * acá, en el servidor: no se confía en lo que manda la página. Se anotan las
+ * imágenes de sus unidades, así el resumen se reabre con ellas aunque después
+ * se cambien.
  */
 export async function guardarResumen(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const inversorId = String(formData.get("inversor_id") ?? "");
-  const imagen = String(formData.get("imagen") ?? "");
   const base = `/obras/${slug}/inversores/${inversorId}`;
 
   const obra = await getObraPorSlug(slug);
@@ -29,8 +29,7 @@ export async function guardarResumen(formData: FormData) {
       obra_id: obra!.id,
       inversor_id: inversorId,
       datos: resumen!.datos,
-      // Sólo una imagen JPG de la página, y de un tamaño razonable.
-      imagen: imagen.startsWith("data:image/jpeg;base64,") && imagen.length < 3_000_000 ? imagen : null,
+      imagenes_drive_ids: resumen!.datos.unidades.flatMap((u) => (u.imagenDriveId ? [u.imagenDriveId] : [])),
     })
     .select("id");
 

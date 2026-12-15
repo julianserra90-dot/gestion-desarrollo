@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 import { ESTADOS_DE_UNIDAD, TIPOS_DE_UNIDAD, type DatosDeUnidad } from "@/lib/unidades-funcionales";
@@ -57,4 +58,63 @@ export async function borrarUnidad(id: string): Promise<Resultado> {
   if (noTocoNada(data)) return { error: sinPermisoPara("borrar unidades") };
   revalidatePath("/obras", "layout");
   return {};
+}
+
+/**
+ * La imagen de una unidad, para el resumen que se le manda al comprador
+ * (pedido del usuario, 15/12/2026: "para cada unidad que se vincula con un
+ * cliente subamos una imagen de la unidad en JPG"). Va a Drive, como la
+ * portada de la obra. Si la unidad todavía no tenía fila, se crea con lo que
+ * muestra la tabla. La imagen anterior no se borra de Drive: un resumen ya
+ * enviado puede estar mostrándola.
+ */
+export async function subirImagenDeUnidad(formData: FormData): Promise<Resultado & { id?: string; imagenDriveId?: string }> {
+  const obraId = String(formData.get("obra_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const imagen = formData.get("imagen");
+  let datos: Omit<DatosDeUnidad, "id"> & { id: string | null };
+  try {
+    datos = JSON.parse(String(formData.get("datos") ?? ""));
+  } catch {
+    return { error: "No se recibió la unidad." };
+  }
+  if (!(imagen instanceof File) || imagen.size === 0) return { error: "No se recibió la imagen." };
+  if (!/^image\/(jpeg|png|webp)$/.test(imagen.type)) return { error: "La imagen tiene que ser JPG, PNG o WebP." };
+  if (imagen.size > 15 * 1024 * 1024) return { error: "La imagen pesa más de 15 MB." };
+
+  let id = datos.id;
+  if (!id) {
+    const creada = await guardarUnidad(obraId, datos);
+    if (creada.error || !creada.id) return { error: creada.error ?? "No se pudo crear la unidad." };
+    id = creada.id;
+  }
+
+  let subida;
+  try {
+    subida = await subirArchivo({
+      archivo: imagen,
+      nombre: imagen.name || `${datos.nombre}.jpg`,
+      obraSlug: slug,
+      tipo: "unidades",
+    });
+  } catch (e) {
+    return { error: `No se pudo subir la imagen: ${e instanceof Error ? e.message : "error"}` };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("unidades")
+    .update({ imagen_drive_id: subida.id, imagen_nombre: subida.nombre, imagen_mime: subida.mimeType })
+    .eq("id", id)
+    .select("id");
+  // Si no quedó anotada, que no quede suelta en Drive.
+  if (error || noTocoNada(data)) await eliminarArchivo(subida.id).catch(() => {});
+  if (error?.message.includes("imagen_drive_id")) {
+    return { error: "Falta correr la migración de la imagen de la unidad (npx supabase db push)." };
+  }
+  if (error) return { error: error.message };
+  if (noTocoNada(data)) return { error: sinPermisoPara("cargar unidades") };
+
+  revalidatePath("/obras", "layout");
+  return { id, imagenDriveId: subida.id };
 }

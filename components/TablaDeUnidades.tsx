@@ -50,6 +50,7 @@ export default function TablaDeUnidades({
   compradores,
   guardar,
   borrar,
+  subirImagen,
 }: {
   obraId: string;
   obraSlug: string;
@@ -59,6 +60,7 @@ export default function TablaDeUnidades({
   compradores: Comprador[];
   guardar: (obraId: string, datos: Datos) => Promise<{ error?: string; id?: string }>;
   borrar: (id: string) => Promise<{ error?: string }>;
+  subirImagen: (formData: FormData) => Promise<{ error?: string; id?: string; imagenDriveId?: string }>;
 }) {
   const router = useRouter();
   const [ocupado, iniciar] = useTransition();
@@ -69,6 +71,29 @@ export default function TablaDeUnidades({
   const [precios, setPrecios] = useState<Record<string, string>>({});
 
   const datosDe = (f: FilaDeLaTabla) => cambios[f.clave] ?? f.datos;
+  // La unidad cuya imagen se está subiendo.
+  const [subiendo, setSubiendo] = useState<string | null>(null);
+
+  // La imagen de la unidad, para el resumen del comprador (pedido del
+  // usuario, 15/12/2026): se elige y se sube en el momento.
+  const elegirImagen = (f: FilaDeLaTabla, archivo: File | undefined) => {
+    if (!archivo) return;
+    const d = datosDe(f);
+    const fd = new FormData();
+    fd.set("obra_id", obraId);
+    fd.set("slug", obraSlug);
+    fd.set("datos", JSON.stringify(d));
+    fd.set("imagen", archivo);
+    setSubiendo(f.clave);
+    iniciar(async () => {
+      const r = await subirImagen(fd);
+      setSubiendo(null);
+      if (r.error) return setError(r.error);
+      setError("");
+      setCambios((c) => ({ ...c, [f.clave]: { ...d, id: r.id ?? d.id, imagenDriveId: r.imagenDriveId } }));
+      router.refresh();
+    });
+  };
 
   const cambiar = (f: FilaDeLaTabla, parte: Partial<Datos>) => {
     const antes = datosDe(f);
@@ -119,6 +144,28 @@ export default function TablaDeUnidades({
     return (
       <tr key={f.clave}>
         <td style={{ ...ui.td, fontWeight: 600, whiteSpace: "nowrap" }}>{f.rotulo}</td>
+        <td style={celdaCampo}>
+          <label title={d.imagenDriveId ? "Cambiar la imagen" : "Subir una imagen de la unidad"} style={miniatura}>
+            {subiendo === f.clave ? (
+              <span style={apagado}>…</span>
+            ) : d.imagenDriveId ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/archivos/${d.imagenDriveId}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              <span style={apagado}>+</span>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={ocupado}
+              onChange={(e) => {
+                elegirImagen(f, e.target.files?.[0]);
+                e.target.value = "";
+              }}
+              style={{ display: "none" }}
+            />
+          </label>
+        </td>
         <td style={celdaCampo}>
           <select
             value={d.tipo}
@@ -222,6 +269,7 @@ export default function TablaDeUnidades({
     <thead>
       <tr>
         <th style={ui.th}>Unidad</th>
+        <th style={{ ...ui.th, ...centrado }}>Imagen</th>
         <th style={{ ...ui.th, ...centrado }}>Tipo</th>
         <th style={ui.thRight}>Cubierta</th>
         <th style={ui.thRight}>Semicub.</th>
@@ -290,6 +338,20 @@ const punto = {
   borderRadius: "50%",
   marginRight: "6px",
   verticalAlign: "middle",
+};
+
+const miniatura = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: "56px",
+  height: "38px",
+  margin: "0 auto",
+  borderRadius: "6px",
+  border: "1px dashed #d4d4d4",
+  overflow: "hidden",
+  cursor: "pointer",
+  background: "#fafafa",
 };
 
 const apagado = { color: "#999999", fontSize: "12px" };

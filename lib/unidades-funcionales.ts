@@ -198,6 +198,8 @@ export type DatosDeUnidad = {
   precioUsd: number | null;
   compradorId: string | null;
   observaciones: string;
+  /** La imagen de la unidad en Drive, para el resumen del comprador. No la toca guardarUnidad. */
+  imagenDriveId?: string | null;
 };
 
 /**

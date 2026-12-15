@@ -5216,3 +5216,28 @@ obras o proveedores, que todo se vaya vinculando y teniendo una relación".
   cada contratista; tocar en Hugo y que me lleve a su resumen"): en Gremios,
   tanto en Mano de obra como en Materiales, cada nombre lleva a su ficha. La
   Agenda ya tenía "Ver ficha".
+
+## Imagen de cada unidad, en vez del 3D, en el resumen del comprador (15/12/2026)
+
+Pedido del usuario: "el 3D en el resumen del cliente si compra una unidad no
+queda bien; para cada unidad que se vincula con un cliente subamos una imagen
+de la unidad en JPG, para que se identifique con esa imagen y no con el 3D".
+
+- Migración **`20261216100000_imagen_de_la_unidad.sql`** (hay que correr
+  `npx supabase db push`):
+  - `unidades` suma `imagen_drive_id`, `imagen_nombre` e `imagen_mime`.
+  - `resumenes_enviados` suma `imagenes_drive_ids text[]`.
+- **Unidades**: la tabla tiene una columna "Imagen". Al tocarla se elige un
+  JPG, PNG o WebP de hasta 15 MB, que se sube a Drive (carpeta `unidades` de
+  la obra) con `subirImagenDeUnidad`. Si la unidad todavía no tenía fila, se
+  crea. Con imagen, muestra la miniatura; tocarla la cambia. La anterior no
+  se borra de Drive, porque puede estar en un resumen ya enviado.
+- `getUnidadesDeLaObra` lee la imagen en una consulta aparte: si falta la
+  migración, sólo falla eso y no las unidades.
+- `/archivos/<id>` reconoce las imágenes de unidades y las de los resúmenes
+  guardados (`imagenes_drive_ids`).
+- **Resumen del comprador**: muestra la imagen de cada unidad suya (con el
+  rótulo si son varias), y si no hay imagen, nada. El 3D salió:
+  `Resumen3D.tsx` se borró, y "Guardar en el registro" anota los ids de las
+  imágenes en vez de una foto del 3D. La columna `imagen` de
+  `resumenes_enviados` queda sin uso.

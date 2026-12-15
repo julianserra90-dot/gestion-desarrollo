@@ -1,11 +1,10 @@
 import BotonesDelResumen from "@/components/BotonesDelResumen";
 import Logo from "@/components/Logo";
-import Resumen3D from "@/components/Resumen3D";
 import * as ui from "@/components/ui";
 import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { nombreDelMes, type Moneda } from "@/lib/plan-de-pago";
-import { diaEnBuenosAires, getResumenDeFicha, type DatosDelResumen, type Escena3D } from "@/lib/resumen-de-ficha";
+import { diaEnBuenosAires, getResumenDeFicha, type DatosDelResumen } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
 import { guardarResumen } from "./actions";
 
@@ -13,8 +12,8 @@ import { guardarResumen } from "./actions";
  * El resumen de cuenta para mandarle a un inversor o comprador (pedido del
  * usuario, 15/12/2026: "de cada ficha se pueda ir armando un resumen en 3D
  * para enviarle, y que se pueda tener un registro"). Una hoja sola, sin la
- * barra de la app, para bajar en PDF: el edificio con su unidad, su cuenta y
- * sus cobros. Con `?registro=` muestra uno ya guardado, tal como se mandó.
+ * barra de la app, para bajar en PDF: la imagen de su unidad (la que se subió
+ * en Unidades, no el 3D: pedido del 15/12/2026), su cuenta y sus cobros. Con `?registro=` muestra uno ya guardado, tal como se mandó.
  */
 export default async function ResumenDeFichaPage({
   params,
@@ -29,27 +28,23 @@ export default async function ResumenDeFichaPage({
   if (!obra) return <main style={hoja}>Obra no encontrada</main>;
 
   let datos: DatosDelResumen;
-  let escena: Escena3D | null = null;
-  let imagen: string | null = null;
   let guardadoEl: string | null = null;
 
   if (registro) {
     const supabase = await createClient();
     const { data } = await supabase
       .from("resumenes_enviados")
-      .select("datos, imagen, creado_en")
+      .select("datos, creado_en")
       .eq("id", registro)
       .eq("inversor_id", inversorId)
       .maybeSingle();
     if (!data) return <main style={hoja}>Resumen no encontrado</main>;
     datos = data.datos as unknown as DatosDelResumen;
-    imagen = data.imagen;
     guardadoEl = data.creado_en;
   } else {
     const resumen = await getResumenDeFicha(obra, inversorId);
     if (!resumen) return <main style={hoja}>Ficha no encontrada</main>;
     datos = resumen.datos;
-    escena = resumen.escena;
   }
 
   const plata = (m: string) => (m === "USD" ? formatUSD : formatMoney);
@@ -93,7 +88,22 @@ export default async function ResumenDeFichaPage({
         <Logo ancho="110px" />
       </header>
 
-      <Resumen3D escena={escena} guardada={imagen} />
+      {/* La imagen de cada unidad suya, en una fila. */}
+      {datos.unidades.some((u) => u.imagenDriveId) && (
+        <section style={imagenes}>
+          {datos.unidades.flatMap((u, i) =>
+            u.imagenDriveId
+              ? [
+                  <figure key={i} style={{ margin: 0 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/archivos/${u.imagenDriveId}`} alt={u.rotulo} style={foto} />
+                    {datos.unidades.length > 1 && <figcaption style={{ ...ui.note, marginTop: "6px" }}>{u.rotulo}</figcaption>}
+                  </figure>,
+                ]
+              : []
+          )}
+        </section>
+      )}
 
       {datos.unidades.length > 0 && (
         <section style={bloque}>
@@ -111,7 +121,6 @@ export default async function ResumenDeFichaPage({
               {datos.unidades.map((u, i) => (
                 <tr key={i}>
                   <td style={ui.td}>
-                    <span style={{ ...punto, background: VERDE_3D }} />
                     {u.rotulo}
                   </td>
                   <td style={ui.td}>{u.tipo}</td>
@@ -235,8 +244,19 @@ export default async function ResumenDeFichaPage({
   );
 }
 
-/** El de la unidad en el 3D. */
-const VERDE_3D = "#15803d";
+const imagenes = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+  gap: "16px",
+};
+
+const foto = {
+  width: "100%",
+  display: "block",
+  borderRadius: "10px",
+  border: "1px solid #ececec",
+  breakInside: "avoid" as const,
+};
 
 const hoja = {
   width: "100%",
@@ -266,11 +286,3 @@ const fila = { breakInside: "avoid" as const };
 
 const apagado = { color: "#888888" };
 
-const punto = {
-  display: "inline-block",
-  width: "10px",
-  height: "10px",
-  borderRadius: "3px",
-  marginRight: "10px",
-  verticalAlign: "middle",
-};

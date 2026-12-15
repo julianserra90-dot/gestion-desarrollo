@@ -2834,6 +2834,7 @@ export type Database = {
           proveedor_id: string | null
           datos: Json
           imagen: string | null
+          imagenes_drive_ids: string[]
           creado_por: string | null
           creado_en: string
         }
@@ -2844,6 +2845,7 @@ export type Database = {
           proveedor_id?: string | null
           datos: Json
           imagen?: string | null
+          imagenes_drive_ids?: string[]
           creado_por?: string | null
           creado_en?: string
         }
@@ -2854,6 +2856,7 @@ export type Database = {
           proveedor_id?: string | null
           datos?: Json
           imagen?: string | null
+          imagenes_drive_ids?: string[]
           creado_por?: string | null
           creado_en?: string
         }
@@ -2919,6 +2922,9 @@ export type Database = {
           nombre: string
           obra_id: string
           observaciones: string | null
+          imagen_drive_id: string | null
+          imagen_nombre: string | null
+          imagen_mime: string | null
           piso: number | null
           precio_usd: number | null
           tipo: string
@@ -2931,6 +2937,9 @@ export type Database = {
           nombre: string
           obra_id: string
           observaciones?: string | null
+          imagen_drive_id?: string | null
+          imagen_nombre?: string | null
+          imagen_mime?: string | null
           piso?: number | null
           precio_usd?: number | null
           tipo?: string
@@ -2943,6 +2952,9 @@ export type Database = {
           nombre?: string
           obra_id?: string
           observaciones?: string | null
+          imagen_drive_id?: string | null
+          imagen_nombre?: string | null
+          imagen_mime?: string | null
           piso?: number | null
           precio_usd?: number | null
           tipo?: string

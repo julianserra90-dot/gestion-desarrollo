@@ -127,7 +127,8 @@ export type TipoArchivo =
   | "fotos"
   | "comprobantes"
   | "portada"
-  | "plantas";
+  | "plantas"
+  | "unidades";
 
 /**
  * Devuelve la carpeta donde va un archivo, creando el árbol si hace falta:

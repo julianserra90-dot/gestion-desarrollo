@@ -45,7 +45,7 @@ export async function getUnidadesDeLaObra(obra: {
   venta_pct_descubierta?: number | null;
 }) {
   const supabase = await createClient();
-  const [plantas, pisos, compradores, { data: filas, error }] = await Promise.all([
+  const [plantas, pisos, compradores, { data: filas, error }, { data: imagenes }] = await Promise.all([
     getPlantas(obra.id),
     getPisos(obra.id),
     getInversores(obra.id),
@@ -53,7 +53,10 @@ export async function getUnidadesDeLaObra(obra: {
       .from("unidades")
       .select("id, piso, nombre, tipo, estado, precio_usd, comprador_id, observaciones")
       .eq("obra_id", obra.id),
+    // Aparte: sin la migración de la imagen, falla sólo esto y no las unidades.
+    supabase.from("unidades").select("id, imagen_drive_id").eq("obra_id", obra.id).not("imagen_drive_id", "is", null),
   ]);
+  const imagenDe = new Map((imagenes ?? []).map((i) => [i.id, i.imagen_drive_id]));
   if (error) console.error("getUnidadesDeLaObra:", error.message);
 
   const delPlano = unidadesDelPlano(
@@ -79,6 +82,7 @@ export async function getUnidadesDeLaObra(obra: {
         precioUsd: f.precio_usd === null ? null : Number(f.precio_usd),
         compradorId: f.comprador_id,
         observaciones: f.observaciones ?? "",
+        imagenDriveId: imagenDe.get(f.id) ?? null,
       };
       return [claveDe(datos), datos];
     })

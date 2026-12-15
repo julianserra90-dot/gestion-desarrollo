@@ -19,7 +19,7 @@ export async function buscarArchivoVisible(
 ): Promise<ArchivoVisible | null> {
   const supabase = await createClient();
 
-  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta] = await Promise.all([
+  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta, unidad, resumen] = await Promise.all([
     supabase
       .from("fotos")
       .select("nombre, mime_type")
@@ -62,6 +62,19 @@ export async function buscarArchivoVisible(
       .select("imagen_nombre, imagen_mime")
       .eq("imagen_drive_id", fileId)
       .maybeSingle(),
+    // La imagen de una unidad funcional, para el resumen del comprador.
+    supabase
+      .from("unidades")
+      .select("imagen_nombre, imagen_mime")
+      .eq("imagen_drive_id", fileId)
+      .maybeSingle(),
+    // La imagen que mostró un resumen guardado, aunque la unidad ya tenga otra.
+    supabase
+      .from("resumenes_enviados")
+      .select("id")
+      .contains("imagenes_drive_ids", [fileId])
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   if (foto.data) {
@@ -99,6 +112,14 @@ export async function buscarArchivoVisible(
       nombre: pagoLote.data.comprobante_nombre ?? "comprobante",
       mimeType: pagoLote.data.comprobante_mime,
     };
+  }
+
+  if (unidad.data) {
+    return { nombre: unidad.data.imagen_nombre ?? "unidad.jpg", mimeType: unidad.data.imagen_mime };
+  }
+
+  if (resumen.data) {
+    return { nombre: "unidad.jpg", mimeType: "image/jpeg" };
   }
 
   if (imagenObra.data) {

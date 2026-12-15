@@ -4,7 +4,7 @@ import { getInversor, getPlanDePago } from "@/lib/inversores";
 import type { getObraPorSlug } from "@/lib/obras";
 import { cuentaCorriente, type CuentaCorriente } from "@/lib/plan-de-pago";
 import { createClient } from "@/lib/supabase/server";
-import { getEdificioDeVenta, getUnidadesDeLaObra, type EdificioDeVenta } from "@/lib/unidades-de-la-obra";
+import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
 import { pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
 
 type Obra = NonNullable<Awaited<ReturnType<typeof getObraPorSlug>>>;
@@ -18,7 +18,8 @@ export type DatosDelResumen = {
   fecha: string;
   obra: string;
   persona: { nombre: string; tipo: string; observaciones: string | null };
-  unidades: { rotulo: string; tipo: string; venta: number | null; precio: number | null }[];
+  /** Con la imagen que se subió de cada una, en Drive (pedido del usuario, 15/12/2026: "que se identifique con esa imagen y no con el 3D"). */
+  unidades: { rotulo: string; tipo: string; venta: number | null; precio: number | null; imagenDriveId?: string | null }[];
   /** Con plan de pago, la cuenta corriente cuota por cuota. */
   cuenta: CuentaCorriente | null;
   /** Sin plan: lo firmado contra lo puesto. */
@@ -31,12 +32,6 @@ export type DatosDelResumen = {
     restaUsd: number;
   };
   cobros: { fecha: string; detalle: string; moneda: string; monto: number }[];
-};
-
-/** Lo que hace falta para dibujar el 3D con sus unidades resaltadas. No se guarda: se guarda la imagen. */
-export type Escena3D = {
-  edificio: EdificioDeVenta;
-  unidades: { clave: string; piso: number | null; plantaId: string; superficies: string[]; tipo: string; suya: boolean }[];
 };
 
 export async function getResumenDeFicha(obra: Obra, inversorId: string) {
@@ -70,6 +65,7 @@ export async function getResumenDeFicha(obra: Obra, inversorId: string) {
       tipo: f.datos.tipo,
       venta: f.delPlano?.medida.venta ?? null,
       precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
+      imagenDriveId: f.datos.imagenDriveId ?? null,
     })),
     cuenta: plan.tramos.length
       ? cuentaCorriente(plan.tramos, indices, { ars: inversor.aportadoArs, usd: inversor.aportadoUsd })
@@ -90,31 +86,7 @@ export async function getResumenDeFicha(obra: Obra, inversorId: string) {
     })),
   };
 
-  // El 3D sólo si alguna de sus unidades está dibujada en el plano.
-  let escena: Escena3D | null = null;
-  if (suyas.some((f) => f.delPlano && f.delPlano.piso !== null)) {
-    const edificio = await getEdificioDeVenta(obra, unidades.plantas, unidades.pisos);
-    escena = {
-      // Los muros no se dibujan en el 3D de ventas: no viajan.
-      edificio: { ...edificio, muros: {} },
-      unidades: unidades.enElPlano.flatMap((f) =>
-        f.delPlano
-          ? [
-              {
-                clave: f.clave,
-                piso: f.delPlano.piso,
-                plantaId: f.delPlano.plantaId,
-                superficies: f.delPlano.superficies,
-                tipo: f.datos.tipo,
-                suya: f.datos.compradorId === inversorId,
-              },
-            ]
-          : []
-      ),
-    };
-  }
-
-  return { inversor, datos, escena };
+  return { inversor, datos };
 }
 
 /** El día de un momento guardado (UTC), en Buenos Aires: "2026-12-15". */

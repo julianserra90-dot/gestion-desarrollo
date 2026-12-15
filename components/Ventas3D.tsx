@@ -379,7 +379,7 @@ function Dato({ que, valor, fuerte }: { que: string; valor: string; fuerte?: boo
 }
 
 /** Una huella en metros levantada entre dos alturas, como en el 3D de la obra. */
-export function extruir(puntos: number[], desde: number, hasta: number): THREE.BufferGeometry {
+function extruir(puntos: number[], desde: number, hasta: number): THREE.BufferGeometry {
   const forma = new THREE.Shape();
   for (let i = 0; i < puntos.length; i += 2) {
     if (i === 0) forma.moveTo(puntos[i], -puntos[i + 1]);
@@ -392,7 +392,7 @@ export function extruir(puntos: number[], desde: number, hasta: number): THREE.B
 }
 
 /** Lo alto de la losa de una cochera, en metros: se ve que es piso y no un local. */
-export const ALTO_DE_COCHERA = 0.12;
+const ALTO_DE_COCHERA = 0.12;
 
 /** "PB Cochera 3" → "3". */
 function numeroDe(rotulo: string): string {
@@ -404,7 +404,7 @@ function numeroDe(rotulo: string): string {
  * contorno blanco, la P y el número. Acostado sobre la losa, del tamaño de
  * su caja.
  */
-export function marcaDeCochera(b: THREE.Box3, numero: string) {
+function marcaDeCochera(b: THREE.Box3, numero: string) {
   const ancho = b.max.x - b.min.x;
   const fondo = b.max.z - b.min.z;
   const porMetro = 96;

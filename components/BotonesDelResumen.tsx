@@ -6,7 +6,6 @@ import * as ui from "@/components/ui";
 /**
  * Volver, el PDF y guardar en el registro. No salen en el PDF. El PDF es el
  * de imprimir del navegador ("Guardar como PDF"): sale igual a la hoja.
- * Guardar levanta la imagen del 3D ya dibujada.
  */
 export default function BotonesDelResumen({
   volver,
@@ -29,18 +28,10 @@ export default function BotonesDelResumen({
           Descargar PDF
         </button>
         {guardar && (
-          <form
-            action={guardar}
-            onSubmit={(e) => {
-              const img = document.getElementById("imagen-del-resumen") as HTMLImageElement | null;
-              const campo = e.currentTarget.elements.namedItem("imagen") as HTMLInputElement;
-              campo.value = img?.src ?? "";
-            }}
-          >
+          <form action={guardar}>
             {Object.entries(campos).map(([k, v]) => (
               <input key={k} type="hidden" name={k} value={v} />
             ))}
-            <input type="hidden" name="imagen" value="" />
             <button type="submit" style={ui.button}>
               Guardar en el registro
             </button>
