@@ -50,6 +50,7 @@ const FILTROS_AGENDA = [
 type Fila = {
   rubroId: string | null;
   rubro: string;
+  proveedorId: string | null;
   proveedor: string;
   aprobado: number;
   pagado: number;
@@ -114,6 +115,7 @@ export default async function GremiosPage({
       f = {
         rubroId,
         rubro: rubroId ? (nombreRubro.get(rubroId) ?? "—") : "Sin rubro",
+        proveedorId,
         proveedor: proveedor ?? "Sin proveedor",
         aprobado: 0,
         pagado: 0,
@@ -198,7 +200,17 @@ export default async function GremiosPage({
                     <td style={primeraDelRubro ? celdaRubro : celdaRubroVacia}>
                       {primeraDelRubro ? f.rubro : ""}
                     </td>
-                    <td style={celda}>{f.proveedor}</td>
+                    {/* Cada gremio lleva a su ficha: cotizaciones, pagos y avance
+                        (pedido del usuario, 15/12/2026). */}
+                    <td style={celda}>
+                      {f.proveedorId ? (
+                        <Link href={`/obras/${obra.slug}/proveedor/${f.proveedorId}`} style={nombreConFicha}>
+                          {f.proveedor}
+                        </Link>
+                      ) : (
+                        f.proveedor
+                      )}
+                    </td>
                     <td style={celdaNumero}>
                       {f.aprobado > 0 ? formatMoney(f.aprobado) : <span style={guion}>—</span>}
                     </td>
@@ -490,6 +502,13 @@ const solapaActiva = {
 const celda = {
   ...ui.td,
   padding: "12px",
+};
+
+const nombreConFicha = {
+  color: "inherit",
+  textDecoration: "underline",
+  textDecorationColor: "#cccccc",
+  textUnderlineOffset: "3px",
 };
 
 const celdaRubro = {

@@ -5212,3 +5212,7 @@ obras o proveedores, que todo se vaya vinculando y teniendo una relación".
 - Su nombre lleva a la ficha desde Gastos (como antes), un rubro,
   **Presupuestos**, el **detalle de un gasto** y el catálogo de contratistas
   ("Ver ficha" en cada renglón).
+- Después (pedido del usuario: "en Gremios tengo el resumen de cómo viene
+  cada contratista; tocar en Hugo y que me lleve a su resumen"): en Gremios,
+  tanto en Mano de obra como en Materiales, cada nombre lleva a su ficha. La
+  Agenda ya tenía "Ver ficha".
