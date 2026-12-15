@@ -471,7 +471,7 @@ const marco = {
   overflow: "hidden",
   marginBottom: "24px",
   // El alto de la ventana menos el encabezado: se ve entero al entrar.
-  height: "max(440px, calc(100vh - 330px))",
+  height: "max(440px, calc(100vh - 290px))",
 };
 
 const lienzo = { height: "100%", minWidth: 0, cursor: "grab" };

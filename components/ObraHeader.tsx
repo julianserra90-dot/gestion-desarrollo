@@ -102,12 +102,12 @@ export default function ObraHeader({
 
       {/* Sólo la identidad de la obra. "Editar obra" y "Volver a obras"
           viven en la barra lateral, que está en todas las pantallas: acá se
-          repetían en cada una. */}
+          repetían en cada una. Sin la ubicación, el nombre y el logo nada
+          más (pedido del usuario, 15/12/2026): más alto para lo de abajo. */}
       <header style={header}>
         <div>
           <p style={eyebrow}>{obra.estado}</p>
           <h2 style={title}>{obra.nombre}</h2>
-          <p style={subtitle}>{obra.ubicacion}</p>
         </div>
 
         <Logo acompana />
@@ -149,10 +149,10 @@ export default function ObraHeader({
 const header = {
   display: "flex",
   justifyContent: "space-between",
-  alignItems: "flex-start",
+  alignItems: "center",
   borderBottom: "1px solid #eeeeee",
-  paddingBottom: "24px",
-  marginBottom: "24px",
+  paddingBottom: "16px",
+  marginBottom: "20px",
 };
 
 const eyebrow = {
@@ -167,12 +167,7 @@ const title = {
   fontSize: "36px",
   fontWeight: 500,
   letterSpacing: "-0.01em",
-  margin: "8px 0",
-};
-
-const subtitle = {
-  color: "#666666",
-  margin: 0,
+  margin: "6px 0 0",
 };
 
 const tabsContainer = {

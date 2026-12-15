@@ -5078,3 +5078,15 @@ el módulo del 3D, que no se vea cortado y tenga que bajar".
   de los estados. El 3D mide el alto de la ventana menos el encabezado
   (`max(440px, calc(100vh - 330px))`), así se ve entero al entrar. Sin 3D,
   las tarjetas siguen arriba como antes.
+
+## Encabezado de la obra más bajo (15/12/2026)
+
+Pedido del usuario: sacar el barrio o la ubicación del título de la obra
+"para tener más altura y que entren más cosas en todas las pantallas; con el
+nombre del emprendimiento y el logo de LAR está bien".
+
+- `ObraHeader` ya no muestra `obra.ubicacion` (sigue cargada en la obra y se
+  ve en Editar obra). El nombre y el logo van centrados en alto, con menos
+  aire abajo: unos 45 px más para el contenido en cada pantalla de obra.
+- El 3D de Unidades ahora mide `calc(100vh - 290px)` para seguir ocupando
+  justo el resto de la ventana.
