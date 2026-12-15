@@ -2826,6 +2826,57 @@ export type Database = {
           },
         ]
       }
+      pagos_pactados: {
+        Row: {
+          id: string
+          obra_id: string
+          inversor_id: string
+          orden: number
+          concepto: string
+          moneda: string
+          monto: number
+          cuotas: number
+          desde: string
+          cada_meses: number
+          ajuste: string
+          mes_base: string | null
+          observaciones: string | null
+          creado_en: string
+        }
+        Insert: {
+          id?: string
+          obra_id: string
+          inversor_id: string
+          orden?: number
+          concepto?: string
+          moneda: string
+          monto: number
+          cuotas?: number
+          desde: string
+          cada_meses?: number
+          ajuste?: string
+          mes_base?: string | null
+          observaciones?: string | null
+          creado_en?: string
+        }
+        Update: {
+          id?: string
+          obra_id?: string
+          inversor_id?: string
+          orden?: number
+          concepto?: string
+          moneda?: string
+          monto?: number
+          cuotas?: number
+          desde?: string
+          cada_meses?: number
+          ajuste?: string
+          mes_base?: string | null
+          observaciones?: string | null
+          creado_en?: string
+        }
+        Relationships: []
+      }
       unidades: {
         Row: {
           comprador_id: string | null

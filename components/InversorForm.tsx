@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import InputMonto from "@/components/InputMonto";
+import PlanDePagoEditor from "@/components/PlanDePagoEditor";
 import { useState } from "react";
 import * as ui from "@/components/ui";
 import { formatM2, formatMoney, formatUSD } from "@/lib/format";
+import { errorDelTramo, totalesDelPlan, type Tramo } from "@/lib/plan-de-pago";
 import type { UnidadParaElegir } from "@/lib/unidades-funcionales";
 
 const TIPOS = ["Inversor", "Comprador"];
@@ -27,6 +29,7 @@ export default function InversorForm({
   inversor,
   aportado,
   unidades = [],
+  plan = { tramos: [], disponible: false },
   textoBoton = "Guardar ficha",
 }: {
   action: (formData: FormData) => void;
@@ -39,8 +42,13 @@ export default function InversorForm({
   aportado: { ars: number; usd: number };
   /** Las que se le pueden marcar: las libres y las que ya son suyas. */
   unidades?: UnidadParaElegir[];
+  /** Su plan de pago. Sin `disponible` (falta la migración) no se muestra. */
+  plan?: { tramos: Tramo[]; disponible: boolean };
   textoBoton?: string;
 }) {
+  const [tramos, setTramos] = useState(plan.tramos);
+  const totalesPlan = totalesDelPlan(tramos);
+  const conPlan = tramos.length > 0;
   const [elegidas, setElegidas] = useState(() => new Set(unidades.filter((u) => u.suya).map((u) => u.clave)));
   // Sin un monto en dólares cargado, el compromiso es lo que valen sus
   // unidades: se va sumando al marcarlas, hasta que se escriba otro.
@@ -58,14 +66,20 @@ export default function InversorForm({
     if (nuevas.has(clave)) nuevas.delete(clave);
     else nuevas.add(clave);
     setElegidas(nuevas);
-    if (usdSolo) {
+    if (usdSolo && !conPlan) {
       const total = unidades.filter((u) => nuevas.has(u.clave)).reduce((t, u) => t + (u.precio ?? 0), 0);
       setUsd(total > 0 ? String(Math.round(total * 100) / 100) : "");
     }
   };
 
-  const comprometidoArs = Number(ars) || 0;
-  const comprometidoUsd = Number(usd) || 0;
+  // Con plan, lo comprometido es lo que suma el plan, a valores de la firma.
+  const arsMostrado = conPlan ? String(totalesPlan.ars) : ars;
+  const usdMostrado = conPlan ? String(totalesPlan.usd) : usd;
+  const comprometidoArs = Number(arsMostrado) || 0;
+  const comprometidoUsd = Number(usdMostrado) || 0;
+  const valorDeSusUnidades = unidades
+    .filter((u) => elegidas.has(u.clave))
+    .reduce((t, u) => t + (u.precio ?? 0), 0);
 
   // Poner de más no deja una deuda negativa: queda saldado.
   const restaArs = Math.max(0, comprometidoArs - aportado.ars);
@@ -140,23 +154,62 @@ export default function InversorForm({
                 {[...elegidas].map((clave) => (
                   <input key={clave} type="hidden" name="unidades" value={clave} />
                 ))}
+                {/* Un desplegable y las elegidas al lado, para sacarlas con la
+                    cruz (pedido del usuario, 14/12/2026: "más prolijo"). */}
                 <div style={listaDeUnidades}>
-                  {unidades.map((u) => {
-                    const marcada = elegidas.has(u.clave);
-                    return (
-                      <button
-                        key={u.clave}
-                        type="button"
-                        aria-pressed={marcada}
-                        onClick={() => marcar(u.clave)}
-                        style={marcada ? unidadMarcada : unidadLibre}
-                      >
+                  {unidades
+                    .filter((u) => elegidas.has(u.clave))
+                    .map((u) => (
+                      <span key={u.clave} style={unidadElegida}>
                         <strong>{u.rotulo}</strong>
                         <span style={{ opacity: 0.7 }}>{formatM2(u.venta)}</span>
-                      </button>
-                    );
-                  })}
+                        <button
+                          type="button"
+                          onClick={() => marcar(u.clave)}
+                          aria-label={`Sacar ${u.rotulo}`}
+                          style={sacarUnidad}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  {unidades.some((u) => !elegidas.has(u.clave)) && (
+                    <select
+                      value=""
+                      onChange={(e) => e.target.value && marcar(e.target.value)}
+                      aria-label="Agregar unidad"
+                      style={{ ...ui.input, width: "auto", minWidth: "220px" }}
+                    >
+                      <option value="">Agregar unidad…</option>
+                      {unidades
+                        .filter((u) => !elegidas.has(u.clave))
+                        .map((u) => (
+                          <option key={u.clave} value={u.clave}>
+                            {u.rotulo} · {formatM2(u.venta)}
+                          </option>
+                        ))}
+                    </select>
+                  )}
                 </div>
+              </div>
+            )}
+
+            {plan.disponible && (
+              <div style={fieldAncho}>
+                <span style={labelCampo}>
+                  Plan de pago <span style={opcional}>opcional</span>
+                </span>
+                <input type="hidden" name="con_plan" value="1" />
+                <input
+                  type="hidden"
+                  name="plan"
+                  value={JSON.stringify(tramos.filter((t) => t.monto > 0 && !errorDelTramo(t)))}
+                />
+                <PlanDePagoEditor
+                  tramos={tramos}
+                  alCambiar={setTramos}
+                  sugerirUsd={valorDeSusUnidades - totalesPlan.usd}
+                />
               </div>
             )}
 
@@ -168,9 +221,10 @@ export default function InversorForm({
               </span>
               <InputMonto
                 name="comprometido_ars"
-                value={ars}
+                value={arsMostrado}
                 onChange={setArs}
-                style={ui.input}
+                readOnly={conPlan}
+                style={conPlan ? soloLectura : ui.input}
               />
             </label>
 
@@ -180,12 +234,13 @@ export default function InversorForm({
               </span>
               <InputMonto
                 name="comprometido_usd"
-                value={usd}
+                value={usdMostrado}
+                readOnly={conPlan}
                 onChange={(v) => {
                   setUsd(v);
                   setUsdSolo(false);
                 }}
-                style={ui.input}
+                style={conPlan ? soloLectura : ui.input}
               />
               <span style={ayudaCampo}>
                 Los dos lados no se mezclan: aportar pesos no baja lo que se
@@ -298,31 +353,38 @@ const fieldAncho = {
   gridColumn: "1 / -1",
 };
 
+const soloLectura = { ...ui.input, background: "#f6f6f4", color: "#555555" };
+
 const listaDeUnidades = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+  display: "flex",
+  flexWrap: "wrap" as const,
+  alignItems: "center",
   gap: "8px",
 };
 
-const unidadLibre = {
-  display: "grid",
-  gap: "2px",
-  textAlign: "left" as const,
-  padding: "10px 12px",
-  border: "1px solid #dddddd",
+const unidadElegida = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "8px",
+  height: "44px",
+  boxSizing: "border-box" as const,
+  padding: "0 6px 0 14px",
   borderRadius: "8px",
-  background: "#ffffff",
-  color: "#111111",
-  fontSize: "14px",
-  fontFamily: "inherit",
-  cursor: "pointer",
-};
-
-const unidadMarcada = {
-  ...unidadLibre,
-  border: "1px solid #111111",
   background: "#111111",
   color: "#ffffff",
+  fontSize: "14px",
+};
+
+const sacarUnidad = {
+  width: "26px",
+  height: "26px",
+  border: "none",
+  borderRadius: "6px",
+  background: "transparent",
+  color: "#ffffff",
+  fontSize: "18px",
+  lineHeight: 1,
+  cursor: "pointer",
 };
 
 const labelCampo = {

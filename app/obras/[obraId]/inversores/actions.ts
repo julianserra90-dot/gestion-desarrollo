@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { TIPOS } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
+import { errorDelTramo, type Tramo } from "@/lib/plan-de-pago";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
@@ -93,6 +94,52 @@ async function vincularUnidades(formData: FormData, slug: string, inversorId: st
   return null;
 }
 
+/**
+ * El plan de pago tal como quedó en el formulario reemplaza al guardado
+ * (pedido del usuario, 14/12/2026). Devuelve el error, o null.
+ */
+async function guardarPlan(formData: FormData, obraId: string, inversorId: string) {
+  // Sin el plan en el formulario no se toca: no es "ninguno".
+  if (formData.get("con_plan") !== "1") return null;
+  let tramos: Tramo[];
+  try {
+    tramos = JSON.parse(String(formData.get("plan") ?? "[]"));
+    if (!Array.isArray(tramos)) throw new Error();
+  } catch {
+    return "No se pudo leer el plan de pago.";
+  }
+  for (const t of tramos) {
+    const error = errorDelTramo(t);
+    if (error) return `Plan de pago: ${error}`;
+  }
+
+  const supabase = await createClient();
+  const { error: alBorrar } = await supabase.from("pagos_pactados").delete().eq("inversor_id", inversorId);
+  if (alBorrar) return `Plan de pago: ${alBorrar.message}`;
+  if (tramos.length === 0) return null;
+  const { data, error } = await supabase
+    .from("pagos_pactados")
+    .insert(
+      tramos.map((t, i) => ({
+        obra_id: obraId,
+        inversor_id: inversorId,
+        orden: i,
+        concepto: String(t.concepto ?? "").trim(),
+        moneda: t.moneda,
+        monto: t.monto,
+        cuotas: t.cuotas,
+        desde: `${t.desde}-01`,
+        cada_meses: t.cadaMeses,
+        ajuste: t.ajuste,
+        mes_base: t.ajuste === "CAC" && t.mesBase ? `${t.mesBase}-01` : null,
+      }))
+    )
+    .select("id");
+  if (error) return `Plan de pago: ${error.message}`;
+  if (noTocoNada(data)) return sinPermisoPara("cargar el plan de pago");
+  return null;
+}
+
 export async function crearInversor(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const obraId = String(formData.get("obra_id") ?? "");
@@ -118,7 +165,7 @@ export async function crearInversor(formData: FormData) {
 
   // La ficha ya existe: si una unidad no se pudo vincular, se avisa en ella.
   const id = data![0].id;
-  const sinVincular = await vincularUnidades(formData, slug, id);
+  const sinVincular = (await guardarPlan(formData, obraId, id)) ?? (await vincularUnidades(formData, slug, id));
   if (sinVincular) {
     redirect(`/obras/${slug}/inversores/${id}/editar?error=${encodeURIComponent(sinVincular)}`);
   }
@@ -151,7 +198,9 @@ export async function actualizarInversor(formData: FormData) {
   if (error) volver(traducirError(error.message, campos.nombre));
   if (noTocoNada(data)) volver(sinPermisoPara("modificar esta ficha"));
 
-  const sinVincular = await vincularUnidades(formData, slug, inversorId);
+  const obraId = String(formData.get("obra_id") ?? "");
+  const sinVincular =
+    (await guardarPlan(formData, obraId, inversorId)) ?? (await vincularUnidades(formData, slug, inversorId));
   if (sinVincular) volver(sinVincular);
 
   revalidatePath("/", "layout");

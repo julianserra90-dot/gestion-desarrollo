@@ -1,11 +1,13 @@
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import CronogramaDePago from "@/components/CronogramaDePago";
 import InversorForm from "@/components/InversorForm";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
-import { getInversor } from "@/lib/inversores";
+import { getIndicesCac } from "@/lib/computo";
+import { getInversor, getPlanDePago } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
 import { getUnidadesDeLaObra, unidadesParaElegir } from "@/lib/unidades-de-la-obra";
@@ -59,6 +61,8 @@ export default async function EditarInversorPage({
       precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
     }));
 
+  const [plan, indices] = await Promise.all([getPlanDePago(inversor.id), getIndicesCac()]);
+
   const { data: aportes } = await supabase
     .from("ingresos")
     .select("id, fecha, concepto, moneda, monto, monto_usd")
@@ -93,8 +97,17 @@ export default async function EditarInversorPage({
         }}
         aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
         unidades={unidadesParaElegir(unidades, inversor.id, valorM2)}
+        plan={plan}
         textoBoton="Guardar cambios"
       />
+
+      {plan.tramos.length > 0 && (
+        <CronogramaDePago
+          tramos={plan.tramos}
+          indices={indices}
+          aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
+        />
+      )}
 
       {suyas.length > 0 && (
         <>

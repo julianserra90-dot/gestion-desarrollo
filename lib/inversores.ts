@@ -10,6 +10,7 @@
  * se convierte de una moneda a la otra.
  */
 
+import type { Tramo } from "@/lib/plan-de-pago";
 import { createClient } from "@/lib/supabase/server";
 
 export type Inversor = {
@@ -114,4 +115,38 @@ export async function getInversores(obraId: string): Promise<Inversor[]> {
 export async function getInversor(obraId: string, inversorId: string) {
   const todos = await getInversores(obraId);
   return todos.find((i) => i.id === inversorId) ?? null;
+}
+
+/**
+ * El plan de pago de una ficha: sus tramos, en orden. Vacío si no tiene, o si
+ * todavía no se corrió la migración que crea la tabla (`disponible` lo dice).
+ */
+export async function getPlanDePago(inversorId: string): Promise<{ tramos: Tramo[]; disponible: boolean }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pagos_pactados")
+    .select("concepto, moneda, monto, cuotas, desde, cada_meses, ajuste, mes_base")
+    .eq("inversor_id", inversorId)
+    .order("orden");
+  if (error) return { tramos: [], disponible: false };
+  return {
+    disponible: true,
+    tramos: (data ?? []).map((t) => ({
+      concepto: t.concepto,
+      moneda: t.moneda === "ARS" ? "ARS" : "USD",
+      monto: Number(t.monto),
+      cuotas: t.cuotas,
+      desde: t.desde.slice(0, 7),
+      cadaMeses: t.cada_meses,
+      ajuste: t.ajuste === "CAC" ? "CAC" : "ninguno",
+      mesBase: t.mes_base ? t.mes_base.slice(0, 7) : null,
+    })),
+  };
+}
+
+/** Si ya se corrió la migración del plan de pago: para el alta, que no tiene ficha que leer. */
+export async function planDePagoDisponible() {
+  const supabase = await createClient();
+  const { error } = await supabase.from("pagos_pactados").select("id").limit(1);
+  return !error;
 }

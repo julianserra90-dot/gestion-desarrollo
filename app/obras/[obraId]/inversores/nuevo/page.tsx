@@ -3,6 +3,7 @@ import InversorForm from "@/components/InversorForm";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
+import { planDePagoDisponible } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { getUnidadesDeLaObra, unidadesParaElegir } from "@/lib/unidades-de-la-obra";
 import { crearInversor } from "../actions";
@@ -46,6 +47,7 @@ export default async function NuevoInversorPage({
         error={error}
         aportado={{ ars: 0, usd: 0 }}
         unidades={unidades}
+        plan={{ tramos: [], disponible: await planDePagoDisponible() }}
       />
     </AppShell>
   );

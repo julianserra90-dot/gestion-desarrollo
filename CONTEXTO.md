@@ -4955,3 +4955,40 @@ ficha elegir directamente la unidad.
 - Probado sin guardar: el alta muestra las cuatro "Unidad A" con 48,04 m²,
   marcar dos completa US$ 220.982 y manda sus claves. El guardado no se
   probó con datos: no se cargan fichas de prueba en la base.
+
+## Plan de pago de cada ficha, con cuotas y CAC (14/12/2026)
+
+Pedido del usuario: las unidades de la ficha en un desplegable "para que sea
+más prolijo", y "el inversor se compromete con una unidad que sale a valor
+inversor X; ese valor se puede pagar en pesos o dólares; si es en pesos, con
+ajuste CAC; pueden ser cuotas… debería tener cierta flexibilidad la carga".
+
+- **Unidades**: un desplegable "Agregar unidad…" y las elegidas al lado, en
+  negro con su cruz para sacarlas.
+- **Plan de pago** (migración `20261214100000_plan_de_pago.sql`, la corre el
+  usuario; hasta entonces el bloque no aparece y nada se rompe): tabla
+  `pagos_pactados`, uno por **tramo**: concepto, moneda (ARS/USD), monto de
+  una cuota a valores de la firma, cantidad de cuotas, mes de la primera,
+  cada cuántos meses, y ajuste (sin ajuste / CAC, sólo en pesos, con su mes
+  base). Un anticipo en dólares y 24 cuotas en pesos con CAC son dos tramos.
+- En el formulario, `PlanDePagoEditor`: "+ Agregar pago" propone el
+  siguiente tramo después de que termina el anterior; el primero viene con
+  lo que valen sus unidades en dólares. Con plan, los dos "Comprometido" son
+  la suma del plan a valores de la firma y no se editan.
+- Al guardar, el plan del formulario reemplaza al guardado (`guardarPlan`,
+  antes de vincular las unidades). Sólo si vino en el formulario
+  (`con_plan`).
+- En la ficha, `CronogramaDePago`: por moneda, el total (con CAC si lo
+  lleva), lo vencido a hoy, lo que ya puso y si está "Al día" o "Atrasado";
+  abajo cada cuota con su mes, su monto y el monto con CAC. La cuota con CAC
+  es el monto × índice de su mes (o el último publicado) / índice del mes
+  base, con el CAC que se carga en Cómputo › CAC (hoy no hay ninguno
+  cargado: van sin ajustar y se avisa).
+- `lib/plan-de-pago.ts` tiene el cálculo, sin base de datos.
+- Probado sin guardar: el editor con un anticipo de US$ 110.491 y 24 cuotas
+  de $ 1.000.000 con CAC (los comprometidos se llenan solos), y el
+  cronograma con un ejemplo e índices inventados: base 100, nov 103 → $
+  1.545.000; dic 105,5 → $ 1.582.500; atrasado $ 1.627.500. El guardado no
+  se probó: falta la tabla.
+- Pendiente posible: que cada aporte se impute a una cuota; hoy se compara
+  lo vencido contra el total que puso en esa moneda.
