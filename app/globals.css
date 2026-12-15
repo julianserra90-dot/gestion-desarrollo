@@ -19,6 +19,32 @@ body {
 }
 
 /*
+ * Una sola separación entre los bloques de cada pantalla (pedido del usuario,
+ * 15/12/2026: "que tenga una misma separación en toda la app, una unidad
+ * estética simple y clara"): 20px, lo mismo que entre tarjetas de una fila
+ * (`ui.statsGrid`). Va como regla y no bloque por bloque para que ninguno
+ * quede pegado al de arriba. Lo que ya trae su margen en línea (los títulos de
+ * sección, 32px) lo conserva: el estilo en línea gana.
+ */
+.marco-de-pantalla > * + * {
+  margin-top: 20px;
+}
+
+/*
+ * Y dentro de cada recuadro, el título separado de lo que tiene abajo (el
+ * reset de Tailwind deja los h3 sin margen y la tabla quedaba pegada). No en
+ * una fila (flex o grid), donde el título va al lado de sus botones.
+ */
+.marco-de-pantalla :not([style*="display:flex"]):not([style*="display:grid"]) > h3 + * {
+  margin-top: 16px;
+}
+
+/* La nota al pie de una tabla, separada de la tabla. */
+.marco-de-pantalla table + p {
+  margin-top: 14px;
+}
+
+/*
  * El logo que acompaña al título de una pantalla desaparece en pantalla
  * angosta: ahí le saca el ancho al nombre de la obra, que es lo que hay que
  * leer, y achicarlo hasta que entre deja "DESARROLLOS" ilegible. El logo del

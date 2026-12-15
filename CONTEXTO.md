@@ -5241,3 +5241,27 @@ de la unidad en JPG, para que se identifique con esa imagen y no con el 3D".
   `Resumen3D.tsx` se borró, y "Guardar en el registro" anota los ids de las
   imágenes en vez de una foto del 3D. La columna `imagen` de
   `resumenes_enviados` queda sin uso.
+
+## Una sola separación entre bloques en toda la app (15/12/2026)
+
+Pedido del usuario: "que las fichas tengan siempre la misma separación, en
+los laterales y en los altos; quiero que mantengamos una misma separación en
+toda la app, una unidad estética simple y clara". En Unidades sin unidades,
+las tarjetas quedaban pegadas al recuadro de abajo.
+
+Se resolvió con reglas generales en `app/globals.css` y no pantalla por
+pantalla:
+- `.marco-de-pantalla > * + *`: 20px entre bloques uno debajo del otro, lo
+  mismo que entre tarjetas de una fila (`ui.statsGrid`). Lo que trae su
+  margen en línea, como los títulos de sección (`ui.toolbar`, 32px), lo
+  conserva.
+- `h3 + *` dentro de un recuadro, salvo en filas flex o grid: 16px. El reset
+  de Tailwind dejaba los títulos de cada recuadro pegados a su tabla (en la
+  portada de la obra: "Ejecución presupuestaria", "Balance entre empresas",
+  "Terreno").
+- `table + p`: 14px para la nota al pie de una tabla.
+
+Se midieron con un script todas las pantallas de 3 de Febrero y Andonaegui y
+las de afuera de la obra. Los únicos huecos chicos que quedan son a
+propósito: la volanta y el título (8px) y los renglones de una lista con su
+línea divisoria.
