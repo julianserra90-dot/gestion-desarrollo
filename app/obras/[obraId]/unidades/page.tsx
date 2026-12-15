@@ -45,6 +45,8 @@ export default async function UnidadesPage({
     .reduce((t, c) => t + c.aportadoUsd, 0);
   const m2Venta = enElPlano.reduce((t, f) => t + (f.delPlano?.medida.venta ?? 0), 0);
 
+  const hay3D = edificio.pisos.length > 0 && enElPlano.some((f) => f.delPlano?.piso !== null);
+
   return (
     <AppShell sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="unidades" />}>
       <ObraHeader obra={obra} activeSection="unidades" ocultarNav />
@@ -54,34 +56,46 @@ export default async function UnidadesPage({
         <h2 style={ui.pageTitle}>Unidades</h2>
       </section>
 
-      <section style={ui.statsGrid}>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Vendidas</p>
-          <h3 style={ui.statNumber}>
-            {vendidas.length} de {enElPlano.length}
-          </h3>
-          <p style={ui.note}>{formatM2(m2Venta)} de venta</p>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Vendido</p>
-          <h3 style={ui.statNumber}>{formatUSD(suma(vendidas))}</h3>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Cobrado de lo vendido</p>
-          <h3 style={ui.statNumber}>{formatUSD(cobrado)}</h3>
-        </div>
-        <div style={ui.statCard}>
-          <p style={ui.label}>Por vender</p>
-          <h3 style={ui.statNumber}>{formatUSD(suma(aVender))}</h3>
-          <p style={ui.note}>
-            {aVender.length} {aVender.length === 1 ? "unidad" : "unidades"}
-          </p>
-        </div>
-      </section>
+      {/* Con el 3D, estos números van en su panel: así se ve entero al entrar. */}
+      {!hay3D && (
+        <section style={ui.statsGrid}>
+          <div style={ui.statCard}>
+            <p style={ui.label}>Vendidas</p>
+            <h3 style={ui.statNumber}>
+              {vendidas.length} de {enElPlano.length}
+            </h3>
+            <p style={ui.note}>{formatM2(m2Venta)} de venta</p>
+          </div>
+          <div style={ui.statCard}>
+            <p style={ui.label}>Vendido</p>
+            <h3 style={ui.statNumber}>{formatUSD(suma(vendidas))}</h3>
+          </div>
+          <div style={ui.statCard}>
+            <p style={ui.label}>Cobrado de lo vendido</p>
+            <h3 style={ui.statNumber}>{formatUSD(cobrado)}</h3>
+          </div>
+          <div style={ui.statCard}>
+            <p style={ui.label}>Por vender</p>
+            <h3 style={ui.statNumber}>{formatUSD(suma(aVender))}</h3>
+            <p style={ui.note}>
+              {aVender.length} {aVender.length === 1 ? "unidad" : "unidades"}
+            </p>
+          </div>
+        </section>
+      )}
 
-      {edificio.pisos.length > 0 && enElPlano.some((f) => f.delPlano?.piso !== null) && (
+      {hay3D && (
         <Ventas3D
           edificio={edificio}
+          resumen={{
+            vendidas: vendidas.length,
+            total: enElPlano.length,
+            m2Venta,
+            vendidoUsd: suma(vendidas),
+            cobradoUsd: cobrado,
+            porVenderUsd: suma(aVender),
+            aVender: aVender.length,
+          }}
           obraSlug={obra.slug}
           inicial={unidad ?? null}
           unidades={enElPlano.flatMap((f) => {

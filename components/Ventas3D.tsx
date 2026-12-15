@@ -9,6 +9,19 @@ import { formatM2, formatUSD } from "@/lib/format";
 import type { EdificioDeVenta } from "@/lib/unidades-de-la-obra";
 import { COLOR_DE_ESTADO, ESTADOS_DE_UNIDAD, type EstadoDeUnidad, type MedidaDeUnidad } from "@/lib/unidades-funcionales";
 
+/** Los números de la venta: van en el panel, al lado del 3D, y no en tarjetas
+ *  arriba, para que el 3D se vea entero sin bajar (pedido del usuario,
+ *  15/12/2026). */
+export type ResumenDeVenta = {
+  vendidas: number;
+  total: number;
+  m2Venta: number;
+  vendidoUsd: number;
+  cobradoUsd: number;
+  porVenderUsd: number;
+  aVender: number;
+};
+
 export type UnidadEn3D = {
   clave: string;
   rotulo: string;
@@ -40,10 +53,12 @@ export default function Ventas3D({
   unidades,
   obraSlug,
   inicial = null,
+  resumen,
 }: {
   edificio: EdificioDeVenta;
   unidades: UnidadEn3D[];
   obraSlug: string;
+  resumen: ResumenDeVenta;
   /** La unidad que se abre elegida: la que se pidió desde la ficha de su comprador. */
   inicial?: string | null;
 }) {
@@ -176,7 +191,7 @@ export default function Ventas3D({
         camara.position.copy(vista.current.posicion);
         controles.target.copy(vista.current.objetivo);
       } else {
-        camara.position.copy(centro).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(tamano * 1.3));
+        camara.position.copy(centro).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(tamano * 1.4));
         controles.target.copy(centro);
       }
       const lado = Math.ceil(Math.max(tamano * 1.4, 10));
@@ -270,8 +285,6 @@ export default function Ventas3D({
     const suyas = unidades.filter((u) => u.estado === estado);
     return { estado, cuantas: suyas.length, venta: suyas.reduce((t, u) => t + u.medida.venta, 0) };
   });
-  const ventaTotal = unidades.reduce((t, u) => t + u.medida.venta, 0);
-
   return (
     <section style={marco}>
       <div ref={caja} style={lienzo} />
@@ -321,10 +334,21 @@ export default function Ventas3D({
           </>
         ) : (
           <>
-            <p style={ui.label}>Unidades</p>
-            <h3 style={titulo}>{formatM2(ventaTotal)}</h3>
-            <p style={apagado}>de venta</p>
-            <dl style={lista}>
+            <p style={ui.label}>Vendidas</p>
+            <h3 style={titulo}>
+              {resumen.vendidas} de {resumen.total}
+            </h3>
+            <p style={apagado}>{formatM2(resumen.m2Venta)} de venta</p>
+            <dl style={{ ...lista, marginTop: "16px" }}>
+              <Dato que="Vendido" valor={formatUSD(resumen.vendidoUsd)} fuerte />
+              <Dato que="Cobrado" valor={formatUSD(resumen.cobradoUsd)} />
+              <Dato
+                que={`Por vender · ${resumen.aVender}`}
+                valor={formatUSD(resumen.porVenderUsd)}
+                fuerte
+              />
+            </dl>
+            <dl style={{ ...lista, marginTop: "18px", paddingTop: "16px", borderTop: "1px solid #ececec" }}>
               {porEstado.map(({ estado, cuantas, venta }) => (
                 <div key={estado} style={renglon}>
                   <dt style={{ display: "flex", alignItems: "center" }}>
@@ -446,9 +470,11 @@ const marco = {
   padding: 0,
   overflow: "hidden",
   marginBottom: "24px",
+  // El alto de la ventana menos el encabezado: se ve entero al entrar.
+  height: "max(440px, calc(100vh - 330px))",
 };
 
-const lienzo = { height: "460px", minWidth: 0, cursor: "grab" };
+const lienzo = { height: "100%", minWidth: 0, cursor: "grab" };
 
 const panel = { borderLeft: "1px solid #ececec", padding: "20px", overflowY: "auto" as const };
 

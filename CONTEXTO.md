@@ -5063,3 +5063,18 @@ la unidad funcional con otro grafismo".
   (transparentes se veían las caras de adentro superpuestas). Sólo se
   aclaran las demás cuando hay una elegida; la que está bajo el mouse se
   ilumina un poco. `getEdificioDeVenta` sigue armando los muros, sin uso.
+
+## Todo el ancho en toda la app y Unidades a la vista (15/12/2026)
+
+Pedido del usuario: "si toma todo el borde, que lo tome en toda la app (por
+ejemplo en cómputo toma todo el ancho)", y en Unidades "que se vea completo
+el módulo del 3D, que no se vea cortado y tenga que bajar".
+
+- `AppShell` ya no tiene tope de 1480 px: todas las pantallas usan el ancho
+  entero con los márgenes de siempre, y arrancan en el mismo lugar. Se sacó
+  la opción `aLoAncho`, que sólo usaba el cómputo.
+- Unidades: con 3D, las cuatro tarjetas (vendidas, vendido, cobrado, por
+  vender) pasan al panel de al lado del 3D (`resumen` de `Ventas3D`), arriba
+  de los estados. El 3D mide el alto de la ventana menos el encabezado
+  (`max(440px, calc(100vh - 330px))`), así se ve entero al entrar. Sin 3D,
+  las tarjetas siguen arriba como antes.
