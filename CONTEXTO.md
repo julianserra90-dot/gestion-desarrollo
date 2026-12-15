@@ -5024,3 +5024,24 @@ mitad (192 m² de venta en vez de 378) y el beneficio daba negativo.
   por vender, cobrado y falta cobrar (este lleva a Inversores y compradores).
 - Probado en Andonaegui: Plan US$ 133.400 (15 %) con los m² a mano; Hoy US$
   133.399 con 4 unidades a lista más 185,84 m² sin marcar al valor del plan.
+
+## Cocheras en el editor de plantas (15/12/2026)
+
+Pedido del usuario: "en el caso que sean cocheras me imagino ya un rectángulo
+de 2,5 x 5 que se ubica en la planta baja y se va numerando automáticamente".
+
+- Herramienta **Cochera** en el modo Venta: un rectángulo de 2,5 × 5 m sigue
+  al puntero por su centro y se pone con un clic. Se siguen poniendo de a
+  una, sin elegir la recién puesta.
+- Cada una es una superficie más (`nombre` "Cochera", tipo del panel) con su
+  unidad propia: "Cochera 1", "Cochera 2"… la siguiente al número más alto
+  de la planta (`siguienteCochera` en `lib/cocheras.ts`). Así sale sola en
+  Unidades, se le asigna comprador y entra en Beneficio; su precio es el de
+  sus m² hasta que se escriba otro en Unidades.
+- Se pega: si una esquina cae cerca de un punto del dibujo —otra cochera, un
+  muro—, se corre entera (`ubicarCochera`). Las superficies de venta ahora
+  también atraen en el imán (`verticesMenos`): el balcón contra su depto.
+- Panel: tipo y sentido (parada 2,5 × 5 o acostada 5 × 2,5). El sentido va
+  en `moldeDeSuperficie.acostada` y no en un estado nuevo, para no sumarle
+  hooks al editor (se perdería lo no guardado al recargarse).
+- En el plano el rótulo dice "Cochera 3" y no "Cochera 3 · Cochera".

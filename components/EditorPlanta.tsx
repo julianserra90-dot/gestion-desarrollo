@@ -198,6 +198,7 @@ import {
   type Superficie,
   type TipoDeSuperficie,
 } from "@/lib/planta-superficies";
+import { NOMBRE_DE_COCHERA, siguienteCochera, ubicarCochera } from "@/lib/cocheras";
 
 type Herramienta =
   | "seleccionar"
@@ -222,7 +223,8 @@ type Herramienta =
   | "centro"
   | "debiles"
   | "tablero"
-  | "superficie";
+  | "superficie"
+  | "cochera";
 
 /**
  * Qué se está dibujando: la arquitectura —muros, ambientes, aberturas— o la
@@ -460,6 +462,8 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "seleccionar", nombre: "Seleccionar" },
     { valor: "mover", nombre: "Mover" },
     { valor: "superficie", nombre: "Superficie" },
+    // Un rectángulo de 2,5 × 5 con un clic, numerado solo (lib/cocheras.ts).
+    { valor: "cochera", nombre: "Cochera" },
     { valor: "medir", nombre: "Medir" },
     { valor: "guia", nombre: "Punto guía" },
   ],
@@ -831,7 +835,9 @@ export default function EditorPlanta({
     capas: [],
   });
   /** Con qué sale la próxima superficie de venta: su tipo, su unidad y, si se escribe, su nombre. */
-  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string; unidad: string }>({
+  // `acostada`, de la cochera: va acá y no en un estado propio para no sumarle
+  // hooks al editor (al recargarse en desarrollo se perdería lo no guardado).
+  const [moldeDeSuperficie, setMoldeDeSuperficie] = useState<{ tipo: TipoDeSuperficie; nombre: string; unidad: string; acostada?: boolean }>({
     tipo: "cubierta",
     nombre: "",
     unidad: "",
@@ -1619,7 +1625,18 @@ export default function EditorPlanta({
    * (pedido del usuario: "que avise que anula los datos que se cargan
    * manuales"). Lo de a mano no se borra: vuelve si se quitan todas.
    */
-  const cerrarSuperficie = async (puntos: Punto[]) => {
+  /** Pone una cochera con su número: la siguiente de la planta. */
+  const ponerCochera = (centro: Punto) => {
+    if (mpp === null) return;
+    void cerrarSuperficie(
+      ubicarCochera(centro, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u),
+      { nombre: NOMBRE_DE_COCHERA, unidad: siguienteCochera(unidadesDeLaPlanta) }
+    );
+  };
+
+  /** Cierra una superficie: la dibujada con el molde, o una cochera con su
+   *  nombre y su unidad (y se sigue poniendo cocheras: no se elige). */
+  const cerrarSuperficie = async (puntos: Punto[], cochera?: { nombre: string; unidad: string }) => {
     if (puntos.length < 3) return;
     const primera = !venta.hayEnOtras && dibujo.superficies.length === 0 && !yaAvisoManual.current;
     const { manual } = venta;
@@ -1649,8 +1666,8 @@ export default function EditorPlanta({
           ...dibujo.superficies,
           {
             id,
-            nombre: moldeDeSuperficie.nombre.trim(),
-            unidad: moldeDeSuperficie.unidad.trim(),
+            nombre: cochera?.nombre ?? moldeDeSuperficie.nombre.trim(),
+            unidad: cochera?.unidad ?? moldeDeSuperficie.unidad.trim(),
             tipo: moldeDeSuperficie.tipo,
             puntos,
             porcentaje: null,
@@ -1658,6 +1675,7 @@ export default function EditorPlanta({
         ],
       },
     });
+    if (cochera) return;
     // El nombre era de ésta; el tipo y la unidad siguen: se marcan seguidas
     // las de una misma unidad —el depto y su balcón—.
     setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: "" });
@@ -2705,6 +2723,9 @@ export default function EditorPlanta({
       ...[...dibujo.cajones, ...dibujo.banquinas].flatMap((c) =>
         sinBordesDe?.has(c.id) ? [] : c.puntos
       ),
+      // Las superficies de venta: una cochera se pega a la de al lado, y el
+      // balcón a su departamento.
+      ...dibujo.superficies.flatMap((s) => (sinBordesDe?.has(s.id) ? [] : s.puntos)),
       ...puntosDeEstructura(sinBordesDe),
       // Las esquinas de afuera de las capas dibujadas: la cara terminada.
       ...(terminaciones?.piezas ?? [])
@@ -3111,6 +3132,11 @@ export default function EditorPlanta({
 
     if (herramienta === "columna") {
       colocarColumna(ajustarAlDibujar(aPlano(e)).punto);
+      return;
+    }
+
+    if (herramienta === "cochera") {
+      ponerCochera(aPlano(e));
       return;
     }
 
@@ -3775,6 +3801,14 @@ export default function EditorPlanta({
         );
       }
       setSucio(true);
+      return;
+    }
+
+    // La cochera sigue al puntero por su centro; lo que se pega son sus
+    // esquinas (ubicarCochera), no el puntero.
+    if (herramienta === "cochera") {
+      setCursor({ punto: aPlano(e), iman: false });
+      setGuias([]);
       return;
     }
 
@@ -4817,6 +4851,10 @@ export default function EditorPlanta({
 
   // Lo que saldría si se hiciera clic ahora: la columna en el punto marcado, o
   // la viga con su ancho hacia el lado que le toca.
+  const cocheraFantasma =
+    herramienta === "cochera" && cursor && mpp !== null
+      ? ubicarCochera(cursor.punto, mpp, !!moldeDeSuperficie.acostada, verticesMenos(), IMAN * u)
+      : null;
   const columnaFantasma =
     herramienta === "columna" && cursor && mpp !== null
       ? huellaDeColumna(
@@ -6213,6 +6251,18 @@ export default function EditorPlanta({
               </g>
             )}
 
+            {cocheraFantasma && (
+              <polygon
+                points={enPuntos(cocheraFantasma)}
+                fill={COLOR_DE_SUPERFICIE[moldeDeSuperficie.tipo]}
+                fillOpacity={0.15}
+                stroke={COLOR_DE_SUPERFICIE[moldeDeSuperficie.tipo]}
+                strokeWidth={1.5 * u}
+                strokeDasharray={`${4 * u} ${3 * u}`}
+                style={{ pointerEvents: "none" }}
+              />
+            )}
+
             {columnaFantasma && (
               <polygon
                 points={enPuntos(columnaFantasma)}
@@ -6352,9 +6402,12 @@ export default function EditorPlanta({
                       paintOrder="stroke"
                       style={{ pointerEvents: "none" }}
                     >
-                      {s.unidad.trim()
-                        ? `${s.unidad.trim()} · ${s.nombre || NOMBRE_DE_TIPO[s.tipo]}`
-                        : s.nombre || NOMBRE_DE_TIPO[s.tipo]}
+                      {/* "Cochera 3", y no "Cochera 3 · Cochera". */}
+                      {s.unidad.trim() && s.nombre && claveDeUnidad(s.unidad).startsWith(claveDeUnidad(s.nombre))
+                        ? s.unidad.trim()
+                        : s.unidad.trim()
+                          ? `${s.unidad.trim()} · ${s.nombre || NOMBRE_DE_TIPO[s.tipo]}`
+                          : s.nombre || NOMBRE_DE_TIPO[s.tipo]}
                       {medida && (
                         <tspan x={centro.x} dy={14 * u} fontWeight={400}>
                           {`${formatM2(medida.area)} · ${formatPorcentaje(medida.porcentaje)}`}
@@ -8031,6 +8084,33 @@ export default function EditorPlanta({
                       valor={moldeDeSuperficie.tipo}
                       opciones={TIPOS_DE_SUPERFICIE}
                       alCambiar={(tipo) => setMoldeDeSuperficie({ ...moldeDeSuperficie, tipo })}
+                    />
+                  </Fila>
+                </Seccion>
+              </section>
+            )}
+
+            {herramienta === "cochera" && !superficieElegida && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="ambiente"
+                  color={COLOR_DE_SUPERFICIE[moldeDeSuperficie.tipo]}
+                  titulo={siguienteCochera(unidadesDeLaPlanta)}
+                  detalle={moldeDeSuperficie.acostada ? "5 × 2,5 m" : "2,5 × 5 m"}
+                />
+                <Seccion titulo="Cochera">
+                  <Fila icono="tipo" nombre="Tipo">
+                    <Desplegable
+                      valor={moldeDeSuperficie.tipo}
+                      opciones={TIPOS_DE_SUPERFICIE}
+                      alCambiar={(tipo) => setMoldeDeSuperficie({ ...moldeDeSuperficie, tipo })}
+                    />
+                  </Fila>
+                  <Fila icono="ambiente" nombre="Sentido">
+                    <Desplegable
+                      valor={moldeDeSuperficie.acostada ? "acostada" : "parada"}
+                      opciones={SENTIDOS_DE_COCHERA}
+                      alCambiar={(s) => setMoldeDeSuperficie({ ...moldeDeSuperficie, acostada: s === "acostada" })}
                     />
                   </Fila>
                 </Seccion>
@@ -12309,6 +12389,12 @@ const COLOR_DE_SUPERFICIE: Record<TipoDeSuperficie, string> = {
   semicubierta: "#0d9488",
   descubierta: "#ca8a04",
 };
+/** Parada, el largo va de arriba a abajo en el plano; acostada, de costado. */
+const SENTIDOS_DE_COCHERA = [
+  { valor: "parada" as const, nombre: "Parada (2,5 × 5)" },
+  { valor: "acostada" as const, nombre: "Acostada (5 × 2,5)" },
+];
+
 const NOMBRE_DE_TIPO = Object.fromEntries(TIPOS_DE_SUPERFICIE.map((t) => [t.valor, t.nombre])) as Record<
   TipoDeSuperficie,
   string
