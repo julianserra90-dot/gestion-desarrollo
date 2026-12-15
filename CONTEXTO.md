@@ -5341,3 +5341,18 @@ copiar las siluetas para que sea más rápido".
   en un estado nuevo, por lo mismo que `acostada`. Sin migraciones.
 - Probado en 3 de Febrero: la Unidad 1 (5 superficies, 55,18 m² de venta)
   se puso al lado como Unidad 2 y la siguiente salía Unidad 3; se deshizo.
+
+## Mover una superficie de venta entera (15/12/2026)
+
+Pedido del usuario: "al seleccionar un área no la puedo mover; se mueven
+sus bordes pero no la figura entera".
+
+- Con Seleccionar, agarrar una superficie **de adentro** y arrastrarla la
+  corre entera (`superficieEntera` en el `Agarre`, cursor de mover). Los
+  puntos y los lados se siguen agarrando como antes.
+- Se pega como una cochera: si una esquina cae cerca de un punto del
+  dibujo (sin contar los suyos), se corre para que coincidan.
+- Un solo paso en el historial por arrastre: Ctrl+Z la devuelve de una vez.
+  Un clic sin mover sólo la elige.
+- Probado en 3 de Febrero con el patio de ingreso de la Unidad 1: se movió,
+  se pegó a la esquina de la galería y volvió con Ctrl+Z.

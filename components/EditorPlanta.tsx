@@ -329,6 +329,9 @@ type Agarre =
   | { tipo: "cajon"; id: string; indice: number }
   | { tipo: "banquina"; id: string; indice: number }
   | { tipo: "superficie"; id: string; indice: number }
+  // Una superficie de venta entera, agarrada de adentro: se corre lo que se
+  // movió el puntero desde `inicio`, pegándose a las esquinas.
+  | { tipo: "superficieEntera"; id: string; inicio: Punto }
   // Una esquina del borde del cielorraso de un ambiente, o del anillo de su
   // buña. `id` es el del ambiente en los dos casos.
   | { tipo: "cielorraso"; id: string; indice: number }
@@ -3322,6 +3325,43 @@ export default function EditorPlanta({
         ultimoToque.current = null;
         setPasado((p) => [...p.slice(-99), inicio]);
         antesDeArrastrar.current = null;
+      }
+
+      // Pedido del usuario (15/12/2026): "al seleccionar un área no la puedo
+      // mover; se mueven sus bordes pero no la figura entera".
+      if (agarrado.tipo === "superficieEntera") {
+        const base = alAgarrar.current?.dibujo ?? dibujo;
+        const antes = base.superficies.find((s) => s.id === agarrado.id);
+        if (!antes) return;
+        const p = aPlano(e);
+        let dx = p.x - agarrado.inicio.x;
+        let dy = p.y - agarrado.inicio.y;
+        // Se pega como una cochera: si una de sus esquinas cae cerca de un
+        // punto del dibujo —la esquina de la unidad de al lado—, va ahí.
+        const otros = verticesMenos(undefined, new Set([antes.id]));
+        let mejor: { x: number; y: number; d: number } | null = null;
+        for (const q of antes.puntos) {
+          const esquina = { x: q.x + dx, y: q.y + dy };
+          for (const o of otros) {
+            const d = distancia(esquina, o);
+            if (d <= IMAN * u && (!mejor || d < mejor.d)) mejor = { x: o.x - esquina.x, y: o.y - esquina.y, d };
+          }
+        }
+        if (mejor) {
+          dx += mejor.x;
+          dy += mejor.y;
+        }
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            superficies: dibujo.superficies.map((s) =>
+              s.id === antes.id ? { ...s, puntos: antes.puntos.map((q) => ({ x: q.x + dx, y: q.y + dy })) } : s
+            ),
+          },
+        });
+        setSucio(true);
+        return;
       }
 
       if (agarrado.tipo === "muroEntero") {
@@ -6487,12 +6527,14 @@ export default function EditorPlanta({
                       fillOpacity={elegida ? 0.32 : 0.18}
                       stroke={color}
                       strokeWidth={(elegida ? 2.5 : 1.5) * u}
-                      style={{ pointerEvents: tocableDeVenta }}
+                      style={{ pointerEvents: tocableDeVenta, cursor: tocableDeVenta === "auto" ? "move" : undefined }}
                       onPointerDown={(e) => {
                         if (e.button !== 0) return;
                         e.stopPropagation();
                         lienzo.current?.focus({ preventScroll: true });
                         elegir({ tipo: "superficie", id: s.id });
+                        // Agarrada de adentro, se lleva entera.
+                        agarrar(e, { tipo: "superficieEntera", id: s.id, inicio: aPlano(e) });
                       }}
                     />
                     <text
