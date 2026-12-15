@@ -26,9 +26,10 @@ export type UnidadEn3D = {
 
 /**
  * El edificio pensado para vender (pedido del usuario, 13/12/2026: las ventas
- * en un 3D propio, en Unidades, y no en el de la obra). Los muros, apenas,
- * para ubicarse; cada unidad, un volumen del color de su estado. Tocar una
- * muestra lo que mide, su precio y su comprador, que lleva a su ficha.
+ * en un 3D propio, en Unidades, y no en el de la obra). Sólo los volúmenes
+ * de venta, macizos y del color de su estado: sin muros ni líneas, que
+ * confundían (pedido del usuario, 15/12/2026). Tocar una unidad muestra lo
+ * que mide, su precio y su comprador, que lleva a su ficha.
  *
  * Más prolijo (pedido del usuario, 15/12/2026): el nombre sólo aparece al
  * pasar el mouse o con la unidad elegida, y la cochera no es un volumen sino
@@ -74,9 +75,6 @@ export default function Ventas3D({
     const edificio3D = new THREE.Group();
     escena.add(edificio3D);
 
-    const muro = new THREE.MeshLambertMaterial({ color: "#d4d4d4", transparent: true, opacity: 0.35, depthWrite: false });
-    const filo = new THREE.LineBasicMaterial({ color: "#555555", transparent: true, opacity: 0.6 });
-    descartables.push(muro, filo);
     /** El material de cada unidad, para resaltar la elegida. */
     const materiales = new Map<string, THREE.MeshLambertMaterial>();
     /** El nombre de cada unidad: escondido hasta pasarle el mouse o elegirla. */
@@ -86,20 +84,17 @@ export default function Ventas3D({
     for (const piso of edificio.pisos) {
       const nivel = new THREE.Group();
       nivel.position.y = piso.cota;
-      for (const huella of edificio.muros[piso.planta] ?? []) {
-        const g = extruir(huella.puntos, huella.desde, huella.hasta);
-        descartables.push(g);
-        nivel.add(new THREE.Mesh(g, muro));
-      }
       // Cada unidad de este piso: sus superficies, levantadas hasta casi el
       // techo, del color de su estado. La cochera, una losa baja.
       for (const u of unidades) {
         if (u.piso !== piso.numero || u.plantaId !== piso.planta) continue;
         const cochera = u.tipo === "Cochera";
+        // Maciza: transparente se veían las caras de adentro, una sobre otra.
+        // Sólo se aclara cuando hay otra elegida.
         const material = new THREE.MeshLambertMaterial({
           color: COLOR_DE_ESTADO[u.estado],
           transparent: true,
-          opacity: 0.7,
+          opacity: 1,
         });
         descartables.push(material);
         materiales.set(u.clave, material);
@@ -114,9 +109,6 @@ export default function Ventas3D({
           malla.userData = { clave: u.clave };
           nivel.add(malla);
           tocables.push(malla);
-          const bordes = new THREE.EdgesGeometry(g);
-          descartables.push(bordes);
-          nivel.add(new THREE.LineSegments(bordes, filo));
           // El nombre va en el medio de la superficie más grande de la unidad: arriba
           // de todo, visto desde lo alto, parece del piso de arriba.
           g.computeBoundingBox();
@@ -159,15 +151,12 @@ export default function Ventas3D({
     let encima: string | null = null;
     const aplicar = () => {
       for (const [suya, material] of materiales) {
-        material.opacity = fija
-          ? suya === fija
-            ? 0.95
-            : suya === encima
-              ? 0.5
-              : 0.25
-          : suya === encima
-            ? 0.9
-            : 0.7;
+        material.opacity = !fija || suya === fija ? 1 : suya === encima ? 0.5 : 0.2;
+        // Las aclaradas no tapan a la elegida.
+        material.depthWrite = material.opacity === 1;
+        // La que está bajo el mouse, un poco más luminosa.
+        material.emissive.set(suya === encima ? "#ffffff" : "#000000");
+        material.emissiveIntensity = suya === encima ? 0.18 : 0;
       }
       for (const [suya, sprite] of rotulos) sprite.visible = suya === fija || suya === encima;
       pintar();

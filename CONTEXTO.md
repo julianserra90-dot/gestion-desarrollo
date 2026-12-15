@@ -5058,3 +5058,8 @@ la unidad funcional con otro grafismo".
 - La unidad de tipo Cochera no se levanta como un volumen: es una losa de
   12 cm, del color de su estado, con el contorno blanco, la P y su número
   pintados encima (`marcaDeCochera` en `components/Ventas3D.tsx`).
+- Después, más simple todavía (pedido del usuario, 15/12/2026: "solo el
+  volumen de venta verde"): sin muros ni líneas, y los volúmenes macizos
+  (transparentes se veían las caras de adentro superpuestas). Sólo se
+  aclaran las demás cuando hay una elegida; la que está bajo el mouse se
+  ilumina un poco. `getEdificioDeVenta` sigue armando los muros, sin uso.
