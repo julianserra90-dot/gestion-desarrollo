@@ -5045,3 +5045,16 @@ de 2,5 x 5 que se ubica en la planta baja y se va numerando automáticamente".
   en `moldeDeSuperficie.acostada` y no en un estado nuevo, para no sumarle
   hooks al editor (se perdería lo no guardado al recargarse).
 - En el plano el rótulo dice "Cochera 3" y no "Cochera 3 · Cochera".
+
+## 3D de Unidades más prolijo (15/12/2026)
+
+Pedido del usuario: "se debería ver más prolijo… quizás el nombre de la
+unidad se ve al pasar el mouse y quizás diferenciar la cochera del volumen de
+la unidad funcional con otro grafismo".
+
+- Los nombres están escondidos: aparece el de la unidad bajo el mouse (que
+  además se aclara un poco y pone la manito) y el de la elegida. Girando la
+  vista con el botón apretado no cambia.
+- La unidad de tipo Cochera no se levanta como un volumen: es una losa de
+  12 cm, del color de su estado, con el contorno blanco, la P y su número
+  pintados encima (`marcaDeCochera` en `components/Ventas3D.tsx`).

@@ -27,9 +27,12 @@ export type UnidadEn3D = {
 /**
  * El edificio pensado para vender (pedido del usuario, 13/12/2026: las ventas
  * en un 3D propio, en Unidades, y no en el de la obra). Los muros, apenas,
- * para ubicarse; cada unidad, un volumen del color de su estado con su nombre.
- * Tocar una muestra lo que mide, su precio y su comprador, que lleva a su
- * ficha.
+ * para ubicarse; cada unidad, un volumen del color de su estado. Tocar una
+ * muestra lo que mide, su precio y su comprador, que lleva a su ficha.
+ *
+ * Más prolijo (pedido del usuario, 15/12/2026): el nombre sólo aparece al
+ * pasar el mouse o con la unidad elegida, y la cochera no es un volumen sino
+ * una losa baja con la P y su número pintados encima.
  */
 export default function Ventas3D({
   edificio,
@@ -76,6 +79,8 @@ export default function Ventas3D({
     descartables.push(muro, filo);
     /** El material de cada unidad, para resaltar la elegida. */
     const materiales = new Map<string, THREE.MeshLambertMaterial>();
+    /** El nombre de cada unidad: escondido hasta pasarle el mouse o elegirla. */
+    const rotulos = new Map<string, THREE.Sprite>();
     const tocables: THREE.Mesh[] = [];
 
     for (const piso of edificio.pisos) {
@@ -87,9 +92,10 @@ export default function Ventas3D({
         nivel.add(new THREE.Mesh(g, muro));
       }
       // Cada unidad de este piso: sus superficies, levantadas hasta casi el
-      // techo, del color de su estado.
+      // techo, del color de su estado. La cochera, una losa baja.
       for (const u of unidades) {
         if (u.piso !== piso.numero || u.plantaId !== piso.planta) continue;
+        const cochera = u.tipo === "Cochera";
         const material = new THREE.MeshLambertMaterial({
           color: COLOR_DE_ESTADO[u.estado],
           transparent: true,
@@ -102,7 +108,7 @@ export default function Ventas3D({
         for (const id of u.superficies) {
           const puntos = edificio.superficies[piso.planta]?.[id];
           if (!puntos) continue;
-          const g = extruir(puntos, 0.02, Math.max(0.5, piso.altura * 0.85));
+          const g = extruir(puntos, 0.02, cochera ? ALTO_DE_COCHERA : Math.max(0.5, piso.altura * 0.85));
           descartables.push(g);
           const malla = new THREE.Mesh(g, material);
           malla.userData = { clave: u.clave };
@@ -115,6 +121,11 @@ export default function Ventas3D({
           // de todo, visto desde lo alto, parece del piso de arriba.
           g.computeBoundingBox();
           const b = g.boundingBox!;
+          if (cochera) {
+            const pintada = marcaDeCochera(b, numeroDe(u.rotulo));
+            descartables.push(pintada.geometria, pintada.textura, pintada.material);
+            nivel.add(pintada.malla);
+          }
           const area = (b.max.x - b.min.x) * (b.max.z - b.min.z);
           if (area > mayor) {
             mayor = area;
@@ -125,6 +136,8 @@ export default function Ventas3D({
           const rotulo = rotuloDe(u.rotulo);
           descartables.push(rotulo.textura, rotulo.material);
           rotulo.sprite.position.copy(centro);
+          rotulo.sprite.visible = false;
+          rotulos.set(u.clave, rotulo.sprite);
           nivel.add(rotulo.sprite);
         }
       }
@@ -140,14 +153,29 @@ export default function Ventas3D({
     controles.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
     const pintar = () => render.render(escena, camara);
     controles.addEventListener("change", pintar);
-    // La elegida, fuerte; las demás, más claras para que resalte.
+    // La elegida, fuerte; las demás, más claras para que resalte. La que está
+    // bajo el mouse, un poco más fuerte, y con su nombre.
+    let fija: string | null = null;
+    let encima: string | null = null;
+    const aplicar = () => {
+      for (const [suya, material] of materiales) {
+        material.opacity = fija
+          ? suya === fija
+            ? 0.95
+            : suya === encima
+              ? 0.5
+              : 0.25
+          : suya === encima
+            ? 0.9
+            : 0.7;
+      }
+      for (const [suya, sprite] of rotulos) sprite.visible = suya === fija || suya === encima;
+      pintar();
+    };
     resaltar.current = (clave) => {
       // Una que ya no está (la sacaron del plano) no apaga a las demás.
-      const hay = clave !== null && materiales.has(clave);
-      for (const [suya, material] of materiales) {
-        material.opacity = !hay ? 0.7 : suya === clave ? 0.95 : 0.25;
-      }
-      pintar();
+      fija = clave !== null && materiales.has(clave) ? clave : null;
+      aplicar();
     };
 
     // Encuadre: de frente y un poco de arriba, con todo el edificio adentro.
@@ -192,22 +220,41 @@ export default function Ventas3D({
 
     // Tocar es un clic que no fue un arrastre.
     const rayo = new THREE.Raycaster();
-    let bajo: { x: number; y: number } | null = null;
-    const alBajar = (e: PointerEvent) => {
-      bajo = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
-    };
-    const alSubir = (e: PointerEvent) => {
-      if (!bajo || Math.hypot(e.clientX - bajo.x, e.clientY - bajo.y) > 4) return;
+    const unidadEn = (e: PointerEvent): string | null => {
       const marco = render.domElement.getBoundingClientRect();
       rayo.setFromCamera(
         new THREE.Vector2(((e.clientX - marco.left) / marco.width) * 2 - 1, -((e.clientY - marco.top) / marco.height) * 2 + 1),
         camara
       );
       const toque = rayo.intersectObjects(tocables, false)[0];
-      setElegida(toque ? (toque.object.userData.clave as string) : null);
+      return toque ? (toque.object.userData.clave as string) : null;
+    };
+    let bajo: { x: number; y: number } | null = null;
+    const alBajar = (e: PointerEvent) => {
+      bajo = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const alSubir = (e: PointerEvent) => {
+      if (!bajo || Math.hypot(e.clientX - bajo.x, e.clientY - bajo.y) > 4) return;
+      setElegida(unidadEn(e));
+    };
+    // Pasar el mouse muestra el nombre; girando la vista, no.
+    const alMover = (e: PointerEvent) => {
+      const nueva = e.buttons === 0 ? unidadEn(e) : encima;
+      if (nueva === encima) return;
+      encima = nueva;
+      render.domElement.style.cursor = encima ? "pointer" : "";
+      aplicar();
+    };
+    const alSalir = () => {
+      if (encima === null) return;
+      encima = null;
+      render.domElement.style.cursor = "";
+      aplicar();
     };
     render.domElement.addEventListener("pointerdown", alBajar);
     render.domElement.addEventListener("pointerup", alSubir);
+    render.domElement.addEventListener("pointermove", alMover);
+    render.domElement.addEventListener("pointerleave", alSalir);
 
     return () => {
       vista.current = { posicion: camara.position.clone(), objetivo: controles.target.clone() };
@@ -215,6 +262,8 @@ export default function Ventas3D({
       observador.disconnect();
       render.domElement.removeEventListener("pointerdown", alBajar);
       render.domElement.removeEventListener("pointerup", alSubir);
+      render.domElement.removeEventListener("pointermove", alMover);
+      render.domElement.removeEventListener("pointerleave", alSalir);
       controles.dispose();
       for (const cosa of descartables) cosa.dispose();
       render.dispose();
@@ -327,6 +376,52 @@ function extruir(puntos: number[], desde: number, hasta: number): THREE.BufferGe
   g.rotateX(-Math.PI / 2);
   g.translate(0, desde, 0);
   return g;
+}
+
+/** Lo alto de la losa de una cochera, en metros: se ve que es piso y no un local. */
+const ALTO_DE_COCHERA = 0.12;
+
+/** "PB Cochera 3" → "3". */
+function numeroDe(rotulo: string): string {
+  return /(\d+)\s*$/.exec(rotulo)?.[1] ?? "";
+}
+
+/**
+ * Lo pintado sobre la losa de una cochera, como en un estacionamiento: el
+ * contorno blanco, la P y el número. Acostado sobre la losa, del tamaño de
+ * su caja.
+ */
+function marcaDeCochera(b: THREE.Box3, numero: string) {
+  const ancho = b.max.x - b.min.x;
+  const fondo = b.max.z - b.min.z;
+  const porMetro = 96;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = Math.max(32, Math.round(ancho * porMetro));
+  lienzo.height = Math.max(32, Math.round(fondo * porMetro));
+  const ctx = lienzo.getContext("2d")!;
+  const corto = Math.min(lienzo.width, lienzo.height);
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.lineWidth = corto * 0.05;
+  const margen = corto * 0.08;
+  ctx.strokeRect(margen, margen, lienzo.width - 2 * margen, lienzo.height - 2 * margen);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.round(corto * 0.5)}px system-ui, sans-serif`;
+  ctx.fillText("P", lienzo.width / 2, lienzo.height / 2 - (numero ? corto * 0.16 : 0));
+  if (numero) {
+    ctx.font = `600 ${Math.round(corto * 0.24)}px system-ui, sans-serif`;
+    ctx.fillText(numero, lienzo.width / 2, lienzo.height / 2 + corto * 0.3);
+  }
+  const textura = new THREE.CanvasTexture(lienzo);
+  textura.anisotropy = 4;
+  const material = new THREE.MeshBasicMaterial({ map: textura, transparent: true, depthWrite: false });
+  const geometria = new THREE.PlaneGeometry(ancho, fondo);
+  geometria.rotateX(-Math.PI / 2);
+  const malla = new THREE.Mesh(geometria, material);
+  malla.position.set((b.min.x + b.max.x) / 2, b.max.y + 0.005, (b.min.z + b.max.z) / 2);
+  malla.renderOrder = 2;
+  return { malla, geometria, textura, material };
 }
 
 /** El nombre de una unidad, siempre de frente y del mismo tamaño. */
