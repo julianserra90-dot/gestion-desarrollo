@@ -171,7 +171,7 @@ export async function crearInversor(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/inversores`);
+  redirect(`/obras/${slug}/inversores/${id}`);
 }
 
 export async function actualizarInversor(formData: FormData) {
@@ -204,7 +204,8 @@ export async function actualizarInversor(formData: FormData) {
   if (sinVincular) volver(sinVincular);
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/inversores`);
+  // A la ficha, que muestra cómo quedó la cuenta (pedido del usuario, 15/12/2026).
+  redirect(`/obras/${slug}/inversores/${inversorId}`);
 }
 
 export async function eliminarInversor(formData: FormData) {

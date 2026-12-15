@@ -5135,3 +5135,22 @@ comprador elige su ficha y suma en su cuenta); faltaba el otro.
 - **Ficha**: botón "Registrar cobro" en su Cuenta corriente, al mismo lugar.
 - Probado con la ficha de Julián Serra en Andonaegui (36 cuotas de
   $ 5.000.000 con CAC desde dic. 2026), sin guardar ningún ingreso.
+
+## Ficha de inversor o comprador: para leer, y Editar aparte (15/12/2026)
+
+Pedido del usuario: "cuando ingreso a la ficha esta información ya debería
+estar cargada, salvo que quiera editar el plan de pago; mostraría
+directamente la cuenta corriente, saldo pendiente de pago, cuotas".
+
+- **`inversores/[inversorId]`** (nueva) es la ficha: tipo, nombre,
+  observaciones y "Editar ficha"; la cuenta corriente con "Registrar cobro";
+  sus unidades y sus cobros (con "Registrar cobro" también). Sin plan de
+  pago: comprometido, cobrado, saldo pendiente y "Cargar plan".
+- **`inversores/[inversorId]/editar`** queda sólo con el formulario y "Dar de
+  baja". Guardar (crear o editar) vuelve a la ficha; los errores, al
+  formulario.
+- Todos los enlaces a una ficha (lista, Ingresos, Unidades, 3D) van a la
+  ficha y no al formulario.
+- Cuenta corriente: suma "Saldo pendiente" por moneda, y la tabla muestra
+  hasta la próxima cuota y dos más; el resto, plegado en "Ver las N
+  restantes", con las mismas columnas (`tableLayout: fixed`).

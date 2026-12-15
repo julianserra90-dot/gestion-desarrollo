@@ -135,7 +135,7 @@ export default async function InversoresPage({ params }: { params: Promise<{ obr
               {filas.map(({ inv, cuenta, unidades: suyas, vencidoArs, vencidoUsd, saldoArs, saldoUsd }) => (
                 <tr key={inv.id}>
                   <td style={ui.td}>
-                    <Link href={`/obras/${obra.slug}/inversores/${inv.id}/editar`} style={nombre}>
+                    <Link href={`/obras/${obra.slug}/inversores/${inv.id}`} style={nombre}>
                       {inv.nombreCompleto}
                     </Link>
                     <div style={apagado}>{inv.tipo}</div>

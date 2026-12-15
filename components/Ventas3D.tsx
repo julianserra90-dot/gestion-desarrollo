@@ -315,7 +315,7 @@ export default function Ventas3D({
             <p style={{ ...ui.label, marginTop: "18px" }}>Comprador</p>
             {unidad.comprador ? (
               <>
-                <Link href={`/obras/${obraSlug}/inversores/${unidad.comprador.id}/editar`} style={enlaceFuerte}>
+                <Link href={`/obras/${obraSlug}/inversores/${unidad.comprador.id}`} style={enlaceFuerte}>
                   {unidad.comprador.nombre} →
                 </Link>
                 <dl style={lista}>

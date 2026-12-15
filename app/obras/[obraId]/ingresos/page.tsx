@@ -109,7 +109,7 @@ export default async function IngresosPage({
       // Sólo un inversor con ficha tiene adónde ir; una empresa o un aportante
       // viejo (texto suelto) no tienen página propia.
       quienHref: i.inversor_id
-        ? `/obras/${obra.slug}/inversores/${i.inversor_id}/editar`
+        ? `/obras/${obra.slug}/inversores/${i.inversor_id}`
         : null,
       // Un aporte en dólares queda en dólares; uno en pesos, en pesos.
       ars: i.moneda === "USD" ? 0 : Number(i.monto),
@@ -209,7 +209,7 @@ export default async function IngresosPage({
                   return (
                     <tr key={`${inversorId}-${cuota.tramo}-${cuota.numero}`}>
                       <td style={ui.td}>
-                        <Link href={`/obras/${obra.slug}/inversores/${inversorId}/editar`} style={nombreFicha}>
+                        <Link href={`/obras/${obra.slug}/inversores/${inversorId}`} style={nombreFicha}>
                           {nombre}
                         </Link>
                         <div style={apagado}>{tipo}</div>
