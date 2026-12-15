@@ -200,6 +200,19 @@ export type DatosDeUnidad = {
   observaciones: string;
 };
 
+/**
+ * Una unidad para marcar en la ficha de un inversor o comprador (pedido del
+ * usuario, 14/12/2026: elegir ahí mismo qué unidades son suyas).
+ */
+export type UnidadParaElegir = {
+  clave: string;
+  rotulo: string;
+  venta: number;
+  precio: number | null;
+  /** Ya es suya. */
+  suya: boolean;
+};
+
 /** El precio que sale solo: los m² de venta por el valor del m² de la obra. */
 export function precioCalculado(medida: MedidaDeUnidad | null, valorM2Usd: number | null): number | null {
   if (!medida || !valorM2Usd) return null;

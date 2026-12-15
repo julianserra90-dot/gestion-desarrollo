@@ -4,6 +4,7 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { getObraPorSlug } from "@/lib/obras";
+import { getUnidadesDeLaObra, unidadesParaElegir } from "@/lib/unidades-de-la-obra";
 import { crearInversor } from "../actions";
 
 export default async function NuevoInversorPage({
@@ -21,6 +22,12 @@ export default async function NuevoInversorPage({
     return <AppShell>Obra no encontrada</AppShell>;
   }
 
+  const unidades = unidadesParaElegir(
+    await getUnidadesDeLaObra(obra),
+    null,
+    obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd)
+  );
+
   return (
     <AppShell
       sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="inversores" />}
@@ -29,7 +36,7 @@ export default async function NuevoInversorPage({
 
       <section style={ui.sectionHeader}>
         <p style={ui.eyebrow}>{obra.nombre}</p>
-        <h2 style={ui.pageTitle}>Nuevo inversor</h2>
+        <h2 style={ui.pageTitle}>Nuevo inversor o comprador</h2>
       </section>
 
       <InversorForm
@@ -38,6 +45,7 @@ export default async function NuevoInversorPage({
         slug={obra.slug}
         error={error}
         aportado={{ ars: 0, usd: 0 }}
+        unidades={unidades}
       />
     </AppShell>
   );

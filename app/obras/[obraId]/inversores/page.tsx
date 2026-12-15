@@ -50,7 +50,7 @@ export default async function InversoresPage({
 
       <section style={ui.sectionHeader}>
         <p style={ui.eyebrow}>Control de obra</p>
-        <h2 style={ui.pageTitle}>Inversores</h2>
+        <h2 style={ui.pageTitle}>Inversores y compradores</h2>
       </section>
 
       {/* Las mismas cuatro tarjetas que en Ingresos y por la misma razón: son
@@ -93,7 +93,7 @@ export default async function InversoresPage({
         <h3 style={ui.sectionTitle}>Agenda</h3>
 
         <Link href={`/obras/${obra.slug}/inversores/nuevo`} style={ui.button}>
-          Nuevo inversor
+          Nuevo inversor o comprador
         </Link>
       </div>
 

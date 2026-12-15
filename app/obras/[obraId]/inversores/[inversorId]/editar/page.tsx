@@ -8,7 +8,7 @@ import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getInversor } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
-import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
+import { getUnidadesDeLaObra, unidadesParaElegir } from "@/lib/unidades-de-la-obra";
 import { COLOR_DE_ESTADO, pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
 import { actualizarInversor, eliminarInversor } from "../../actions";
 
@@ -92,6 +92,7 @@ export default async function EditarInversorPage({
           observaciones: inversor.observaciones,
         }}
         aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
+        unidades={unidadesParaElegir(unidades, inversor.id, valorM2)}
         textoBoton="Guardar cambios"
       />
 

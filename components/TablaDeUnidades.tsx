@@ -27,7 +27,14 @@ export type FilaDeLaTabla = {
   datos: Datos;
 };
 
-type Comprador = { id: string; nombre: string; aportadoUsd: number; restaUsd: number; sinCompromiso: boolean };
+type Comprador = {
+  id: string;
+  nombre: string;
+  tipo: string;
+  aportadoUsd: number;
+  restaUsd: number;
+  sinCompromiso: boolean;
+};
 
 /**
  * La tabla de las unidades: lo que mide cada una sale del plano y no se
@@ -165,11 +172,20 @@ export default function TablaDeUnidades({
             style={{ ...campo, maxWidth: "190px" }}
           >
             <option value="">—</option>
-            {compradores.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
+            {["Comprador", "Inversor"].map((tipo) => {
+              const deEste = compradores.filter((c) => (tipo === "Comprador" ? c.tipo === tipo : c.tipo !== "Comprador"));
+              return (
+                deEste.length > 0 && (
+                  <optgroup key={tipo} label={tipo === "Comprador" ? "Compradores" : "Inversores"}>
+                    {deEste.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              );
+            })}
           </select>
         </td>
         <td style={ui.tdRight}>

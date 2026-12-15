@@ -129,6 +129,7 @@ export default async function UnidadesPage({
         compradores={compradores.map((c) => ({
           id: c.id,
           nombre: c.nombreCompleto,
+          tipo: c.tipo,
           aportadoUsd: c.aportadoUsd,
           restaUsd: c.restaUsd,
           sinCompromiso: c.sinCompromiso,

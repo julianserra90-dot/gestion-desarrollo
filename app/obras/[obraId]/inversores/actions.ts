@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { TIPOS } from "@/lib/inversores";
+import { getObraPorSlug } from "@/lib/obras";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
+import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
+import { guardarUnidad } from "../unidades/actions";
 
 /**
  * Alta, corrección y baja de una ficha de la agenda.
@@ -60,6 +63,36 @@ function traducirError(mensaje: string, nombre: string) {
     : mensaje;
 }
 
+/**
+ * Las unidades marcadas en la ficha pasan a ser suyas, y las que se
+ * desmarcaron dejan de serlo (pedido del usuario, 14/12/2026: elegir la
+ * unidad desde la ficha). Como en la tabla de Unidades, una disponible que
+ * gana dueño queda vendida; una vendida que lo pierde vuelve a disponible.
+ * Devuelve el error, o null.
+ */
+async function vincularUnidades(formData: FormData, slug: string, inversorId: string) {
+  // Sin la lista en el formulario no se toca nada: no es "ninguna".
+  if (formData.get("con_unidades") !== "1") return null;
+  const marcadas = new Set(formData.getAll("unidades").map(String));
+  const obra = await getObraPorSlug(slug);
+  if (!obra) return null;
+  const { enElPlano } = await getUnidadesDeLaObra(obra);
+
+  for (const f of enElPlano) {
+    const eraSuya = f.datos.compradorId === inversorId;
+    const esSuya = marcadas.has(f.clave);
+    if (eraSuya === esSuya) continue;
+    const rotulo = f.delPlano?.rotulo ?? f.datos.nombre;
+    if (esSuya && f.datos.compradorId) return `${rotulo} ya es de otra ficha.`;
+    const datos = esSuya
+      ? { ...f.datos, compradorId: inversorId, estado: f.datos.estado === "Disponible" ? ("Vendida" as const) : f.datos.estado }
+      : { ...f.datos, compradorId: null, estado: f.datos.estado === "Vendida" ? ("Disponible" as const) : f.datos.estado };
+    const r = await guardarUnidad(obra.id, datos);
+    if (r.error) return `${rotulo}: ${r.error}`;
+  }
+  return null;
+}
+
 export async function crearInversor(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const obraId = String(formData.get("obra_id") ?? "");
@@ -75,11 +108,20 @@ export async function crearInversor(formData: FormData) {
 
   const supabase = await createClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("inversores")
-    .insert({ obra_id: obraId, ...aFila(campos) });
+    .insert({ obra_id: obraId, ...aFila(campos) })
+    .select("id");
 
   if (error) volver(traducirError(error.message, campos.nombre));
+  if (noTocoNada(data)) volver(sinPermisoPara("cargar fichas"));
+
+  // La ficha ya existe: si una unidad no se pudo vincular, se avisa en ella.
+  const id = data![0].id;
+  const sinVincular = await vincularUnidades(formData, slug, id);
+  if (sinVincular) {
+    redirect(`/obras/${slug}/inversores/${id}/editar?error=${encodeURIComponent(sinVincular)}`);
+  }
 
   revalidatePath("/", "layout");
   redirect(`/obras/${slug}/inversores`);
@@ -108,6 +150,9 @@ export async function actualizarInversor(formData: FormData) {
 
   if (error) volver(traducirError(error.message, campos.nombre));
   if (noTocoNada(data)) volver(sinPermisoPara("modificar esta ficha"));
+
+  const sinVincular = await vincularUnidades(formData, slug, inversorId);
+  if (sinVincular) volver(sinVincular);
 
   revalidatePath("/", "layout");
   redirect(`/obras/${slug}/inversores`);

@@ -4,7 +4,8 @@ import Link from "next/link";
 import InputMonto from "@/components/InputMonto";
 import { useState } from "react";
 import * as ui from "@/components/ui";
-import { formatMoney, formatUSD } from "@/lib/format";
+import { formatM2, formatMoney, formatUSD } from "@/lib/format";
+import type { UnidadParaElegir } from "@/lib/unidades-funcionales";
 
 const TIPOS = ["Inversor", "Comprador"];
 
@@ -25,6 +26,7 @@ export default function InversorForm({
   error,
   inversor,
   aportado,
+  unidades = [],
   textoBoton = "Guardar ficha",
 }: {
   action: (formData: FormData) => void;
@@ -35,8 +37,14 @@ export default function InversorForm({
   inversor?: InversorExistente;
   /** Lo que ya puso, para mostrar en el acto cuánto le quedaría faltando. */
   aportado: { ars: number; usd: number };
+  /** Las que se le pueden marcar: las libres y las que ya son suyas. */
+  unidades?: UnidadParaElegir[];
   textoBoton?: string;
 }) {
+  const [elegidas, setElegidas] = useState(() => new Set(unidades.filter((u) => u.suya).map((u) => u.clave)));
+  // Sin un monto en dólares cargado, el compromiso es lo que valen sus
+  // unidades: se va sumando al marcarlas, hasta que se escriba otro.
+  const [usdSolo, setUsdSolo] = useState(!inversor || inversor.comprometido_usd === 0);
   const [tipo, setTipo] = useState(inversor?.tipo ?? "Inversor");
   const [ars, setArs] = useState(
     inversor ? String(inversor.comprometido_ars) : ""
@@ -44,6 +52,17 @@ export default function InversorForm({
   const [usd, setUsd] = useState(
     inversor ? String(inversor.comprometido_usd) : ""
   );
+
+  const marcar = (clave: string) => {
+    const nuevas = new Set(elegidas);
+    if (nuevas.has(clave)) nuevas.delete(clave);
+    else nuevas.add(clave);
+    setElegidas(nuevas);
+    if (usdSolo) {
+      const total = unidades.filter((u) => nuevas.has(u.clave)).reduce((t, u) => t + (u.precio ?? 0), 0);
+      setUsd(total > 0 ? String(Math.round(total * 100) / 100) : "");
+    }
+  };
 
   const comprometidoArs = Number(ars) || 0;
   const comprometidoUsd = Number(usd) || 0;
@@ -110,6 +129,37 @@ export default function InversorForm({
               />
             </label>
 
+            {unidades.length > 0 && (
+              <div style={fieldAncho}>
+                <span style={labelCampo}>
+                  Unidades <span style={opcional}>opcional</span>
+                </span>
+                {/* Va siempre, aunque no se marque ninguna: dice que la lista
+                    se mostró, y que desmarcar todas es sacárselas. */}
+                <input type="hidden" name="con_unidades" value="1" />
+                {[...elegidas].map((clave) => (
+                  <input key={clave} type="hidden" name="unidades" value={clave} />
+                ))}
+                <div style={listaDeUnidades}>
+                  {unidades.map((u) => {
+                    const marcada = elegidas.has(u.clave);
+                    return (
+                      <button
+                        key={u.clave}
+                        type="button"
+                        aria-pressed={marcada}
+                        onClick={() => marcar(u.clave)}
+                        style={marcada ? unidadMarcada : unidadLibre}
+                      >
+                        <strong>{u.rotulo}</strong>
+                        <span style={{ opacity: 0.7 }}>{formatM2(u.venta)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Los dos montos y no uno con su moneda: se puede firmar por las
                 dos cosas a la vez, y cada lado se sigue por su cuenta. */}
             <label style={field}>
@@ -131,7 +181,10 @@ export default function InversorForm({
               <InputMonto
                 name="comprometido_usd"
                 value={usd}
-                onChange={setUsd}
+                onChange={(v) => {
+                  setUsd(v);
+                  setUsdSolo(false);
+                }}
                 style={ui.input}
               />
               <span style={ayudaCampo}>
@@ -243,6 +296,33 @@ const field = {
 const fieldAncho = {
   ...field,
   gridColumn: "1 / -1",
+};
+
+const listaDeUnidades = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+  gap: "8px",
+};
+
+const unidadLibre = {
+  display: "grid",
+  gap: "2px",
+  textAlign: "left" as const,
+  padding: "10px 12px",
+  border: "1px solid #dddddd",
+  borderRadius: "8px",
+  background: "#ffffff",
+  color: "#111111",
+  fontSize: "14px",
+  fontFamily: "inherit",
+  cursor: "pointer",
+};
+
+const unidadMarcada = {
+  ...unidadLibre,
+  border: "1px solid #111111",
+  background: "#111111",
+  color: "#ffffff",
 };
 
 const labelCampo = {

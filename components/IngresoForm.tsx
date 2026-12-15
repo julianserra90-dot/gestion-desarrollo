@@ -278,7 +278,7 @@ export default function IngresoForm({
                         href={`/obras/${slug}/inversores/nuevo`}
                         style={enlaceChico}
                       >
-                        Cargalo en Inversores
+                        Cargalo en Inversores y compradores
                       </Link>{" "}
                       y volvé.
                     </>

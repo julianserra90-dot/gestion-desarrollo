@@ -95,7 +95,7 @@ function validar(campos: ReturnType<typeof leerFormulario>) {
     return "Elegí qué empresa socia pone la plata.";
   }
   if (!campos.esDeSocia && !campos.inversorId) {
-    return `Elegí qué ${campos.origen === "Inversor" ? "inversor" : "comprador"} aporta. Si no está en la lista, cargalo primero en Inversores.`;
+    return `Elegí qué ${campos.origen === "Inversor" ? "inversor" : "comprador"} aporta. Si no está en la lista, cargalo primero en Inversores y compradores.`;
   }
 
   return null;

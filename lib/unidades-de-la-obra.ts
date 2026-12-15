@@ -9,6 +9,7 @@ import { conSusTipos } from "@/lib/tipos-de-muro";
 import {
   claveDe,
   ESTADOS_DE_UNIDAD,
+  precioCalculado,
   TIPOS_DE_UNIDAD,
   tipoPorNombre,
   unidadesDelPlano,
@@ -16,6 +17,7 @@ import {
   type EstadoDeUnidad,
   type TipoDeUnidad,
   type UnidadDelPlano,
+  type UnidadParaElegir,
 } from "@/lib/unidades-funcionales";
 
 /** Una fila de la pantalla: la unidad del plano con lo cargado de ella. */
@@ -107,10 +109,38 @@ export async function getUnidadesDeLaObra(obra: {
   return {
     enElPlano,
     fueraDelPlano,
-    compradores: compradores.filter((c) => c.tipo === "Comprador"),
+    // Inversores también: a uno se le puede pagar con una unidad.
+    compradores,
     pisos,
     plantas,
   };
+}
+
+/**
+ * Las unidades que se pueden marcar en una ficha: las libres y las que ya son
+ * suyas. Las de otro no aparecen, para no sacárselas sin querer.
+ */
+export function unidadesParaElegir(
+  unidades: Awaited<ReturnType<typeof getUnidadesDeLaObra>>,
+  inversorId: string | null,
+  valorM2: number | null
+): UnidadParaElegir[] {
+  return unidades.enElPlano.flatMap((f) => {
+    const u = f.delPlano;
+    if (!u) return [];
+    const suya = inversorId !== null && f.datos.compradorId === inversorId;
+    const libre = f.datos.compradorId === null && f.datos.estado !== "No a la venta";
+    if (!suya && !libre) return [];
+    return [
+      {
+        clave: f.clave,
+        rotulo: u.rotulo,
+        venta: u.medida.venta,
+        precio: f.datos.precioUsd ?? precioCalculado(u.medida, valorM2),
+        suya,
+      },
+    ];
+  });
 }
 
 /** Una huella en metros, como la del 3D: x0, y0, x1, y1… */

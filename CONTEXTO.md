@@ -4928,3 +4928,30 @@ venta de las plantas; lo que el plano no sabe se carga en una tabla.
   3.º A. Sin probar con datos guardados: Andonaegui no tiene superficies con
   unidad, así que "Sus unidades" y el comprador en la ficha del 3D esperan a
   la primera venta cargada.
+
+## Inversores y compradores: la ficha elige sus unidades (14/12/2026)
+
+Pedido del usuario: el menú "debería ser inversor y comprador", y desde la
+ficha elegir directamente la unidad.
+
+- El menú, el título y el botón dicen "Inversores y compradores" / "Nuevo
+  inversor o comprador" (la ruta sigue siendo `/inversores`). Los avisos de
+  Ingresos que mandaban a "Inversores" también.
+- En el alta y en la ficha, debajo del nombre, "Unidades": las del plano que
+  están libres o ya son suyas, como botones para marcar (rótulo y m² de
+  venta). Las de otro no aparecen; las "No a la venta", tampoco.
+  `unidadesParaElegir` (en `lib/unidades-de-la-obra.ts`) arma la lista.
+- Si la ficha no tiene un monto en dólares, marcar unidades lo va
+  completando con la suma de sus precios (el cargado o el de m² × valor).
+  Escribir el monto corta eso.
+- Al guardar, `vincularUnidades` (en las acciones de inversores) usa
+  `guardarUnidad`: la marcada pasa a tener ese dueño (disponible → vendida)
+  y la desmarcada lo pierde (vendida → disponible; reservada queda). Sólo
+  se toca si el formulario trajo la lista (`con_unidades`). En el alta, si
+  una no se pudo vincular, se abre la ficha ya creada con el error.
+- Inversores también pueden tener unidades (un canje): Unidades ya no filtra
+  sólo compradores, y el desplegable de su tabla los separa en
+  "Compradores" e "Inversores".
+- Probado sin guardar: el alta muestra las cuatro "Unidad A" con 48,04 m²,
+  marcar dos completa US$ 220.982 y manda sus claves. El guardado no se
+  probó con datos: no se cargan fichas de prueba en la base.
