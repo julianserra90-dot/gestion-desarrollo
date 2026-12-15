@@ -7,7 +7,7 @@ import {
   type MedidasDeSuperficies,
   type PorcentajesDeVenta,
 } from "@/lib/planta-superficies";
-import { getPlantas } from "@/lib/plantas";
+import { getPisos, getPlantas } from "@/lib/plantas";
 import { createClient } from "@/lib/supabase/server";
 
 /** Lo que dan las superficies marcadas en una planta, ya por sus pisos iguales. */
@@ -23,7 +23,7 @@ export type SuperficiesDePlanta = {
  * sin escala no mide: queda afuera, aunque tenga contornos.
  */
 export async function medirSuperficiesDeLaObra(obraId: string, porcentajes: PorcentajesDeVenta) {
-  const plantas = await getPlantas(obraId);
+  const [plantas, pisos] = await Promise.all([getPlantas(obraId), getPisos(obraId)]);
   const porPlanta: SuperficiesDePlanta[] = plantas.flatMap((p) => {
     const mpp = metrosPorPixel(p.escala);
     if (mpp === null || p.dibujo.superficies.length === 0) return [];
@@ -36,7 +36,14 @@ export async function medirSuperficiesDeLaObra(obraId: string, porcentajes: Porc
       },
     ];
   });
-  return { porPlanta, total: sumarMedidas(porPlanta.map((p) => p.medidas)) };
+  // Las plantas que son el edificio: las que usa algún piso, o todas si los
+  // pisos no se definieron. Las que de éstas no miden, faltan marcar.
+  const conPisos = new Set(pisos.map((p) => p.plantaId).filter(Boolean));
+  const delEdificio = conPisos.size > 0 ? plantas.filter((p) => conPisos.has(p.id)) : plantas;
+  const faltan = delEdificio
+    .filter((p) => !porPlanta.some((m) => m.id === p.id))
+    .map((p) => ({ id: p.id, nombre: p.nombre }));
+  return { porPlanta, total: sumarMedidas(porPlanta.map((p) => p.medidas)), faltan };
 }
 
 /**
@@ -45,8 +52,8 @@ export async function medirSuperficiesDeLaObra(obraId: string, porcentajes: Porc
  * (sus contornos, sus pisos iguales), la definición de pisos, borrar una
  * planta y los porcentajes de la obra.
  *
- * Sin ninguna superficie marcada quedan en null: vuelven a valer las que se
- * cargaron a mano, que nunca se pisan.
+ * Sin superficies marcadas, o con alguna planta del edificio sin marcar,
+ * quedan en null: vuelven a valer las cargadas a mano, que nunca se pisan.
  */
 export async function recalcularSuperficiesDeLasPlantas(obraId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -58,8 +65,11 @@ export async function recalcularSuperficiesDeLasPlantas(obraId: string): Promise
   if (alLeer) return { error: alLeer.message };
   if (!obra) return { error: "Obra no encontrada." };
 
-  const { porPlanta, total } = await medirSuperficiesDeLaObra(obraId, porcentajesDeLaObra(obra));
-  const hay = porPlanta.length > 0;
+  const { porPlanta, total, faltan } = await medirSuperficiesDeLaObra(obraId, porcentajesDeLaObra(obra));
+  // Sólo con el edificio entero marcado (pedido del usuario, 14/12/2026: con
+  // la planta tipo marcada y la baja no, la obra pasaba a medir la mitad y el
+  // beneficio daba negativo). Hasta entonces valen las cargadas a mano.
+  const hay = porPlanta.length > 0 && faltan.length === 0;
   const redondo = (n: number) => Math.round(n * 100) / 100;
 
   const { error } = await supabase

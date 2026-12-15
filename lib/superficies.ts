@@ -8,10 +8,10 @@
  * unidades. Un depto vende 35 m² y se construye 36. Con estas dos —más la
  * superficie del lote— salen la incidencia y los valores por m².
  *
- * Cada una sale de las plantas si hay superficies marcadas en ellas
- * (`lib/planta-superficies.ts`), y si no, de lo cargado a mano en la obra.
- * Las de las plantas mandan: la de a mano queda guardada, sin pisarse, y
- * vuelve si se borra todo lo marcado.
+ * Cada una sale de las plantas si todas las del edificio tienen superficies
+ * marcadas (`lib/planta-superficies.ts`), y si no, de lo cargado a mano en la
+ * obra. Las de las plantas mandan: la de a mano queda guardada, sin pisarse, y
+ * vuelve si falta marcar alguna planta o se borra todo lo marcado.
  */
 
 /** Los campos de superficie tal como vienen de la obra. */

@@ -76,3 +76,119 @@ export function calcularBeneficio({
     margen: Math.round((beneficioUsd / ventaUsd) * 100),
   };
 }
+
+// ---- Con lo que va pasando --------------------------------------------------
+// Pedido del usuario (14/12/2026): "es fundamental que todo funcione como una
+// unidad". Además del plan, la cuenta con lo que ya se sabe: la venta sale de
+// las unidades y de lo pactado en las fichas de sus compradores, y el costo de
+// obra, de lo gastado llevado al 100 % según el avance.
+
+/** Lo mínimo de una unidad para la cuenta. */
+export type UnidadParaVenta = {
+  estado: string;
+  compradorId: string | null;
+  /** Su precio de lista: el cargado, o sus m² por el valor del m². */
+  precio: number | null;
+};
+
+/** Lo mínimo de una ficha para la cuenta. */
+export type FichaParaVenta = {
+  id: string;
+  comprometidoUsd: number;
+  comprometidoArs: number;
+  aportadoUsd: number;
+  aportadoArs: number;
+};
+
+export type VentaDeUnidades = {
+  /** Lo pactado en dólares con quienes ya tienen unidad. */
+  vendidoUsd: number;
+  /** Lo pactado en pesos con ellos, a valores de la firma. */
+  vendidoArs: number;
+  /** Esos pesos al dólar de hoy. Null sin cotización. */
+  vendidoArsEnUsd: number | null;
+  /** Las que no tienen dueño, a su precio de lista. */
+  porVenderUsd: number;
+  /** Venta total en dólares: lo pactado más lo que falta vender. */
+  totalUsd: number;
+  cobradoUsd: number;
+  cobradoArs: number;
+  conDueno: number;
+  libres: number;
+  noALaVenta: number;
+  /** Libres sin precio: ni cargado ni valor del m² en la obra. */
+  sinPrecio: number;
+};
+
+/**
+ * La venta según las unidades. Una unidad con dueño vale lo que firmó su
+ * ficha (si firmó por algo; si no, su precio de lista), y cada ficha se
+ * cuenta una vez aunque tenga varias unidades. Las libres, a lista; las que
+ * no se venden, nada. Los pesos pactados se pasan al dólar de hoy sólo para
+ * sumar: en la ficha siguen siendo pesos.
+ */
+export function ventaDeUnidades(
+  unidades: UnidadParaVenta[],
+  fichas: FichaParaVenta[],
+  dolarHoy: number | null
+): VentaDeUnidades {
+  const conDueno = unidades.filter((u) => u.compradorId !== null);
+  const libres = unidades.filter((u) => u.compradorId === null && u.estado !== "No a la venta");
+  const ids = [...new Set(conDueno.map((u) => u.compradorId as string))];
+
+  let vendidoUsd = 0;
+  let vendidoArs = 0;
+  let cobradoUsd = 0;
+  let cobradoArs = 0;
+  for (const id of ids) {
+    const ficha = fichas.find((f) => f.id === id);
+    const suyas = conDueno.filter((u) => u.compradorId === id);
+    if (ficha && (ficha.comprometidoUsd > 0 || ficha.comprometidoArs > 0)) {
+      vendidoUsd += ficha.comprometidoUsd;
+      vendidoArs += ficha.comprometidoArs;
+    } else {
+      vendidoUsd += suyas.reduce((t, u) => t + (u.precio ?? 0), 0);
+    }
+    cobradoUsd += ficha?.aportadoUsd ?? 0;
+    cobradoArs += ficha?.aportadoArs ?? 0;
+  }
+
+  const vendidoArsEnUsd = vendidoArs === 0 ? 0 : dolarHoy ? vendidoArs / dolarHoy : null;
+  const porVenderUsd = libres.reduce((t, u) => t + (u.precio ?? 0), 0);
+
+  return {
+    vendidoUsd,
+    vendidoArs,
+    vendidoArsEnUsd,
+    porVenderUsd,
+    totalUsd: vendidoUsd + (vendidoArsEnUsd ?? 0) + porVenderUsd,
+    cobradoUsd,
+    cobradoArs,
+    conDueno: conDueno.length,
+    libres: libres.length,
+    noALaVenta: unidades.filter((u) => u.compradorId === null && u.estado === "No a la venta").length,
+    sinPrecio: libres.filter((u) => u.precio === null).length,
+  };
+}
+
+export type CostoDeObraReal = {
+  /** Lo que va a salir la obra si sigue a este ritmo. Null sin avance. */
+  proyectadoUsd: number | null;
+  gastadoUsd: number;
+  aprobadoUsd: number | null;
+  avance: number;
+};
+
+/**
+ * Lo que sale la obra con lo que va pasando: lo gastado llevado al 100 %
+ * según el avance, como el valor del m² proyectado de Estado. Sin avance no
+ * hay ritmo, y queda en null: la cuenta usa el objetivo y lo dice.
+ */
+export function costoDeObraReal(gastadoUsd: number, aprobadoUsd: number | null, avance: number): CostoDeObraReal {
+  return {
+    proyectadoUsd: avance > 0 && gastadoUsd > 0 ? gastadoUsd / (avance / 100) : null,
+    gastadoUsd,
+    aprobadoUsd,
+    avance,
+  };
+}

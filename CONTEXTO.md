@@ -4992,3 +4992,35 @@ ajuste CAC; pueden ser cuotas… debería tener cierta flexibilidad la carga".
   se probó: falta la tabla.
 - Pendiente posible: que cada aporte se impute a una cuota; hoy se compara
   lo vencido contra el total que puso en esa moneda.
+
+## Beneficio vinculado con todo (14/12/2026)
+
+Pedido del usuario: "¿la ficha beneficio está vinculada con todo el resto? Es
+fundamental que todo funcione como una unidad". No lo estaba: tomaba las
+superficies y el terreno, pero no las unidades, las fichas, los gastos ni lo
+cobrado. Y con la planta tipo marcada y la baja no, la obra pasaba a medir la
+mitad (192 m² de venta en vez de 378) y el beneficio daba negativo.
+
+- **Superficies**: las del plano mandan sólo con **todo el edificio
+  marcado** (las plantas que usa algún piso, o todas sin pisos).
+  `medirSuperficiesDeLaObra` devuelve `faltan`, y
+  `recalcularSuperficiesDeLasPlantas` deja en null las de las plantas hasta
+  que no falte ninguna: valen las cargadas a mano. Lo guardado en la obra se
+  rehace la próxima vez que se guarda una planta, los pisos o la obra.
+- **`lib/beneficio-de-la-obra.ts`** junta todo: superficies, Lote, totales
+  en dólares de Gastos, avance, Unidades con sus fichas y el dólar de hoy.
+- **Dos columnas, Plan y Hoy**:
+  - Plan: como antes (valor de venta y objetivo por m² de la obra).
+  - Hoy, venta (`ventaDeUnidades` en `lib/beneficio.ts`): con dueño, lo que
+    firmó su ficha (cada ficha una vez; si no firmó por nada, el precio de
+    lista de sus unidades); libres, a lista; "No a la venta", nada. Los pesos
+    pactados suman al dólar de hoy. Con plantas sin marcar, los m² que faltan
+    para la superficie de venta entran al valor del plan, y se dice.
+  - Hoy, costo de obra (`costoDeObraReal`): lo gastado llevado al 100 %
+    según el avance, como el proyectado de Estado. Sin avance, el plan.
+  - Terreno: Lote, igual en las dos.
+- Arriba, aviso con enlace a las plantas sin superficies marcadas. Cada fila
+  lleva a su pantalla (Unidades, Estado, Lote). Abajo, "Ventas": pactado,
+  por vender, cobrado y falta cobrar (este lleva a Inversores y compradores).
+- Probado en Andonaegui: Plan US$ 133.400 (15 %) con los m² a mano; Hoy US$
+  133.399 con 4 unidades a lista más 185,84 m² sin marcar al valor del plan.
