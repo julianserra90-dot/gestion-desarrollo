@@ -43,6 +43,10 @@ const TRAZOS = {
   cajon: "M3 5h18M3 5v8h11V5",
   // El cajón dado vuelta: el piso abajo y la banquina que sube de él.
   banquina: "M3 19h18M5 19v-5h11v5",
+  // Una baranda: el pasamanos, el piso y los barrotes.
+  herreria: "M3 8h18M3 20h18M6 8v12M10 8v12M14 8v12M18 8v12",
+  // Dos flechas encontradas: dar vuelta hacia dónde abre.
+  invertir: "M8 4v16M8 4L5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3",
   // La tapa de un toma: el rectángulo y sus dos patas.
   boca: "M8 3h8v18H8zM11 9v3M13 9v3M10.5 16h3",
   // El centro de techo, como en los planos: un círculo con una cruz.

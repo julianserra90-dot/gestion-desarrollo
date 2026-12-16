@@ -5447,3 +5447,13 @@ El usuario lo pidió así: "toma el valor según los m² pero los valores de las
 ## Costo de obra proyectado: lo gastado + lo que falta al plan (15/12/2026)
 
 `proyectarCosto` (lib/beneficio.ts) = gastado + costo del plan × (1 − avance). Antes era gastado ÷ avance, y con 3 % de avance en 3 De Febrero daba una obra de US$ 2,5 millones y un beneficio de −914 %. Lo usan el Beneficio (`costoDeObraReal`, ahora recibe el costo del plan) y el m² proyectado de Estado (`calcularValorM2`, con el objetivo × superficie). Sin plan u objetivo queda la regla de tres de antes.
+
+## Herramienta Herrería en el editor de plantas (16/12/2026)
+
+Pedido del usuario: una herramienta Herrería con barandas (se define la altura) sobre las que se montan puertas y portones. Elegido: sólo "Baranda abierta" como tramo; módulos "Puerta de abrir" y "Portón de 2 hojas"; cómputo **global por tipo** (el plano cuenta cuántas hay); se traza como **línea libre**.
+
+- Modelo: `lib/planta-herreria.ts` → `Dibujo.herreria = { tipos, tramos, modulos }` (en el JSON de la planta, sin migración). Tipos B1 / PH1 / PT1 con alto, ancho (módulos) y tarea. Tramo = segmento a→b (se encadenan como muros); módulo = en su tramo a una fracción `t`, con `lado` y `mano`.
+- 2D (`EditorPlanta`): herramienta "herreria" en Dibujar; en el panel "Qué es" elige Baranda/Puerta/Portón y el tipo (o "Nuevo tipo…"). Selección `tipo: "herreria" | "modulo"`; capa de vista "herreria".
+- 3D (`lib/planta-3d.ts`): postes cada ~1,20 m, pasamanos y zócalo; hojas cerradas. Clase de sólido "herreria", una ficha por tipo (`herreria:<tipoId>`).
+- Cómputo (`delPlano`): un renglón por tipo con tarea; gl o u = cuántas (barandas por corrida), ml = metros, m² = paño. `esGlobal` cuenta "gl".
+- Pendiente: solapa Documentación (PDF de detalle por tipo, visible en 2D y 3D). El 3D no se probó en pantalla porque requería guardar una planta real.

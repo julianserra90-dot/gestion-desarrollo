@@ -2502,6 +2502,7 @@ const OPCIONES: { clave: CapaDeVista; nombre: string; madre?: CapaDeVista }[] = 
   { clave: "ambientes", nombre: "Pisos" },
   // Las banquinas apoyan en el piso, como los cajones cuelgan del cielorraso.
   { clave: "banquinas", nombre: "Banquinas", madre: "ambientes" },
+  { clave: "herreria", nombre: "Herrería" },
   { clave: "cielorrasos", nombre: "Cielorrasos" },
   { clave: "cajones", nombre: "Cajones", madre: "cielorrasos" },
   { clave: "bunas", nombre: "Buñas", madre: "cielorrasos" },
@@ -2523,6 +2524,7 @@ const CAPA_DE: Record<ClaseDeSolido, CapaDeVista> = {
   pinturaDeCajon: "cajones",
   banquina: "banquinas",
   revestimientoDeBanquina: "banquinas",
+  herreria: "herreria",
   buna: "bunas",
   losa: "estructura",
   viga: "estructura",
@@ -2595,6 +2597,8 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   banquina: { color: "#d9b99b", opacidad: 1 },
   // Gris azulado de porcelanato: se ve qué frente está revestido.
   revestimientoDeBanquina: { color: "#8fa3b3", opacidad: 1 },
+  // El gris azulado del hierro, como en la planta.
+  herreria: { color: "#3d5a73", opacidad: 1 },
   // Ocre, como en la planta.
   buna: { color: "#b7791f", opacidad: 1 },
   losa: { color: "#b9bec7", opacidad: 1 },

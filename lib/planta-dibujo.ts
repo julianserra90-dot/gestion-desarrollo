@@ -15,6 +15,7 @@
 // La electricidad vive en su propio archivo, que no importa nada de la base.
 import { ELECTRICIDAD_VACIA, leerElectricidad, type Electricidad } from "@/lib/planta-electricidad";
 import { leerSuperficies, type Superficie } from "@/lib/planta-superficies";
+import { HERRERIA_VACIA, leerHerreria, type Herreria } from "@/lib/planta-herreria";
 
 export type Punto = { x: number; y: number };
 
@@ -740,6 +741,8 @@ export type Dibujo = {
   /** Las superficies de venta marcadas sobre el plano
    *  (`lib/planta-superficies.ts`). */
   superficies: Superficie[];
+  /** Las barandas, puertas y portones de herrería (`lib/planta-herreria.ts`). */
+  herreria: Herreria;
 };
 
 /** Una línea auxiliar: horizontal a la altura `en`, o vertical en esa x. */
@@ -763,6 +766,7 @@ export const DIBUJO_VACIO: Dibujo = {
   auxiliares: [],
   electricidad: ELECTRICIDAD_VACIA,
   superficies: [],
+  herreria: HERRERIA_VACIA,
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1229,6 +1233,8 @@ export function leerDibujo(valor: unknown): Dibujo {
     electricidad: leerElectricidad(crudo.electricidad, idsDeMuros),
     // Igual: un dibujo de antes abre sin superficies de venta.
     superficies: leerSuperficies(crudo.superficies),
+    // Igual: un dibujo de antes abre sin herrería.
+    herreria: leerHerreria(crudo.herreria),
   };
 }
 

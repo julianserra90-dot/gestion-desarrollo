@@ -192,6 +192,22 @@ import {
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import {
+  CLASES_DE_HERRERIA,
+  enTramo,
+  hojasEnPlanta,
+  intervaloDeModulo,
+  ladoDelTramo,
+  medirHerreria,
+  posicionEnTramo,
+  TIPO_INICIAL,
+  tipoNuevo,
+  tramoCercano,
+  type ClaseDeHerreria,
+  type HojaEnPlanta,
+  type Herreria,
+  type TipoDeHerreria,
+} from "@/lib/planta-herreria";
+import {
   areaDeSuperficie,
   claveDeUnidad,
   medirSuperficies,
@@ -220,6 +236,7 @@ type Herramienta =
   | "cajon"
   | "banquina"
   | "abertura"
+  | "herreria"
   | "medir"
   | "copiar"
   | "cortar"
@@ -256,6 +273,7 @@ const CAPAS_DE_VISTA: { valor: CapaDeVista; nombre: string }[] = [
   { valor: "aberturas", nombre: "Aberturas" },
   { valor: "cajones", nombre: "Cajones" },
   { valor: "banquinas", nombre: "Banquinas" },
+  { valor: "herreria", nombre: "Herrería" },
   { valor: "bunas", nombre: "Buñas" },
   { valor: "estructura", nombre: "Estructura" },
   { valor: "electricidad", nombre: "Electricidad" },
@@ -289,7 +307,7 @@ type Seleccion = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
-  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie";
+  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie" | "herreria" | "modulo";
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
@@ -434,6 +452,9 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "cajon", nombre: "Cajón" },
     { valor: "banquina", nombre: "Banquina" },
     { valor: "abertura", nombre: "Abertura" },
+    // Barandas que se trazan como un muro, y sobre ellas puertas y portones
+    // (pedido del usuario, 16/12/2026).
+    { valor: "herreria", nombre: "Herrería" },
     { valor: "medir", nombre: "Medir" },
     { valor: "copiar", nombre: "Copiar" },
     { valor: "cortar", nombre: "Cortar" },
@@ -493,7 +514,7 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
 const GRUPOS_DE_HERRAMIENTAS: Record<Modo, { nombre: string; valores: Herramienta[] }[]> = {
   arquitectura: [
     { nombre: "Elegir", valores: ["seleccionar", "mover"] },
-    { nombre: "Dibujar", valores: ["muro", "ambiente", "capa", "cajon", "banquina", "abertura"] },
+    { nombre: "Dibujar", valores: ["muro", "ambiente", "capa", "cajon", "banquina", "abertura", "herreria"] },
     { nombre: "Modificar", valores: ["copiar", "cortar", "esquina"] },
     { nombre: "Medir y ubicar", valores: ["escala", "guia", "medir"] },
   ],
@@ -923,6 +944,16 @@ export default function EditorPlanta({
     alto: 0.1,
     capas: [],
   });
+  /**
+   * Con qué sale la herrería: qué se pone —la baranda que se traza, o la
+   * puerta o el portón que se monta en ella— y el tipo elegido de cada clase.
+   */
+  const [moldeDeHerreria, setMoldeDeHerreria] = useState<{
+    clase: ClaseDeHerreria;
+    tipos: Partial<Record<ClaseDeHerreria, string>>;
+  }>({ clase: "baranda", tipos: {} });
+  /** Dónde caería la puerta o el portón si se hiciera clic ahora. */
+  const [fantasmaDeModulo, setFantasmaDeModulo] = useState<{ tramoId: string; t: number; lado: 1 | -1 } | null>(null);
   /** Los puntos de la capa que se marca a mano, cada uno sobre una cara. */
   const [puntosDeCapa, setPuntosDeCapa] = useState<PuntoEnCara[]>([]);
   /**
@@ -1818,6 +1849,58 @@ export default function EditorPlanta({
     elegir({ tipo: "banquina", id });
   };
 
+  // ---- Herrería -------------------------------------------------------------
+
+  const herreria = dibujo.herreria;
+  const conHerreria = (h: Herreria) => cambiar({ escala, dibujo: { ...dibujo, herreria: h } });
+  /** Con la baranda se traza, como un muro; la puerta y el portón se montan. */
+  const trazandoHerreria = herramienta === "herreria" && moldeDeHerreria.clase === "baranda";
+  /** El tipo con que sale la próxima pieza de esa clase: el elegido o el primero. */
+  const tipoDelMoldeDeHerreria = (clase: ClaseDeHerreria): TipoDeHerreria | null =>
+    herreria.tipos.find((t) => t.clase === clase && t.id === moldeDeHerreria.tipos[clase]) ??
+    herreria.tipos.find((t) => t.clase === clase) ??
+    null;
+  /** El tipo para poner una pieza; sin ninguno de esa clase, uno nuevo en la lista. */
+  const asegurarTipo = (clase: ClaseDeHerreria): { tipo: TipoDeHerreria; tipos: TipoDeHerreria[] } => {
+    const ya = tipoDelMoldeDeHerreria(clase);
+    if (ya) return { tipo: ya, tipos: herreria.tipos };
+    const nuevo = tipoNuevo(clase, herreria.tipos);
+    setMoldeDeHerreria((m) => ({ ...m, tipos: { ...m.tipos, [clase]: nuevo.id } }));
+    return { tipo: nuevo, tipos: [...herreria.tipos, nuevo] };
+  };
+  const cambiarTipoDeHerreria = (id: string, cambios: Partial<TipoDeHerreria>) =>
+    conHerreria({ ...herreria, tipos: herreria.tipos.map((t) => (t.id === id ? { ...t, ...cambios } : t)) });
+  /** Tocar una baranda, una puerta o un portón con Seleccionar: se elige. */
+  const tocarHerreria = (e: React.PointerEvent, cual: NonNullable<Seleccion>) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    lienzo.current?.focus({ preventScroll: true });
+    elegir(cual);
+  };
+  /** La puerta o el portón, sobre la baranda más cercana y del lado del clic. */
+  const colocarModulo = (p: Punto) => {
+    const clase = moldeDeHerreria.clase;
+    if (clase === "baranda") return;
+    const tramo = tramoCercano(p, herreria.tramos, ALCANCE_ABERTURA * u);
+    if (!tramo) return;
+    const { tipo, tipos } = asegurarTipo(clase);
+    conHerreria({
+      ...herreria,
+      tipos,
+      modulos: [
+        ...herreria.modulos,
+        {
+          id: crypto.randomUUID(),
+          tramoId: tramo.id,
+          t: posicionEnTramo(p, tramo, tipo.ancho ?? 0, mpp),
+          tipo: tipo.id,
+          lado: ladoDelTramo(p, tramo),
+          mano: "derecha",
+        },
+      ],
+    });
+  };
+
   const cambiarBanquina = (id: string, cambios: Partial<Banquina>) =>
     cambiar({
       escala,
@@ -1938,6 +2021,16 @@ export default function EditorPlanta({
     }
     if (tipo === "banquina") {
       cambiar({ escala, dibujo: { ...dibujo, banquinas: dibujo.banquinas.filter((b) => b.id !== id) } });
+      setSeleccion(null);
+      return;
+    }
+    if (tipo === "herreria" || tipo === "modulo") {
+      // Un tramo se lleva sus puertas y portones.
+      conHerreria({
+        ...herreria,
+        tramos: herreria.tramos.filter((t) => t.id !== id),
+        modulos: herreria.modulos.filter((m) => m.id !== id && m.tramoId !== id),
+      });
       setSeleccion(null);
       return;
     }
@@ -3032,6 +3125,20 @@ export default function EditorPlanta({
       return;
     }
 
+    if (herramienta === "herreria") {
+      // Como un muro: el tramo que sigue arranca donde terminó éste.
+      if (ultimo && !mismoPunto(ultimo, p)) {
+        const { tipo, tipos } = asegurarTipo("baranda");
+        conHerreria({
+          ...herreria,
+          tipos,
+          tramos: [...herreria.tramos, { id: crypto.randomUUID(), a: ultimo, b: p, tipo: tipo.id }],
+        });
+      }
+      setEnCurso([p]);
+      return;
+    }
+
     if (herramienta === "tabique") {
       // Como una viga: el que sigue arranca donde terminó este.
       if (ultimo && !mismoPunto(ultimo, p)) {
@@ -3157,6 +3264,11 @@ export default function EditorPlanta({
 
     if (herramienta === "abertura") {
       colocarAbertura(aPlano(e));
+      return;
+    }
+
+    if (herramienta === "herreria" && moldeDeHerreria.clase !== "baranda") {
+      colocarModulo(aPlano(e));
       return;
     }
 
@@ -3966,7 +4078,8 @@ export default function EditorPlanta({
       herramienta === "losa" ||
       herramienta === "cajon" ||
       herramienta === "banquina" ||
-      herramienta === "superficie"
+      herramienta === "superficie" ||
+      trazandoHerreria
     ) {
       const ajuste = ajustarAlDibujar(aPlano(e));
       setCursor(ajuste);
@@ -4014,6 +4127,13 @@ export default function EditorPlanta({
         null
       );
       setCorte({ muroId: muro.id, t: cerca ?? crudo, posibles, enganchado: cerca !== null });
+    } else if (herramienta === "herreria") {
+      const p = aPlano(e);
+      const tramo = tramoCercano(p, herreria.tramos, ALCANCE_ABERTURA * u);
+      const ancho = tipoDelMoldeDeHerreria(moldeDeHerreria.clase)?.ancho ?? TIPO_INICIAL[moldeDeHerreria.clase].ancho ?? 0;
+      setFantasmaDeModulo(
+        tramo ? { tramoId: tramo.id, t: posicionEnTramo(p, tramo, ancho, mpp), lado: ladoDelTramo(p, tramo) } : null
+      );
     } else if (herramienta === "abertura") {
       const p = aPlano(e);
       const muro = muroCercano(p, murosPorSuCuerpo, ALCANCE_ABERTURA * u);
@@ -4539,6 +4659,94 @@ export default function EditorPlanta({
     : null;
   const banquinaElegida =
     seleccion?.tipo === "banquina" ? dibujo.banquinas.find((b) => b.id === seleccion.id) ?? null : null;
+  const tiposDeHerreria = new Map(herreria.tipos.map((t) => [t.id, t]));
+  const tramoElegido =
+    seleccion?.tipo === "herreria" ? herreria.tramos.find((t) => t.id === seleccion.id) ?? null : null;
+  const moduloElegido =
+    seleccion?.tipo === "modulo" ? herreria.modulos.find((m) => m.id === seleccion.id) ?? null : null;
+  const medidasDeHerreria = medirHerreria(herreria, mpp);
+  /** El tipo de una clase, para elegir y corregir: el mismo bloque en lo nuevo y en lo elegido. */
+  const camposDeTipoDeHerreria = (
+    clase: ClaseDeHerreria,
+    tipo: TipoDeHerreria | null,
+    alElegir: (id: string, tipos: TipoDeHerreria[]) => void
+  ) => {
+    const deLaClase = herreria.tipos.filter((x) => x.clase === clase);
+    const medida = tipo ? medidasDeHerreria.find((m) => m.tipo.id === tipo.id) : undefined;
+    return (
+      <>
+        <Seccion titulo="Tipo" cuenta={deLaClase.length}>
+          <Fila icono="tipo" nombre="Tipo">
+            <Desplegable
+              valor={tipo?.id ?? ""}
+              opciones={[
+                ...(tipo ? [] : [{ valor: "", nombre: "—" }]),
+                ...deLaClase.map((x) => ({ valor: x.id, nombre: x.nombre.trim() || "Sin nombre" })),
+                { valor: NUEVO_TIPO, nombre: "Nuevo tipo…" },
+              ]}
+              alCambiar={(id) => {
+                if (id === "") return;
+                if (id !== NUEVO_TIPO) return alElegir(id, herreria.tipos);
+                const nuevo = tipoNuevo(clase, herreria.tipos);
+                alElegir(nuevo.id, [...herreria.tipos, nuevo]);
+              }}
+            />
+          </Fila>
+          {tipo && (
+            <>
+              <Fila icono="nombre" nombre="Nombre">
+                <input
+                  key={tipo.id}
+                  type="text"
+                  value={tipo.nombre}
+                  onChange={(e) => cambiarTipoDeHerreria(tipo.id, { nombre: e.target.value })}
+                  aria-label="Nombre del tipo"
+                  style={textoEnPastilla}
+                />
+              </Fila>
+              <Fila icono="altura" nombre="Alto">
+                <CampoNumero
+                  key={`alto-${tipo.id}`}
+                  valor={tipo.alto}
+                  unidad="m"
+                  paso={0.05}
+                  alCambiar={(alto) => alto !== null && alto > 0 && cambiarTipoDeHerreria(tipo.id, { alto })}
+                />
+              </Fila>
+              {clase !== "baranda" && (
+                <Fila icono="espesor" nombre="Ancho">
+                  <CampoNumero
+                    key={`ancho-${tipo.id}`}
+                    valor={tipo.ancho}
+                    unidad="m"
+                    paso={0.05}
+                    alCambiar={(ancho) => ancho !== null && ancho > 0 && cambiarTipoDeHerreria(tipo.id, { ancho })}
+                  />
+                </Fila>
+              )}
+              <Fila icono="tarea" nombre="Tarea">
+                <SelectorDeTarea
+                  valor={tipo.tarea}
+                  tareas={tareasDelCatalogo}
+                  primero={RUBROS_DE_HERRERIA}
+                  alCambiar={(tarea) => cambiarTipoDeHerreria(tipo.id, { tarea })}
+                />
+              </Fila>
+            </>
+          )}
+        </Seccion>
+        {medida && (
+          <Medidas
+            valores={[
+              { valor: `${medida.cuantas} u`, nombre: clase === "baranda" ? "barandas" : clase === "puerta" ? "puertas" : "portones" },
+              { valor: formatMetros(medida.metros), nombre: "de largo" },
+              { valor: formatM2(medida.superficie), nombre: "de paño" },
+            ]}
+          />
+        )}
+      </>
+    );
+  };
   const superficieElegida =
     seleccion?.tipo === "superficie" ? dibujo.superficies.find((s) => s.id === seleccion.id) ?? null : null;
   /** Lo que se vende de esta planta, por un piso. Sin escala no mide. */
@@ -4816,7 +5024,8 @@ export default function EditorPlanta({
     herramienta === "losa" ||
     herramienta === "cajon" ||
     herramienta === "banquina" ||
-    herramienta === "superficie";
+    herramienta === "superficie" ||
+    trazandoHerreria;
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
   // mismo imán: el guía se clava en la esquina exacta.
   const marcando =
@@ -5707,7 +5916,7 @@ export default function EditorPlanta({
             cursor:
               herramienta === "mover"
                 ? "grab"
-                : marcando || herramienta === "abertura"
+                : marcando || herramienta === "abertura" || herramienta === "herreria"
                   ? "crosshair"
                   : "default",
           }}
@@ -5729,6 +5938,7 @@ export default function EditorPlanta({
               setCursor(null);
               setFantasma(null);
               setFantasmaDeBoca(null);
+              setFantasmaDeModulo(null);
               setGuias([]);
             }}
             onDoubleClick={() => {
@@ -5737,7 +5947,7 @@ export default function EditorPlanta({
               else if (herramienta === "cajon") cerrarCajon(enCurso);
               else if (herramienta === "banquina") cerrarBanquina(enCurso);
               else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
-              else if (herramienta === "muro" || herramienta === "viga" || herramienta === "tabique") setEnCurso([]);
+              else if (herramienta === "muro" || herramienta === "viga" || herramienta === "tabique" || herramienta === "herreria") setEnCurso([]);
               else if (herramienta === "capa" && capaAMano) terminarCapaAMano();
             }}
             onContextMenu={(e) => e.preventDefault()}
@@ -5899,6 +6109,100 @@ export default function EditorPlanta({
                   </g>
                 );
               })}
+
+              {/* La herrería: cada baranda con sus postes, cortada donde va una
+                  puerta o un portón, que se dibujan con sus hojas y su barrido. */}
+              {ve("herreria") && herreria.tramos.map((tramo) => {
+                const largo = distancia(tramo.a, tramo.b);
+                const elegido = tramoElegido?.id === tramo.id;
+                const color = elegido ? ACENTO : HERRERIA;
+                const huecos = herreria.modulos
+                  .filter((m) => m.tramoId === tramo.id)
+                  .map((m) => intervaloDeModulo(m, tiposDeHerreria.get(m.tipo)?.ancho ?? 0, largo, mpp))
+                  .sort((x, y) => x[0] - y[0]);
+                const piezas: [number, number][] = [];
+                let desde = 0;
+                for (const [d, h] of huecos) {
+                  if (d > desde) piezas.push([desde, d]);
+                  desde = Math.max(desde, h);
+                }
+                if (desde < 1) piezas.push([desde, 1]);
+                // Un poste cada 1,20 m, más o menos, y en las puntas.
+                const cuantos = mpp !== null ? Math.max(1, Math.round((largo * mpp) / 1.2)) : 1;
+                const postes = Array.from({ length: cuantos + 1 }, (_, i) => i / cuantos).filter(
+                  (t) => !huecos.some(([d, h]) => t > d + 1e-6 && t < h - 1e-6)
+                );
+                return (
+                  <g key={tramo.id}>
+                    <line
+                      x1={tramo.a.x}
+                      y1={tramo.a.y}
+                      x2={tramo.b.x}
+                      y2={tramo.b.y}
+                      stroke="transparent"
+                      strokeWidth={12 * u}
+                      style={{ pointerEvents: tocable }}
+                      onPointerDown={(e) => tocarHerreria(e, { tipo: "herreria", id: tramo.id })}
+                    />
+                    {piezas.map(([d, h], i) => {
+                      const p = enTramo(tramo, d);
+                      const q = enTramo(tramo, h);
+                      return (
+                        <line
+                          key={i}
+                          x1={p.x}
+                          y1={p.y}
+                          x2={q.x}
+                          y2={q.y}
+                          stroke={color}
+                          strokeWidth={(elegido ? 2.6 : 2) * u}
+                          style={{ pointerEvents: "none" }}
+                        />
+                      );
+                    })}
+                    {postes.map((t) => {
+                      const p = enTramo(tramo, t);
+                      return <rect key={t} x={p.x - 2.2 * u} y={p.y - 2.2 * u} width={4.4 * u} height={4.4 * u} fill={color} style={{ pointerEvents: "none" }} />;
+                    })}
+                  </g>
+                );
+              })}
+              {ve("herreria") &&
+                herreria.modulos.map((m) => {
+                  const tramo = herreria.tramos.find((t) => t.id === m.tramoId);
+                  const tipo = tiposDeHerreria.get(m.tipo);
+                  if (!tramo || !tipo) return null;
+                  const color = moduloElegido?.id === m.id ? ACENTO : HERRERIA;
+                  return (
+                    <g
+                      key={m.id}
+                      style={{ pointerEvents: tocable }}
+                      onPointerDown={(e) => tocarHerreria(e, { tipo: "modulo", id: m.id })}
+                    >
+                      <HojasDeHerreria hojas={hojasEnPlanta(tramo, m, tipo.clase, tipo.ancho ?? 0, mpp)} color={color} u={u} />
+                    </g>
+                  );
+                })}
+              {/* Dónde caería la puerta o el portón si se hiciera clic ahora. */}
+              {ve("herreria") &&
+                herramienta === "herreria" &&
+                moldeDeHerreria.clase !== "baranda" &&
+                fantasmaDeModulo &&
+                (() => {
+                  const tramo = herreria.tramos.find((t) => t.id === fantasmaDeModulo.tramoId);
+                  const clase = moldeDeHerreria.clase;
+                  const ancho = tipoDelMoldeDeHerreria(clase)?.ancho ?? TIPO_INICIAL[clase].ancho ?? 0;
+                  if (!tramo) return null;
+                  return (
+                    <g opacity={0.6} style={{ pointerEvents: "none" }}>
+                      <HojasDeHerreria
+                        hojas={hojasEnPlanta(tramo, { ...fantasmaDeModulo, mano: "derecha" }, clase, ancho, mpp)}
+                        color={ACENTO}
+                        u={u}
+                      />
+                    </g>
+                  );
+                })()}
 
               {/* Los cajones de cielorraso, punteados como en un plano. */}
               {ve("cajones") && dibujo.cajones.map((c) => {
@@ -8473,6 +8777,103 @@ export default function EditorPlanta({
                 )}
               </section>
             )}
+
+            {herramienta === "herreria" && !tramoElegido && !moduloElegido && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="herreria"
+                  color={HERRERIA}
+                  titulo="Herrería"
+                  detalle={CLASES_DE_HERRERIA.find((c) => c.valor === moldeDeHerreria.clase)?.nombre}
+                />
+                <Seccion titulo="Pieza">
+                  <Fila icono="herreria" nombre="Qué es">
+                    <Desplegable
+                      valor={moldeDeHerreria.clase}
+                      opciones={CLASES_DE_HERRERIA}
+                      alCambiar={(clase) => {
+                        setMoldeDeHerreria({ ...moldeDeHerreria, clase });
+                        setEnCurso([]);
+                        setFantasmaDeModulo(null);
+                      }}
+                    />
+                  </Fila>
+                </Seccion>
+                {camposDeTipoDeHerreria(moldeDeHerreria.clase, tipoDelMoldeDeHerreria(moldeDeHerreria.clase), (id, tipos) => {
+                  if (tipos !== herreria.tipos) conHerreria({ ...herreria, tipos });
+                  setMoldeDeHerreria({ ...moldeDeHerreria, tipos: { ...moldeDeHerreria.tipos, [moldeDeHerreria.clase]: id } });
+                })}
+              </section>
+            )}
+
+            {tramoElegido && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="herreria"
+                  color={HERRERIA}
+                  titulo={`Baranda ${tiposDeHerreria.get(tramoElegido.tipo)?.nombre ?? ""}`.trim()}
+                  detalle={mpp !== null ? formatMetros(distancia(tramoElegido.a, tramoElegido.b) * mpp) : undefined}
+                >
+                  <BotonIcono icono="borrar" nombre="Borrar baranda" peligro onClick={borrarSeleccion} />
+                </Encabezado>
+                {camposDeTipoDeHerreria("baranda", tiposDeHerreria.get(tramoElegido.tipo) ?? null, (id, tipos) =>
+                  conHerreria({
+                    ...herreria,
+                    tipos,
+                    tramos: herreria.tramos.map((x) => (x.id === tramoElegido.id ? { ...x, tipo: id } : x)),
+                  })
+                )}
+              </section>
+            )}
+
+            {moduloElegido &&
+              (() => {
+                const tipo = tiposDeHerreria.get(moduloElegido.tipo) ?? null;
+                const clase = tipo?.clase === "porton" ? "porton" : "puerta";
+                const cambiarModulo = (cambios: Partial<typeof moduloElegido>) =>
+                  conHerreria({
+                    ...herreria,
+                    modulos: herreria.modulos.map((x) => (x.id === moduloElegido.id ? { ...x, ...cambios } : x)),
+                  });
+                return (
+                  <section style={bloqueDePanel}>
+                    <Encabezado
+                      icono="herreria"
+                      color={HERRERIA}
+                      titulo={`${clase === "porton" ? "Portón" : "Puerta"} ${tipo?.nombre ?? ""}`.trim()}
+                      detalle={tipo?.ancho ? formatMetros(tipo.ancho) : undefined}
+                    >
+                      <BotonIcono
+                        icono="invertir"
+                        nombre="Abrir para el otro lado"
+                        onClick={() => cambiarModulo({ lado: moduloElegido.lado === 1 ? -1 : 1 })}
+                      />
+                      <BotonIcono icono="borrar" nombre="Borrar" peligro onClick={borrarSeleccion} />
+                    </Encabezado>
+                    {clase === "puerta" && (
+                      <Seccion titulo="Puerta">
+                        <Fila icono="abertura" nombre="Mano">
+                          <Desplegable
+                            valor={moduloElegido.mano}
+                            opciones={[
+                              { valor: "derecha", nombre: "Derecha" },
+                              { valor: "izquierda", nombre: "Izquierda" },
+                            ]}
+                            alCambiar={(mano) => cambiarModulo({ mano })}
+                          />
+                        </Fila>
+                      </Seccion>
+                    )}
+                    {camposDeTipoDeHerreria(clase, tipo, (id, tipos) =>
+                      conHerreria({
+                        ...herreria,
+                        tipos,
+                        modulos: herreria.modulos.map((x) => (x.id === moduloElegido.id ? { ...x, tipo: id } : x)),
+                      })
+                    )}
+                  </section>
+                );
+              })()}
 
             {herramienta === "banquina" && !banquinaElegida && (
               <section style={bloqueDePanel}>
@@ -12195,6 +12596,8 @@ const RUBROS_DE_CIELORRASO = ["Cielorrasos", "Pintura"];
 // La banquina es albañilería: el rubro de la obra y, en el catálogo de la
 // revista, donde están los ladrillos, los revoques y las carpetas.
 const RUBROS_DE_BANQUINA = ["Albañilería", "Mamposterías y Tabiquerías", "Revoques", "Contrapisos"];
+// La herrería: el rubro de la obra arriba de todo.
+const RUBROS_DE_HERRERIA = ["Herrería", "Herrería y Carpintería Metálica", "Carpintería Metálica"];
 // El revestimiento de una banquina: los cerámicos y porcelanatos del
 // catálogo, y los zócalos, que van por metro.
 const RUBROS_DE_REVESTIMIENTO = ["Revestimientos", "Zócalos", "Pisos"];
@@ -12547,6 +12950,31 @@ function encuadrar(
   };
 }
 
+/** Las hojas de una puerta o un portón de herrería: la hoja abierta y su barrido. */
+function HojasDeHerreria({ hojas, color, u }: { hojas: HojaEnPlanta[]; color: string; u: number }) {
+  return (
+    <>
+      {hojas.map((h, i) => (
+        <g key={i}>
+          <path
+            d={`M ${h.punta.x} ${h.punta.y} A ${h.radio} ${h.radio} 0 0 ${h.barrido} ${h.cierre.x} ${h.cierre.y} L ${h.gozne.x} ${h.gozne.y} Z`}
+            fill={color}
+            fillOpacity={0.06}
+          />
+          <path
+            d={`M ${h.punta.x} ${h.punta.y} A ${h.radio} ${h.radio} 0 0 ${h.barrido} ${h.cierre.x} ${h.cierre.y}`}
+            fill="none"
+            stroke={color}
+            strokeWidth={1 * u}
+            strokeDasharray={`${4 * u} ${3 * u}`}
+          />
+          <line x1={h.gozne.x} y1={h.gozne.y} x2={h.punta.x} y2={h.punta.y} stroke={color} strokeWidth={2 * u} />
+        </g>
+      ))}
+    </>
+  );
+}
+
 function pistaDe(
   herramienta: Herramienta,
   modo: Modo,
@@ -12638,6 +13066,10 @@ function pistaDe(
         : "Clic en el otro punto. Sin la escuadra se puede medir en diagonal.";
     case "abertura":
       return "Clic sobre un muro, del lado hacia donde abre. Con Seleccionar se desliza a lo largo del muro.";
+    case "herreria":
+      return puntos === 0
+        ? "Baranda: clic en cada punto. Puerta o portón: clic sobre una baranda, del lado hacia donde abre."
+        : "Clic donde termina: el siguiente arranca ahí. Doble clic o Esc para cortar.";
   }
 }
 
@@ -12671,6 +13103,8 @@ const RADIO_DE_LA_MIRA = 18;
 const BUNA = "#a16207";
 /** El de la banquina: ladrillo apagado, que no se confunda con lo elegido. */
 const BANQUINA = "#8c4a3c";
+/** El de la herrería: el gris azulado del hierro. */
+const HERRERIA = "#3d5a73";
 /** El de los lados revestidos de una banquina: el gris azulado del
  *  porcelanato, como en el 3D. */
 const REVESTIMIENTO_DE_BANQUINA = "#4f7391";

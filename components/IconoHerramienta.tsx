@@ -17,6 +17,7 @@ export type NombreHerramienta =
   | "cajon"
   | "banquina"
   | "abertura"
+  | "herreria"
   | "medir"
   | "copiar"
   | "cortar"
@@ -139,6 +140,13 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
       <path d="M3 19h18" />
       <path d="M5 19v-6h11v6" />
       <path d="M8 19l3-6M12 19l3-6" />
+    </>
+  ),
+  // Una baranda: el pasamanos, el piso y los barrotes.
+  herreria: (
+    <>
+      <path d="M3 8h18M3 20h18" />
+      <path d="M6 8v12M10 8v12M14 8v12M18 8v12" />
     </>
   ),
   // Una puerta en planta: el muro cortado, la hoja y su barrido.

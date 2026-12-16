@@ -141,6 +141,7 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
     if (encofradoVisto) usadas.add(encofradoVisto);
     for (const a of d.aberturas) for (const t of a.tareas) usadas.add(t);
     for (const b of d.electricidad.bocas) if (b.tarea) usadas.add(b.tarea);
+    for (const t of d.herreria.tipos) if (t.tarea) usadas.add(t.tarea);
   }
   // Las que el cómputo tiene con renglones del plano también hacen falta por
   // su nombre, aunque el dibujo ya no las use.

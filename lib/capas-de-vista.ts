@@ -17,6 +17,7 @@ export type CapaDeVista =
   | "aberturas"
   | "cajones"
   | "banquinas"
+  | "herreria"
   | "bunas"
   | "cielorrasos"
   | "estructura"
@@ -34,6 +35,7 @@ const AL_EMPEZAR: Record<CapaDeVista, boolean> = {
   aberturas: true,
   cajones: true,
   banquinas: true,
+  herreria: true,
   bunas: true,
   cielorrasos: false,
   estructura: true,

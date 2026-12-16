@@ -79,6 +79,7 @@ import {
   sombraEnMuro,
   vanosDeMuro,
 } from "@/lib/planta-trazo";
+import { CLASES_DE_HERRERIA, enTramo, intervaloDeModulo, medirHerreria } from "@/lib/planta-herreria";
 
 /** Qué es cada sólido: decide de qué color va y con qué se prende o apaga. */
 export type ClaseDeSolido =
@@ -103,6 +104,8 @@ export type ClaseDeSolido =
   /** El revestimiento de un lado de una banquina: una piel de 1 cm, que va
    *  con las banquinas. */
   | "revestimientoDeBanquina"
+  /** La herrería: postes, pasamanos y las hojas de puertas y portones. */
+  | "herreria"
   /** La buña del cielorraso: un perfil chico en su borde, por los lados que
    *  la llevan. */
   | "buna"
@@ -759,6 +762,99 @@ export function modeloDePlanta(
       ],
       campos: [],
     };
+  }
+
+  // ---- La herrería --------------------------------------------------------
+  // Esquemática, como en la planta: los postes, el pasamanos y el zócalo de
+  // cada baranda, y las hojas de las puertas y los portones, cerradas. Una
+  // ficha por tipo: tocar cualquier B1 muestra la B1.
+  {
+    const { herreria } = dibujo;
+    const tiposH = new Map(herreria.tipos.map((t) => [t.id, t]));
+    /** Una barra recta de `grueso` metros entre dos puntos del plano. */
+    const barra = (p: Punto, q: Punto, grueso: number): Punto[] => {
+      const largo = distancia(p, q);
+      if (!(largo > 0)) return [];
+      const m = grueso / 2 / mpp;
+      const n = { x: (-(q.y - p.y) / largo) * m, y: ((q.x - p.x) / largo) * m };
+      return [
+        { x: p.x + n.x, y: p.y + n.y },
+        { x: q.x + n.x, y: q.y + n.y },
+        { x: q.x - n.x, y: q.y - n.y },
+        { x: p.x - n.x, y: p.y - n.y },
+      ];
+    };
+    const POSTE = 0.05;
+    for (const tramo of herreria.tramos) {
+      const tipo = tiposH.get(tramo.tipo);
+      if (!tipo) continue;
+      const objeto = `herreria:${tipo.id}`;
+      const tareasH = tipo.tarea ? [tipo.tarea] : undefined;
+      const largo = distancia(tramo.a, tramo.b);
+      const huecos = herreria.modulos
+        .filter((m) => m.tramoId === tramo.id)
+        .map((m) => intervaloDeModulo(m, tiposH.get(m.tipo)?.ancho ?? 0, largo, mpp))
+        .sort((x, y) => x[0] - y[0]);
+      let desde = 0;
+      const piezas: [number, number][] = [];
+      for (const [d, h] of huecos) {
+        if (d > desde) piezas.push([desde, d]);
+        desde = Math.max(desde, h);
+      }
+      if (desde < 1) piezas.push([desde, 1]);
+      for (const [d, h] of piezas) {
+        const p = enTramo(tramo, d);
+        const q = enTramo(tramo, h);
+        sumar("herreria", objeto, objeto, barra(p, q, POSTE), tipo.alto - POSTE, tipo.alto, tareasH);
+        sumar("herreria", objeto, objeto, barra(p, q, POSTE / 2), 0.08, 0.12, tareasH);
+      }
+      const cuantos = Math.max(1, Math.round((largo * mpp) / 1.2));
+      for (let i = 0; i <= cuantos; i++) {
+        const t = i / cuantos;
+        if (huecos.some(([d, h]) => t > d + 1e-6 && t < h - 1e-6)) continue;
+        const c = enTramo(tramo, t);
+        const r = POSTE / 2 / mpp;
+        const cuadrado = [
+          { x: c.x - r, y: c.y - r },
+          { x: c.x + r, y: c.y - r },
+          { x: c.x + r, y: c.y + r },
+          { x: c.x - r, y: c.y + r },
+        ];
+        sumar("herreria", objeto, objeto, cuadrado, 0, tipo.alto, tareasH);
+      }
+    }
+    for (const modulo of herreria.modulos) {
+      const tramo = herreria.tramos.find((t) => t.id === modulo.tramoId);
+      const tipo = tiposH.get(modulo.tipo);
+      if (!tramo || !tipo || !tipo.ancho) continue;
+      const objeto = `herreria:${tipo.id}`;
+      const [d, h] = intervaloDeModulo(modulo, tipo.ancho, distancia(tramo.a, tramo.b), mpp);
+      // El portón, en dos hojas con una luz en el medio; la puerta, en una.
+      const hojas: [number, number][] =
+        tipo.clase === "porton"
+          ? [
+              [d, modulo.t - 0.002],
+              [modulo.t + 0.002, h],
+            ]
+          : [[d, h]];
+      for (const [a, b] of hojas) {
+        sumar("herreria", objeto, objeto, barra(enTramo(tramo, a), enTramo(tramo, b), HOJA), 0, tipo.alto, tipo.tarea ? [tipo.tarea] : undefined);
+      }
+    }
+    for (const medida of medirHerreria(herreria, mpp)) {
+      const { tipo } = medida;
+      objetos[`herreria:${tipo.id}`] = {
+        titulo: CLASES_DE_HERRERIA.find((c) => c.valor === tipo.clase)?.nombre ?? "Herrería",
+        nombre: tipo.nombre,
+        renglones: [
+          ["Alto", formatMetros(tipo.alto)],
+          ...((tipo.ancho ? [["Ancho", formatMetros(tipo.ancho)]] : []) as Renglon[]),
+          [tipo.clase === "baranda" ? "Largo" : "Cantidad", tipo.clase === "baranda" ? formatMetros(medida.metros) : `${medida.cuantas} u`],
+          ["Tarea", tarea(tipo.tarea), [{ texto: tarea(tipo.tarea), tarea: tipo.tarea }]],
+        ],
+        campos: [],
+      };
+    }
   }
 
   // ---- Las banquinas -----------------------------------------------------

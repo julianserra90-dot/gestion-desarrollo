@@ -29,6 +29,7 @@ import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
 import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@/lib/planta-electricidad";
 import { medirEstructura } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
+import { medirHerreria } from "@/lib/planta-herreria";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import { cuantoDeBanquina, cuantoDelRevestimiento, medirCaras, type FilaDeCapa } from "@/lib/planta-trazo";
 
@@ -122,6 +123,8 @@ const alCentimetroCubico = (n: number) => Math.round(n * 1e6) / 1e6;
 const esSuperficie = (unidad: string) => /^m[²2]$/i.test(unidad.trim());
 const esVolumen = (unidad: string) => /^m[³3]$/i.test(unidad.trim());
 const esLargo = esPorMetro;
+/** Un global: la herrería se cotiza así, y el plano cuenta cuántas piezas son. */
+const esGlobal = (unidad: string) => /^gl\.?$/i.test(unidad.trim());
 
 /**
  * En qué pisos está una planta.
@@ -502,6 +505,34 @@ export function delPlano(
           if (cantidad <= 0) continue;
           renglones.push({ tareaId, nivel, etiqueta: tipo.nombre, ...elemento, cantidad, orden });
         }
+      }
+
+      // La herrería, por tipo: "B1 · 1.º piso". Se cotiza como un global por
+      // tipo (pedido del usuario, 16/12/2026): el plano cuenta cuántas hay
+      // —las barandas por corrida, las puertas y portones de a uno—. Si la
+      // tarea se cotiza en metros o en m², va su largo o su paño.
+      for (const medida of medirHerreria(planta.dibujo.herreria, mpp)) {
+        const tareaId = medida.tipo.tarea;
+        if (!tareaId) continue;
+        const unidad = unidadDe(tareaId);
+        const medidas: { forma: Forma; a: number | null; b: number | null; c: number | null } | null =
+          unidad === null
+            ? null
+            : esPorUnidad(unidad) || esGlobal(unidad)
+              ? { forma: "directo", a: null, b: null, c: medida.cuantas }
+              : esLargo(unidad)
+                ? { forma: "directo", a: null, b: null, c: alCentimetro(medida.metros) }
+                : esSuperficie(unidad)
+                  ? { forma: "superficie", a: null, b: medida.tipo.alto, c: alCentimetro(medida.metros) }
+                  : null;
+        if (!medidas) {
+          noSeMiden.set(tareaId, unidad);
+          continue;
+        }
+        const elemento = { ...medidas, unidades };
+        const cantidad = cantidadDeElemento(elemento);
+        if (cantidad <= 0) continue;
+        renglones.push({ tareaId, nivel, etiqueta: medida.tipo.nombre.trim() || "Herrería", ...elemento, cantidad, orden });
       }
 
       // Las bocas de electricidad, por tarea: "Boca de tomacorriente doble ·
