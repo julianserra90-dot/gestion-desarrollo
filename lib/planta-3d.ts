@@ -1473,7 +1473,10 @@ export function modeloDePlanta(
   // ---- Las superficies de venta -------------------------------------------
   // No son nada que se construya: no llevan tareas ni avance. Están para ver
   // en el edificio qué se vende y cómo.
+  // Sólo las de venta: las de construcción y el lote se marcan en la planta
+  // para medir, y en el edificio taparían a las de venta.
   for (const s of dibujo.superficies) {
+    if (s.clase !== "venta") continue;
     const objeto = `superficie:${s.id}`;
     sumar(CLASE_DE_VENTA[s.tipo], objeto, objeto, s.puntos, LAMINA_DE_VENTA.desde, LAMINA_DE_VENTA.hasta);
     const area = areaDeSuperficie(s, mpp);

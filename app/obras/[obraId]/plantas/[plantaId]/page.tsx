@@ -146,7 +146,7 @@ export default async function PlantaPage({
         tareasDelCatalogo={tareasDelCatalogo}
         venta={{
           porcentajes,
-          otras: { venta: deLasOtras.venta, obra: deLasOtras.obra },
+          otras: { venta: deLasOtras.venta, obra: deLasOtras.obra, lote: deLasOtras.lote },
           hayEnOtras: otras.length > 0,
           // Una casa en dúplex es la misma unidad en planta baja y alta: las
           // de las otras plantas se ofrecen para elegir sin tipear.

@@ -8,7 +8,7 @@ import { formatUSD } from "@/lib/format";
 import { getLote, incidenciaPorM2 } from "@/lib/lote";
 import { CATEGORIAS_ASOCIADAS } from "@/lib/lote-tipos";
 import { getObraPorSlug } from "@/lib/obras";
-import { superficieVenta } from "@/lib/superficies";
+import { superficieDelLote, superficieVenta } from "@/lib/superficies";
 import { eliminarPagoLote } from "./actions";
 
 /** Los atajos que llegan desde las tarjetas de arriba. */
@@ -35,7 +35,7 @@ export default async function LotePage({
   const lote = await getLote(
     obra.id,
     obra.lote_valor_usd,
-    obra.lote_superficie_m2,
+    superficieDelLote(obra),
     obra.lote_vendedor,
     obra.lote_detalle
   );
@@ -62,10 +62,7 @@ export default async function LotePage({
   const ficha = [
     {
       etiqueta: "Superficie del terreno",
-      valor:
-        obra.lote_superficie_m2 === null
-          ? null
-          : `${obra.lote_superficie_m2} m²`,
+      valor: superficieDelLote(obra) === null ? null : `${superficieDelLote(obra)} m²`,
     },
     { etiqueta: "Vendedor", valor: obra.lote_vendedor },
     { etiqueta: "Propietario", valor: obra.lote_propietario },

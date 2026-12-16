@@ -71,18 +71,39 @@ export default async function EditarDatosLotePage({
 
             <label style={field}>
               <span style={labelCampo}>Superficie del terreno (m²)</span>
-              <input
-                type="number"
-                name="lote_superficie_m2"
-                min="0"
-                step="0.01"
-                defaultValue={obra.lote_superficie_m2 ?? ""}
-                placeholder="Ej: 300"
-                style={ui.input}
-              />
-              <span style={ayuda}>
-                La del terreno, distinta de las superficies de obra.
-              </span>
+              {/* Dibujada en una planta, manda: lo de a mano queda guardado. */}
+              {obra.sup_lote_plantas_m2 !== null ? (
+                <>
+                  <input type="hidden" name="lote_superficie_m2" value={obra.lote_superficie_m2 ?? ""} />
+                  <input
+                    type="text"
+                    value={`${obra.sup_lote_plantas_m2.toLocaleString("es-AR", { maximumFractionDigits: 2 })} m²`}
+                    readOnly
+                    style={{ ...ui.input, background: "#F3F5F7", color: "#5B6470" }}
+                  />
+                  <span style={ayuda}>
+                    Sale de las plantas
+                    {obra.lote_superficie_m2
+                      ? ` · reemplaza los ${obra.lote_superficie_m2.toLocaleString("es-AR")} m² cargados a mano`
+                      : ""}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="number"
+                    name="lote_superficie_m2"
+                    min="0"
+                    step="0.01"
+                    defaultValue={obra.lote_superficie_m2 ?? ""}
+                    placeholder="Ej: 300"
+                    style={ui.input}
+                  />
+                  <span style={ayuda}>
+                    La del terreno, distinta de las superficies de obra.
+                  </span>
+                </>
+              )}
             </label>
 
             <label style={field}>

@@ -23,6 +23,9 @@ export type CapaDeVista =
   | "estructura"
   | "electricidad"
   | "superficies"
+  | "supVenta"
+  | "supObra"
+  | "supLote"
   | "cotas";
 
 /** Cómo arranca cada una. Los cielorrasos, apagados: tapan el edificio
@@ -42,6 +45,11 @@ const AL_EMPEZAR: Record<CapaDeVista, boolean> = {
   electricidad: true,
   // Apagadas: tapan el piso y el avance; se prenden para ver qué se vende.
   superficies: false,
+  // En la planta, cada clase de superficie en su capa, prendidas: se ven sólo
+  // en el modo Superficies.
+  supVenta: true,
+  supObra: true,
+  supLote: true,
   cotas: true,
 };
 

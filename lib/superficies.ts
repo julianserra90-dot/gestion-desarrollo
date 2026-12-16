@@ -35,14 +35,28 @@ const positivo = (v: number | null | undefined): number | null => {
   return n > 0 ? n : null;
 };
 
-/** Lo que se construye. Null si no se cargó. */
+/** Lo que se construye. Null si no se cargó. Cada una por su lado: el
+ *  edificio puede estar marcado sólo con construcción y la venta seguir a mano. */
 export function superficieConstruccion(o: CamposSuperficie): number | null {
-  return superficiesDesdePlantas(o)
+  return o.sup_construccion_plantas_m2 !== null && o.sup_construccion_plantas_m2 !== undefined
     ? positivo(o.sup_construccion_plantas_m2)
     : positivo(o.sup_construccion_m2);
 }
 
 /** La neta vendible. Null si no se cargó. */
 export function superficieVenta(o: CamposSuperficie): number | null {
-  return superficiesDesdePlantas(o) ? positivo(o.sup_venta_plantas_m2) : positivo(o.sup_venta_m2);
+  return o.sup_venta_plantas_m2 !== null && o.sup_venta_plantas_m2 !== undefined
+    ? positivo(o.sup_venta_plantas_m2)
+    : positivo(o.sup_venta_m2);
+}
+
+/**
+ * La del terreno: la dibujada en una planta, si hay, o la cargada a mano en
+ * Lote, que queda guardada y vuelve si se borra el contorno.
+ */
+export function superficieDelLote(o: {
+  lote_superficie_m2: number | null;
+  sup_lote_plantas_m2?: number | null;
+}): number | null {
+  return positivo(o.sup_lote_plantas_m2) ?? positivo(o.lote_superficie_m2);
 }

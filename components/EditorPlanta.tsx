@@ -212,6 +212,7 @@ import {
   claveDeUnidad,
   medirSuperficies,
   TIPOS_DE_SUPERFICIE,
+  type ClaseDeSuperficie,
   type PorcentajesDeVenta,
   type Superficie,
   type TipoDeSuperficie,
@@ -250,8 +251,15 @@ type Herramienta =
   | "debiles"
   | "tablero"
   | "superficie"
+  | "construccion"
+  | "lote"
   | "cochera"
   | "repetir";
+
+/** De qué clase es la superficie que dibuja cada herramienta; null si no dibuja una. */
+function claseDeHerramienta(h: Herramienta): ClaseDeSuperficie | null {
+  return h === "superficie" ? "venta" : h === "construccion" ? "obra" : h === "lote" ? "lote" : null;
+}
 
 /**
  * Qué se está dibujando: la arquitectura —muros, ambientes, aberturas— o la
@@ -277,8 +285,22 @@ const CAPAS_DE_VISTA: { valor: CapaDeVista; nombre: string }[] = [
   { valor: "bunas", nombre: "Buñas" },
   { valor: "estructura", nombre: "Estructura" },
   { valor: "electricidad", nombre: "Electricidad" },
+  { valor: "supVenta", nombre: "Superficie de venta" },
+  { valor: "supObra", nombre: "Superficie de construcción" },
+  { valor: "supLote", nombre: "Superficie del lote" },
   { valor: "cotas", nombre: "Cotas" },
 ];
+
+/** La capa de vista de cada clase de superficie, en la planta. */
+const CAPA_DE_CLASE: Record<ClaseDeSuperficie, CapaDeVista> = {
+  venta: "supVenta",
+  obra: "supObra",
+  lote: "supLote",
+};
+
+/** El color de las de construcción y del lote: las de venta van por tipo. */
+const COLOR_DE_OBRA = "#7c3aed";
+const COLOR_DEL_LOTE = "#16a34a";
 
 /**
  * Qué se mira en el panel de la derecha. Va en solapas para que cada cosa
@@ -495,7 +517,11 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
   venta: [
     { valor: "seleccionar", nombre: "Seleccionar" },
     { valor: "mover", nombre: "Mover" },
-    { valor: "superficie", nombre: "Superficie" },
+    // Cada una en su capa (pedido del usuario, 16/12/2026): lo que se
+    // vende, lo que se construye y el terreno.
+    { valor: "superficie", nombre: "Venta" },
+    { valor: "construccion", nombre: "Construcción" },
+    { valor: "lote", nombre: "Lote" },
     // Un rectángulo de 2,5 × 5 con un clic, numerado solo (lib/cocheras.ts).
     { valor: "cochera", nombre: "Cochera" },
     // Una unidad entera, otra vez, con el nombre que sigue (lib/repetir-unidad.ts).
@@ -531,7 +557,7 @@ const GRUPOS_DE_HERRAMIENTAS: Record<Modo, { nombre: string; valores: Herramient
   ],
   venta: [
     { nombre: "Elegir", valores: ["seleccionar", "mover"] },
-    { nombre: "Venta", valores: ["superficie", "cochera", "repetir"] },
+    { nombre: "Superficies", valores: ["superficie", "construccion", "lote", "cochera", "repetir"] },
     { nombre: "Medir y ubicar", valores: ["medir", "guia"] },
   ],
 };
@@ -634,8 +660,8 @@ export default function EditorPlanta({
    */
   venta: {
     porcentajes: PorcentajesDeVenta;
-    /** Lo que dan las otras plantas, ya por sus pisos iguales. */
-    otras: { venta: number; obra: number };
+    /** Lo que dan las otras plantas, ya por sus pisos iguales (el lote, una vez). */
+    otras: { venta: number; obra: number; lote?: number };
     /** Si alguna otra planta ya tiene superficies marcadas. */
     hayEnOtras: boolean;
     /** Las unidades escritas en las otras plantas de la obra. */
@@ -1769,7 +1795,10 @@ export default function EditorPlanta({
    *  nombre y su unidad (y se sigue poniendo cocheras: no se elige). */
   const cerrarSuperficie = async (puntos: Punto[], cochera?: { nombre: string; unidad: string }) => {
     if (puntos.length < 3) return;
-    const primera = !venta.hayEnOtras && dibujo.superficies.length === 0 && !yaAvisoManual.current;
+    const clase: ClaseDeSuperficie = cochera ? "venta" : (claseDeHerramienta(herramienta) ?? "venta");
+    // El lote reemplaza otra cosa (la superficie del terreno, en Lote) y no avisa.
+    const primera =
+      clase !== "lote" && !venta.hayEnOtras && dibujo.superficies.length === 0 && !yaAvisoManual.current;
     const { manual } = venta;
     if (primera && (manual.venta || manual.obra)) {
       const cargadas = [
@@ -1797,9 +1826,11 @@ export default function EditorPlanta({
           ...dibujo.superficies,
           {
             id,
+            clase,
             nombre: cochera?.nombre ?? moldeDeSuperficie.nombre.trim(),
-            unidad: cochera?.unidad ?? moldeDeSuperficie.unidad.trim(),
-            tipo: moldeDeSuperficie.tipo,
+            // Una unidad es de lo que se vende: la construcción y el lote no son de ninguna.
+            unidad: clase === "venta" ? (cochera?.unidad ?? moldeDeSuperficie.unidad.trim()) : "",
+            tipo: clase === "lote" ? "descubierta" : moldeDeSuperficie.tipo,
             puntos,
             porcentaje: null,
           },
@@ -3208,13 +3239,13 @@ export default function EditorPlanta({
       herramienta === "losa" ||
       herramienta === "cajon" ||
       herramienta === "banquina" ||
-      herramienta === "superficie"
+      claseDeHerramienta(herramienta) !== null
     ) {
       if (enCurso.length >= 3 && mismoPunto(enCurso[0], p)) {
         if (herramienta === "losa") cerrarLosa(enCurso);
         else if (herramienta === "cajon") cerrarCajon(enCurso);
         else if (herramienta === "banquina") cerrarBanquina(enCurso);
-        else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
+        else if (claseDeHerramienta(herramienta) !== null) void cerrarSuperficie(enCurso);
         else cerrarAmbiente(enCurso);
       } else if (!ultimo || !mismoPunto(ultimo, p)) {
         setEnCurso([...enCurso, p]);
@@ -4078,7 +4109,7 @@ export default function EditorPlanta({
       herramienta === "losa" ||
       herramienta === "cajon" ||
       herramienta === "banquina" ||
-      herramienta === "superficie" ||
+      claseDeHerramienta(herramienta) !== null ||
       trazandoHerreria
     ) {
       const ajuste = ajustarAlDibujar(aPlano(e));
@@ -4448,7 +4479,7 @@ export default function EditorPlanta({
       else if (herramienta === "losa") cerrarLosa(enCurso);
       else if (herramienta === "cajon") cerrarCajon(enCurso);
       else if (herramienta === "banquina") cerrarBanquina(enCurso);
-      else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
+      else if (claseDeHerramienta(herramienta) !== null) void cerrarSuperficie(enCurso);
       else if (herramienta === "capa") terminarCapaAMano();
       else setEnCurso([]);
     } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -5024,7 +5055,7 @@ export default function EditorPlanta({
     herramienta === "losa" ||
     herramienta === "cajon" ||
     herramienta === "banquina" ||
-    herramienta === "superficie" ||
+    claseDeHerramienta(herramienta) !== null ||
     trazandoHerreria;
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
   // mismo imán: el guía se clava en la esquina exacta.
@@ -5946,7 +5977,7 @@ export default function EditorPlanta({
               else if (herramienta === "losa") cerrarLosa(enCurso);
               else if (herramienta === "cajon") cerrarCajon(enCurso);
               else if (herramienta === "banquina") cerrarBanquina(enCurso);
-              else if (herramienta === "superficie") void cerrarSuperficie(enCurso);
+              else if (claseDeHerramienta(herramienta) !== null) void cerrarSuperficie(enCurso);
               else if (herramienta === "muro" || herramienta === "viga" || herramienta === "tabique" || herramienta === "herreria") setEnCurso([]);
               else if (herramienta === "capa" && capaAMano) terminarCapaAMano();
             }}
@@ -6973,11 +7004,17 @@ export default function EditorPlanta({
             {/* Las superficies de venta, sólo en su modo: fuera de él taparían
                 el dibujo y no dicen nada de cómo se construye. Cada tipo en su
                 color, con su nombre y lo que mide. */}
+            {/* Cada clase en su capa (venta, construcción, lote), y la que se
+                está dibujando siempre a la vista. El lote abajo y la venta
+                arriba: la más chica queda encima y se puede tocar. */}
             {modo === "venta" &&
               mpp !== null &&
-              dibujo.superficies.map((s) => {
+              dibujo.superficies
+                .filter((s) => ve(CAPA_DE_CLASE[s.clase]) || claseDeHerramienta(herramienta) === s.clase)
+                .sort((a, b) => ORDEN_DE_CLASE[a.clase] - ORDEN_DE_CLASE[b.clase])
+                .map((s) => {
                 const elegida = superficieElegida?.id === s.id;
-                const color = COLOR_DE_SUPERFICIE[s.tipo];
+                const color = colorDeSuperficie(s);
                 const centro = centroDe(s.puntos);
                 const medida = medidasDeVenta?.superficies.find((m) => m.id === s.id);
                 return (
@@ -6985,8 +7022,9 @@ export default function EditorPlanta({
                     <polygon
                       points={s.puntos.map((p) => `${p.x},${p.y}`).join(" ")}
                       fill={color}
-                      fillOpacity={elegida ? 0.32 : 0.18}
+                      fillOpacity={(elegida ? 0.32 : 0.18) * (s.clase === "lote" ? 0.5 : 1)}
                       stroke={color}
+                      strokeDasharray={s.clase === "venta" ? undefined : `${6 * u} ${4 * u}`}
                       strokeWidth={(elegida ? 2.5 : 1.5) * u}
                       style={{ pointerEvents: tocableDeVenta, cursor: tocableDeVenta === "auto" ? "move" : undefined }}
                       onPointerDown={(e) => {
@@ -7002,7 +7040,13 @@ export default function EditorPlanta({
                       // El rótulo cabe en su superficie: no pisa a la de al lado.
                       const r = rotuloDeSuperficie(
                         s,
-                        medida ? { area: formatM2(medida.area), porcentaje: formatPorcentaje(medida.porcentaje) } : null,
+                        medida
+                          ? {
+                              area: formatM2(medida.area),
+                              // Sin porcentaje: la de construcción y el lote no se venden.
+                              porcentaje: s.clase === "venta" ? formatPorcentaje(medida.porcentaje) : "100 %",
+                            }
+                          : null,
                         u
                       );
                       return (
@@ -8591,6 +8635,42 @@ export default function EditorPlanta({
               </section>
             )}
 
+            {herramienta === "construccion" && !superficieElegida && (
+              <section style={bloqueDePanel}>
+                <Encabezado
+                  icono="ambiente"
+                  color={COLOR_DE_OBRA}
+                  titulo="Construcción nueva"
+                  detalle={NOMBRE_DE_TIPO[moldeDeSuperficie.tipo]}
+                />
+                <Seccion titulo="Superficie">
+                  <Fila icono="nombre" nombre="Nombre">
+                    <input
+                      type="text"
+                      value={moldeDeSuperficie.nombre}
+                      placeholder="Planta baja"
+                      onChange={(e) => setMoldeDeSuperficie({ ...moldeDeSuperficie, nombre: e.target.value })}
+                      aria-label="Nombre de la superficie"
+                      style={textoEnPastilla}
+                    />
+                  </Fila>
+                  <Fila icono="tipo" nombre="Tipo">
+                    <Desplegable
+                      valor={moldeDeSuperficie.tipo}
+                      opciones={TIPOS_DE_SUPERFICIE}
+                      alCambiar={(tipo) => setMoldeDeSuperficie({ ...moldeDeSuperficie, tipo })}
+                    />
+                  </Fila>
+                </Seccion>
+              </section>
+            )}
+
+            {herramienta === "lote" && !superficieElegida && (
+              <section style={bloqueDePanel}>
+                <Encabezado icono="ambiente" color={COLOR_DEL_LOTE} titulo="Lote nuevo" />
+              </section>
+            )}
+
             {herramienta === "superficie" && !superficieElegida && (
               <section style={bloqueDePanel}>
                 <Encabezado
@@ -8706,19 +8786,27 @@ export default function EditorPlanta({
               <section style={bloqueDePanel}>
                 <Encabezado
                   icono="ambiente"
-                  color={COLOR_DE_SUPERFICIE[superficieElegida.tipo]}
-                  titulo={superficieElegida.nombre || "Superficie"}
-                  detalle={NOMBRE_DE_TIPO[superficieElegida.tipo]}
+                  color={colorDeSuperficie(superficieElegida)}
+                  titulo={superficieElegida.nombre || nombreDeSuperficie(superficieElegida)}
+                  detalle={
+                    superficieElegida.clase === "venta"
+                      ? NOMBRE_DE_TIPO[superficieElegida.tipo]
+                      : superficieElegida.clase === "obra"
+                        ? "Construcción"
+                        : "Lote"
+                  }
                 >
-                  <BotonIcono
-                    icono="duplicar"
-                    nombre={superficieElegida.unidad.trim() ? "Repetir su unidad" : "Repetir"}
-                    onClick={() => {
-                      const tocada = superficieElegida;
-                      elegirHerramienta("repetir");
-                      tomarUnidad(tocada);
-                    }}
-                  />
+                  {superficieElegida.clase === "venta" && (
+                    <BotonIcono
+                      icono="duplicar"
+                      nombre={superficieElegida.unidad.trim() ? "Repetir su unidad" : "Repetir"}
+                      onClick={() => {
+                        const tocada = superficieElegida;
+                        elegirHerramienta("repetir");
+                        tomarUnidad(tocada);
+                      }}
+                    />
+                  )}
                   <BotonIcono icono="borrar" nombre="Borrar superficie" peligro onClick={borrarSeleccion} />
                 </Encabezado>
                 <Seccion titulo="Superficie">
@@ -8732,6 +8820,7 @@ export default function EditorPlanta({
                       style={textoEnPastilla}
                     />
                   </Fila>
+                  {superficieElegida.clase === "venta" && (
                   <Fila icono="ambiente" nombre="Unidad">
                     <ElegirUnidad
                       key={superficieElegida.id}
@@ -8740,6 +8829,8 @@ export default function EditorPlanta({
                       alCambiar={(unidad) => cambiarSuperficie(superficieElegida.id, { unidad })}
                     />
                   </Fila>
+                  )}
+                  {superficieElegida.clase !== "lote" && (
                   <Fila icono="tipo" nombre="Tipo">
                     <Desplegable
                       valor={superficieElegida.tipo}
@@ -8747,7 +8838,9 @@ export default function EditorPlanta({
                       alCambiar={(tipo) => cambiarSuperficie(superficieElegida.id, { tipo })}
                     />
                   </Fila>
+                  )}
                   {/* Vacío es el del tipo en la obra; escrito, el de ésta. */}
+                  {superficieElegida.clase === "venta" && (
                   <Fila icono="piso" nombre="Venta">
                     <CampoNumero
                       key={`${superficieElegida.id}-${superficieElegida.tipo}`}
@@ -8762,8 +8855,12 @@ export default function EditorPlanta({
                       }
                     />
                   </Fila>
+                  )}
                 </Seccion>
-                {medidaDeLaSuperficie && (
+                {medidaDeLaSuperficie && superficieElegida.clase !== "venta" && (
+                  <Medidas valores={[{ valor: formatM2(medidaDeLaSuperficie.area), nombre: "entera" }]} />
+                )}
+                {medidaDeLaSuperficie && superficieElegida.clase === "venta" && (
                   <Medidas
                     valores={[
                       { valor: formatM2(medidaDeLaSuperficie.area), nombre: "entera" },
@@ -10338,7 +10435,7 @@ export default function EditorPlanta({
                 de obra. */}
             {modo === "venta" && (
               <section style={bloque}>
-                <h3 style={tituloBloque}>Venta</h3>
+                <h3 style={tituloBloque}>Superficies</h3>
                 {!medidasDeVenta || dibujo.superficies.length === 0 ? (
                   <p style={nota}>Nada todavía.</p>
                 ) : (
@@ -10353,12 +10450,15 @@ export default function EditorPlanta({
                     <Renglon nombre="Venta por piso" fuerte>
                       {formatM2(medidasDeVenta.venta)}
                     </Renglon>
-                    <Renglon nombre="Obra por piso">{formatM2(medidasDeVenta.obra)}</Renglon>
+                    <Renglon nombre={medidasDeVenta.obraDesde === "obra" ? "Construcción por piso" : "Obra por piso"}>
+                      {formatM2(medidasDeVenta.obra)}
+                    </Renglon>
                     {pisosDeVenta > 1 && (
                       <Renglon nombre={`Por ${pisosDeVenta} pisos`}>
                         {formatM2(medidasDeVenta.venta * pisosDeVenta)}
                       </Renglon>
                     )}
+                    {medidasDeVenta.lote > 0 && <Renglon nombre="Lote">{formatM2(medidasDeVenta.lote)}</Renglon>}
                   </>
                 )}
               </section>
@@ -10372,6 +10472,9 @@ export default function EditorPlanta({
                 <Renglon nombre="Obra">
                   {formatM2(venta.otras.obra + (medidasDeVenta?.obra ?? 0) * pisosDeVenta)}
                 </Renglon>
+                {(venta.otras.lote ?? 0) + (medidasDeVenta?.lote ?? 0) > 0 && (
+                  <Renglon nombre="Lote">{formatM2((venta.otras.lote ?? 0) + (medidasDeVenta?.lote ?? 0))}</Renglon>
+                )}
               </section>
             )}
             {/* En el modo Electricidad, lo primero son sus bocas: es lo que
@@ -12997,6 +13100,14 @@ function pistaDe(
       return puntos < 3
         ? "Clic en cada esquina de lo que se vende."
         : "Para cerrarla, clic en la primera esquina o Enter.";
+    case "construccion":
+      return puntos < 3
+        ? "Clic en cada esquina de lo que se construye."
+        : "Para cerrarla, clic en la primera esquina o Enter.";
+    case "lote":
+      return puntos < 3
+        ? "Clic en cada esquina del terreno."
+        : "Para cerrarlo, clic en la primera esquina o Enter.";
     case "banquina":
       return puntos < 3
         ? "Clic en cada esquina de la banquina: lo de arriba y sus frentes, los lados que no van contra un muro."
@@ -13127,7 +13238,7 @@ const MODOS: { valor: Modo; nombre: string }[] = [
   { valor: "arquitectura", nombre: "Arquitectura" },
   { valor: "estructura", nombre: "Estructura" },
   { valor: "electricidad", nombre: "Electricidad" },
-  { valor: "venta", nombre: "Venta" },
+  { valor: "venta", nombre: "Superficies" },
 ];
 
 /** El color de cada tipo de superficie de venta: el mismo en el 3D. */
@@ -13136,6 +13247,21 @@ const COLOR_DE_SUPERFICIE: Record<TipoDeSuperficie, string> = {
   semicubierta: "#0d9488",
   descubierta: "#ca8a04",
 };
+/** El color de una superficie: la de venta, el de su tipo; las otras, el de su clase. */
+function colorDeSuperficie(s: Pick<Superficie, "clase" | "tipo">): string {
+  return s.clase === "obra" ? COLOR_DE_OBRA : s.clase === "lote" ? COLOR_DEL_LOTE : COLOR_DE_SUPERFICIE[s.tipo];
+}
+
+/** Cómo se llama una superficie sin nombre. */
+function nombreDeSuperficie(s: Pick<Superficie, "clase" | "tipo">): string {
+  if (s.clase === "lote") return "Lote";
+  if (s.clase === "obra") return `Construcción ${NOMBRE_DE_TIPO[s.tipo].toLowerCase()}`;
+  return NOMBRE_DE_TIPO[s.tipo];
+}
+
+/** En qué orden se apilan en el plano: el lote abajo, la venta arriba. */
+const ORDEN_DE_CLASE: Record<ClaseDeSuperficie, number> = { lote: 0, obra: 1, venta: 2 };
+
 /** Parada, el largo va de arriba a abajo en el plano; acostada, de costado. */
 const SENTIDOS_DE_COCHERA = [
   { valor: "parada" as const, nombre: "Parada (2,5 × 5)" },
@@ -13237,7 +13363,7 @@ function rotuloDeSuperficie(
   const ancho = (Math.max(...xs) - Math.min(...xs)) / u;
   const alto = (Math.max(...ys) - Math.min(...ys)) / u;
   const unidad = s.unidad.trim();
-  const que = s.nombre || NOMBRE_DE_TIPO[s.tipo];
+  const que = s.nombre || nombreDeSuperficie(s);
   // "Cochera 3", y no "Cochera 3 · Cochera".
   const repetido = unidad !== "" && s.nombre !== "" && claveDeUnidad(unidad).startsWith(claveDeUnidad(s.nombre));
   const titulo = unidad || que;

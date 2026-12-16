@@ -2934,6 +2934,36 @@ CLI actual (2.109) **rompe Plantas**: cambia `Json` en los insert
 (`NonNullable<Json>`) y `plantas/actions.ts` deja de compilar. Si algún día
 se regenera, arreglar eso primero.
 
+### Superficies: venta, construcción y lote en la planta (16/12/2026)
+
+Pedido: sin modelar todo el 3D, sacar rápido los m² de obra, de venta y del
+lote marcando áreas en la planta, cada una en su capa para que no se pisen.
+
+- El modo "Venta" del editor pasó a llamarse **Superficies**, y su grupo de
+  herramientas trae **Venta** (la de siempre: tipo, unidad, porcentaje),
+  **Construcción** (con tipo; la descubierta no suma a obra) y **Lote**.
+  Cochera y Repetir unidad siguen ahí.
+- Cada superficie del dibujo guarda su `clase` (`venta` | `obra` | `lote`);
+  un dibujo de antes, sin clase, es de venta. No hubo migración del dibujo.
+- En la planta, cada clase tiene su capa (`supVenta`, `supObra`, `supLote`
+  en lib/capas-de-vista.ts, prendidas al empezar) y su color: venta por tipo,
+  construcción violeta punteado, lote verde punteado. La que se está dibujando
+  se ve siempre. Se apilan lote abajo, venta arriba.
+- Cuentas (lib/planta-superficies.ts, `medirSuperficies`):
+  - venta: sólo las de venta, por su porcentaje, × pisos iguales;
+  - obra: si la planta tiene alguna de construcción, cubierta + semicubierta
+    de ésas; si no, de las de venta como antes (`obraDesde` dice cuál);
+  - lote: no se multiplica por los pisos, el terreno es uno.
+- En la obra: `sup_construccion_plantas_m2` y `sup_venta_plantas_m2` se leen
+  cada una por su lado (el edificio puede tener construcción dibujada y la
+  venta a mano; Datos de obra muestra cada campo como corresponda).
+  `sup_lote_plantas_m2` (migración
+  `20261216180000_superficie_del_lote_desde_las_plantas`) reemplaza a
+  `lote_superficie_m2` sin borrarla: `superficieDelLote()` en
+  lib/superficies.ts, usada en Lote, Estado, Beneficio y Resumen. Una planta
+  con sólo el lote no cuenta como piso del edificio.
+- Las unidades funcionales y el 3D usan sólo las de venta.
+
 ### Forma de pago: por avance o por cuota, con CAC (16/12/2026)
 Pedido del usuario: a un contratista se le paga **por certificado de avance
 físico** o **en cuotas fijas** (en 3 De Febrero, semanas de $1.300.000 y
@@ -4978,13 +5008,19 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (16/12/2026)**: **forma de pago de los contratistas**: por
+**Lo último (16/12/2026)**: **Superficies en la planta**: el modo Venta
+del editor pasó a ser Superficies, con herramientas de venta, construcción y
+lote, cada una en su capa. El lote dibujado reemplaza al cargado a mano. Está
+en "Superficies: venta, construcción y lote en la planta". Migración
+`20261216180000_superficie_del_lote_desde_las_plantas`, aplicada.
+
+**Antes (16/12/2026)**: **forma de pago de los contratistas**: por
 avance (certificados) o por cuota fija en tramos, sin certificado, con el
 avance como control; las dos con ajuste CAC desde un mes base. Está en "Forma
 de pago: por avance o por cuota, con CAC". Migración
 `20261216170000_forma_de_pago_y_cac_en_contratos`.
 
-**Antes (16/12/2026)**: **certificados de obra**. Por contratista y
+**También antes (16/12/2026)**: **certificados de obra**. Por contratista y
 período, desde la ficha del contratista: un renglón por rubro de mano de obra,
 precargado desde Avances, con fondo de reparo y descuento de anticipos; al
 aprobarlo queda fijo y se paga desde Gastos con el vínculo puesto. Está en

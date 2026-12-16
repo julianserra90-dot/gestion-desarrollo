@@ -2040,6 +2040,8 @@ export type Database = {
           slug: string
           sup_construccion_m2: number | null
           sup_construccion_plantas_m2: number | null
+
+          sup_lote_plantas_m2: number | null
           sup_venta_m2: number | null
           sup_venta_plantas_m2: number | null
           ubicacion: string | null
@@ -2078,6 +2080,8 @@ export type Database = {
           slug: string
           sup_construccion_m2?: number | null
           sup_construccion_plantas_m2?: number | null
+
+          sup_lote_plantas_m2?: number | null
           sup_venta_m2?: number | null
           sup_venta_plantas_m2?: number | null
           ubicacion?: string | null
@@ -2116,6 +2120,8 @@ export type Database = {
           slug?: string
           sup_construccion_m2?: number | null
           sup_construccion_plantas_m2?: number | null
+
+          sup_lote_plantas_m2?: number | null
           sup_venta_m2?: number | null
           sup_venta_plantas_m2?: number | null
           ubicacion?: string | null

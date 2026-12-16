@@ -1,7 +1,6 @@
 import Link from "next/link";
 import InputMonto from "@/components/InputMonto";
 import { PORCENTAJES_INICIALES, porcentajesDeLaObra, TIPOS_DE_SUPERFICIE } from "@/lib/planta-superficies";
-import { superficiesDesdePlantas } from "@/lib/superficies";
 import SociosEditor, {
   type Empresa,
   type SocioInicial,
@@ -55,7 +54,6 @@ export default function ObraForm({
   // Con superficies marcadas en las plantas, las dos salen de ahí y no se
   // escriben acá. Lo cargado a mano viaja oculto: queda guardado, sin
   // pisarse, y vuelve si se borra todo lo marcado.
-  const desdePlantas = obra ? superficiesDesdePlantas(obra) : false;
   const porcentajes = obra ? porcentajesDeLaObra(obra) : PORCENTAJES_INICIALES;
   return (
     <form action={action}>
@@ -150,66 +148,56 @@ export default function ObraForm({
             />
           </label>
 
-          {desdePlantas && obra ? (
-            <>
-              <label style={field}>
-                <span style={label}>Superficie de construcción (m²)</span>
-                <input type="hidden" name="sup_construccion_m2" value={obra.sup_construccion_m2 ?? ""} />
-                <input
-                  type="text"
-                  value={formatM2(obra.sup_construccion_plantas_m2)}
-                  readOnly
-                  style={inputDePlantas}
-                />
-                <span style={ayudaCampo}>
-                  Sale de las plantas
-                  {obra.sup_construccion_m2 ? ` · reemplaza los ${formatM2(obra.sup_construccion_m2)} cargados a mano` : ""}
-                </span>
-              </label>
-
-              <label style={field}>
-                <span style={label}>Superficie de venta (m²)</span>
-                <input type="hidden" name="sup_venta_m2" value={obra.sup_venta_m2 ?? ""} />
-                <input
-                  type="text"
-                  value={formatM2(obra.sup_venta_plantas_m2)}
-                  readOnly
-                  style={inputDePlantas}
-                />
-                <span style={ayudaCampo}>
-                  Sale de las plantas
-                  {obra.sup_venta_m2 ? ` · reemplaza los ${formatM2(obra.sup_venta_m2)} cargados a mano` : ""}
-                </span>
-              </label>
-            </>
+          {/* Cada una por su lado: el edificio puede estar marcado sólo con
+              construcción y la venta seguir a mano. */}
+          {obra && obra.sup_construccion_plantas_m2 !== null && obra.sup_construccion_plantas_m2 !== undefined ? (
+            <label style={field}>
+              <span style={label}>Superficie de construcción (m²)</span>
+              <input type="hidden" name="sup_construccion_m2" value={obra.sup_construccion_m2 ?? ""} />
+              <input type="text" value={formatM2(obra.sup_construccion_plantas_m2)} readOnly style={inputDePlantas} />
+              <span style={ayudaCampo}>
+                Sale de las plantas
+                {obra.sup_construccion_m2 ? ` · reemplaza los ${formatM2(obra.sup_construccion_m2)} cargados a mano` : ""}
+              </span>
+            </label>
           ) : (
-            <>
-              <label style={field}>
-                <span style={label}>Superficie de construcción (m²)</span>
-                <input
-                  type="number"
-                  name="sup_construccion_m2"
-                  min="0"
-                  step="0.01"
-                  defaultValue={obra?.sup_construccion_m2 ?? ""}
-                  placeholder="0"
-                  style={input}
-                />
-              </label>
+            <label style={field}>
+              <span style={label}>Superficie de construcción (m²)</span>
+              <input
+                type="number"
+                name="sup_construccion_m2"
+                min="0"
+                step="0.01"
+                defaultValue={obra?.sup_construccion_m2 ?? ""}
+                placeholder="0"
+                style={input}
+              />
+            </label>
+          )}
 
-              <label style={field}>
-                <span style={label}>Superficie de venta (m²)</span>
-                <input
-                  type="number"
-                  name="sup_venta_m2"
-                  min="0"
-                  step="0.01"
-                  defaultValue={obra?.sup_venta_m2 ?? ""}
-                  placeholder="0"
-                  style={input}
-                />
-              </label>
-            </>
+          {obra && obra.sup_venta_plantas_m2 !== null && obra.sup_venta_plantas_m2 !== undefined ? (
+            <label style={field}>
+              <span style={label}>Superficie de venta (m²)</span>
+              <input type="hidden" name="sup_venta_m2" value={obra.sup_venta_m2 ?? ""} />
+              <input type="text" value={formatM2(obra.sup_venta_plantas_m2)} readOnly style={inputDePlantas} />
+              <span style={ayudaCampo}>
+                Sale de las plantas
+                {obra.sup_venta_m2 ? ` · reemplaza los ${formatM2(obra.sup_venta_m2)} cargados a mano` : ""}
+              </span>
+            </label>
+          ) : (
+            <label style={field}>
+              <span style={label}>Superficie de venta (m²)</span>
+              <input
+                type="number"
+                name="sup_venta_m2"
+                min="0"
+                step="0.01"
+                defaultValue={obra?.sup_venta_m2 ?? ""}
+                placeholder="0"
+                style={input}
+              />
+            </label>
           )}
 
           {/* A cuánto se vende cada tipo de superficie marcada en las

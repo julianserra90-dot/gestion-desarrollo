@@ -31,6 +31,8 @@ export type NombreHerramienta =
   | "debiles"
   | "tablero"
   | "superficie"
+  | "construccion"
+  | "lote"
   | "cochera"
   | "repetir"
   | "deshacer"
@@ -102,6 +104,24 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
       <path d="M3.5 5.5h17v13h-17z" strokeDasharray="2.6 2" />
       <path d="M8 15v-4.2c0-.9.6-1.3 1.3-1.3s1.3.4 1.3 1.3V15M10.6 10.8c0-.9.6-1.3 1.3-1.3s1.3.4 1.3 1.3V15" />
       <path d="M14.8 9.2c.3-.6.8-.9 1.4-.9.7 0 1.2.4 1.2 1 0 .9-1.3 1.5-2.6 2.6h2.7" />
+    </>
+  ),
+  // Lo que se construye: un contorno con un muro grueso en un lado.
+  construccion: (
+    <>
+      <path d="M3.5 5.5h17v13h-17z" strokeDasharray="2.6 2" />
+      <path d="M7 9h10v6H7z" />
+      <path d="M7 12h10M12 9v3M9.5 12v3M14.5 12v3" />
+    </>
+  ),
+  // El terreno: un contorno con un mojón en cada esquina.
+  lote: (
+    <>
+      <path d="M5 6l14-1.5 1 13.5-15.5 1z" strokeDasharray="2.6 2" />
+      <circle cx="5" cy="6" r="1.4" />
+      <circle cx="19" cy="4.5" r="1.4" />
+      <circle cx="20" cy="18" r="1.4" />
+      <circle cx="4.5" cy="19" r="1.4" />
     </>
   ),
   // El lugar de una cochera: sus dos rayas y la P de estacionamiento.

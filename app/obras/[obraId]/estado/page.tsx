@@ -15,6 +15,7 @@ import { calcularValorM2 } from "@/lib/metro-cuadrado";
 import { getObraPorSlug } from "@/lib/obras";
 import {
   superficieConstruccion,
+  superficieDelLote,
   superficieVenta,
 } from "@/lib/superficies";
 import { calcularPlazo, leerDesvio } from "@/lib/plazo";
@@ -46,7 +47,7 @@ export default async function EstadoDeObraPage({
     getLote(
       obra.id,
       obra.lote_valor_usd,
-      obra.lote_superficie_m2,
+      superficieDelLote(obra),
       obra.lote_vendedor,
       obra.lote_detalle
     ),

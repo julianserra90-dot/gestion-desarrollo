@@ -1,6 +1,7 @@
 // SÓLO SERVIDOR.
 import { metrosPorPixel } from "@/lib/planta-dibujo";
 import {
+  TIPOS_DE_SUPERFICIE,
   medirSuperficies,
   porcentajesDeLaObra,
   sumarMedidas,
@@ -37,17 +38,22 @@ export async function medirSuperficiesDeLaObra(obraId: string, porcentajes: Porc
     ];
   });
   // Las plantas que son el edificio: las que usa algún piso, o todas si los
-  // pisos no se definieron. Las que de éstas no miden, faltan marcar.
+  // pisos no se definieron (menos una que sólo tiene el lote: es la
+  // implantación, no un piso). Las que de éstas no miden venta ni obra,
+  // faltan marcar.
   const conPisos = new Set(pisos.map((p) => p.plantaId).filter(Boolean));
-  const delEdificio = conPisos.size > 0 ? plantas.filter((p) => conPisos.has(p.id)) : plantas;
+  const soloLote = (p: (typeof plantas)[number]) =>
+    p.dibujo.superficies.length > 0 && p.dibujo.superficies.every((s) => s.clase === "lote");
+  const delEdificio =
+    conPisos.size > 0 ? plantas.filter((p) => conPisos.has(p.id)) : plantas.filter((p) => !soloLote(p));
   const faltan = delEdificio
-    .filter((p) => !porPlanta.some((m) => m.id === p.id))
+    .filter((p) => !porPlanta.some((m) => m.id === p.id && m.medidas.obraDesde !== null))
     .map((p) => ({ id: p.id, nombre: p.nombre }));
   return { porPlanta, total: sumarMedidas(porPlanta.map((p) => p.medidas)), faltan };
 }
 
 /**
- * Rehace los m² de venta y de obra que salen de las plantas y los guarda en
+ * Rehace los m² de venta, de obra y del lote que salen de las plantas y los guarda en
  * la obra. Se llama después de todo lo que los cambia: guardar una planta
  * (sus contornos, sus pisos iguales), la definición de pisos, borrar una
  * planta y los porcentajes de la obra.
@@ -69,14 +75,20 @@ export async function recalcularSuperficiesDeLasPlantas(obraId: string): Promise
   // Sólo con el edificio entero marcado (pedido del usuario, 14/12/2026: con
   // la planta tipo marcada y la baja no, la obra pasaba a medir la mitad y el
   // beneficio daba negativo). Hasta entonces valen las cargadas a mano.
-  const hay = porPlanta.length > 0 && faltan.length === 0;
+  const hay = porPlanta.some((m) => m.medidas.obraDesde !== null) && faltan.length === 0;
+  // La venta, sólo si hay alguna de venta: con el edificio marcado nada más
+  // que con construcción, la de venta sigue siendo la de a mano.
+  const hayVenta =
+    hay && porPlanta.some((m) => TIPOS_DE_SUPERFICIE.some(({ valor }) => m.medidas.porTipo[valor].area > 0));
   const redondo = (n: number) => Math.round(n * 100) / 100;
 
   const { error } = await supabase
     .from("obras")
     .update({
-      sup_venta_plantas_m2: hay ? redondo(total.venta) : null,
+      sup_venta_plantas_m2: hayVenta ? redondo(total.venta) : null,
       sup_construccion_plantas_m2: hay ? redondo(total.obra) : null,
+      // El lote no depende de que esté todo el edificio: es un contorno solo.
+      sup_lote_plantas_m2: total.lote > 0 ? redondo(total.lote) : null,
     })
     .eq("id", obraId);
   return error ? { error: error.message } : {};

@@ -121,7 +121,8 @@ export function unidadesDelPlano(
 
   for (const planta of plantas) {
     if (planta.mpp === null) continue;
-    const conUnidad = planta.superficies.filter((s) => s.unidad.trim());
+    // Sólo lo que se vende: lo de construcción y el lote no son de una unidad.
+    const conUnidad = planta.superficies.filter((s) => s.clase === "venta" && s.unidad.trim());
     if (conUnidad.length === 0) continue;
     const { superficies: medidas } = medirSuperficies(conUnidad, planta.mpp, porcentajes);
 

@@ -17,6 +17,15 @@
  *   Un hall común marcado al 0 % no se vende, pero sí se construye: por eso
  *   la de obra no mira el porcentaje.
  *
+ * Desde el 16/12/2026 (pedido del usuario: "calcular los m² de obra, venta y
+ * lote, en capas distintas, que no se pisen") cada contorno es de una
+ * **clase**:
+ * - **venta**: lo de arriba.
+ * - **obra**: lo que se construye, con su tipo (la descubierta no suma). En
+ *   una planta que tiene alguna, los m² de obra salen de éstas y no de las de
+ *   venta: el muro y el palier se construyen y no se venden.
+ * - **lote**: el terreno. Se cuenta una vez, aunque la planta se repita.
+ *
  * Los puntos están en píxeles del plano, como todo el dibujo; los metros
  * salen de la escala.
  */
@@ -31,8 +40,18 @@ export const TIPOS_DE_SUPERFICIE: { valor: TipoDeSuperficie; nombre: string }[] 
   { valor: "descubierta", nombre: "Descubierta" },
 ];
 
+export type ClaseDeSuperficie = "venta" | "obra" | "lote";
+
+export const CLASES_DE_SUPERFICIE: { valor: ClaseDeSuperficie; nombre: string }[] = [
+  { valor: "venta", nombre: "Venta" },
+  { valor: "obra", nombre: "Construcción" },
+  { valor: "lote", nombre: "Lote" },
+];
+
 export type Superficie = {
   id: string;
+  /** De venta, de construcción o del lote. Un dibujo de antes: de venta. */
+  clase: ClaseDeSuperficie;
   /** Lo que es: "Depto 1A", "Balcón", "Hall". "" sin nombre. */
   nombre: string;
   /**
@@ -120,17 +139,25 @@ export type MedidaDeSuperficie = {
 
 export type MedidasDeSuperficies = {
   superficies: MedidaDeSuperficie[];
-  /** Por tipo: los m² enteros y los que se venden. */
+  /** Por tipo, sólo las de venta: los m² enteros y los que se venden. */
   porTipo: Record<TipoDeSuperficie, { area: number; venta: number }>;
   /** Los m² que se venden, de todas. */
   venta: number;
-  /** Los m² construidos: la cubierta y la semicubierta enteras. */
+  /**
+   * Los m² construidos: la cubierta y la semicubierta enteras de las de
+   * construcción o, si la planta no tiene ninguna, de las de venta.
+   */
   obra: number;
+  /** De dónde salen los de obra en esta planta. Null si no hay de ninguna. */
+  obraDesde: "obra" | "venta" | null;
+  /** Los m² del lote. No se multiplican por los pisos: el terreno es uno. */
+  lote: number;
 };
 
 /**
  * Lo que mide cada superficie de una planta y los totales, por un piso.
- * `veces` multiplica los totales —no cada superficie—: los pisos iguales.
+ * `veces` multiplica los totales —no cada superficie—: los pisos iguales. El
+ * lote no: hay un solo terreno.
  */
 export function medirSuperficies(
   superficies: Superficie[],
@@ -143,8 +170,18 @@ export function medirSuperficies(
     semicubierta: { area: 0, venta: 0 },
     descubierta: { area: 0, venta: 0 },
   };
+  let obraPropia = 0;
+  let lote = 0;
   const medidas = superficies.map((s) => {
     const area = areaDeSuperficie(s, mpp);
+    if (s.clase === "lote") {
+      lote += area;
+      return { id: s.id, area, porcentaje: 0, venta: 0 };
+    }
+    if (s.clase === "obra") {
+      if (esConstruida(s.tipo)) obraPropia += area * veces;
+      return { id: s.id, area, porcentaje: 0, venta: 0 };
+    }
     const porcentaje = porcentajeDe(s, porcentajes);
     const venta = (area * porcentaje) / 100;
     porTipo[s.tipo].area += area * veces;
@@ -152,15 +189,26 @@ export function medirSuperficies(
     return { id: s.id, area, porcentaje, venta };
   });
   const venta = TIPOS_DE_SUPERFICIE.reduce((t, { valor }) => t + porTipo[valor].venta, 0);
-  const obra = TIPOS_DE_SUPERFICIE.reduce(
+  const hayObra = superficies.some((s) => s.clase === "obra");
+  const hayVenta = superficies.some((s) => s.clase === "venta");
+  const obraDeVenta = TIPOS_DE_SUPERFICIE.reduce(
     (t, { valor }) => t + (esConstruida(valor) ? porTipo[valor].area : 0),
     0
   );
-  return { superficies: medidas, porTipo, venta, obra };
+  return {
+    superficies: medidas,
+    porTipo,
+    venta,
+    obra: hayObra ? obraPropia : obraDeVenta,
+    obraDesde: hayObra ? "obra" : hayVenta ? "venta" : null,
+    lote,
+  };
 }
 
 /** Suma las medidas de varias plantas, ya multiplicadas por sus pisos. */
-export function sumarMedidas(lista: MedidasDeSuperficies[]): Omit<MedidasDeSuperficies, "superficies"> {
+export function sumarMedidas(
+  lista: MedidasDeSuperficies[]
+): Omit<MedidasDeSuperficies, "superficies" | "obraDesde"> {
   const porTipo: MedidasDeSuperficies["porTipo"] = {
     cubierta: { area: 0, venta: 0 },
     semicubierta: { area: 0, venta: 0 },
@@ -176,6 +224,7 @@ export function sumarMedidas(lista: MedidasDeSuperficies[]): Omit<MedidasDeSuper
     porTipo,
     venta: lista.reduce((t, m) => t + m.venta, 0),
     obra: lista.reduce((t, m) => t + m.obra, 0),
+    lote: lista.reduce((t, m) => t + m.lote, 0),
   };
 }
 
@@ -202,6 +251,7 @@ export function leerSuperficies(valor: unknown): Superficie[] {
     return [
       {
         id: r.id,
+        clase: CLASES_DE_SUPERFICIE.find((c) => c.valor === r.clase)?.valor ?? "venta",
         nombre: typeof r.nombre === "string" ? r.nombre : "",
         unidad: typeof r.unidad === "string" ? r.unidad : "",
         tipo: TIPOS_DE_SUPERFICIE.find((t) => t.valor === r.tipo)?.valor ?? "cubierta",

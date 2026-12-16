@@ -10,7 +10,7 @@ import { formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getLote } from "@/lib/lote";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
-import { superficieConstruccion, superficieVenta } from "@/lib/superficies";
+import { superficieConstruccion, superficieDelLote, superficieVenta } from "@/lib/superficies";
 import { getTotalesUsd } from "@/lib/totales-usd";
 
 /**
@@ -77,7 +77,7 @@ export default async function ResumenObraPage({
     getLote(
       obra.id,
       obra.lote_valor_usd,
-      obra.lote_superficie_m2,
+      superficieDelLote(obra),
       obra.lote_vendedor,
       obra.lote_detalle
     ),

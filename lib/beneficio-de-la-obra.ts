@@ -6,6 +6,7 @@ import { getLote } from "@/lib/lote";
 import type { getObraPorSlug } from "@/lib/obras";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { medirSuperficiesDeLaObra } from "@/lib/superficies-de-plantas";
+import { superficieDelLote } from "@/lib/superficies";
 import { getTotalesUsd } from "@/lib/totales-usd";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
 import { precioDeUnidad } from "@/lib/unidades-funcionales";
@@ -26,7 +27,7 @@ const redondo = (n: number) => Math.round(n * 100) / 100;
  */
 async function getSuperficiesYTerreno(obra: Obra) {
   const [lote, medidas] = await Promise.all([
-    getLote(obra.id, obra.lote_valor_usd, obra.lote_superficie_m2, obra.lote_vendedor, obra.lote_detalle),
+    getLote(obra.id, obra.lote_valor_usd, superficieDelLote(obra), obra.lote_vendedor, obra.lote_detalle),
     medirSuperficiesDeLaObra(obra.id, porcentajesDeLaObra(obra)),
   ]);
 
