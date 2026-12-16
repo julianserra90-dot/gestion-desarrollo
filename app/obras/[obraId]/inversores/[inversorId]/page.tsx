@@ -158,22 +158,37 @@ export default async function FichaDeInversorPage({
             <h3 style={ui.sectionTitle}>Sus unidades</h3>
           </div>
           <section style={ui.panel}>
-            <table style={ui.table}>
+            {/* Anchos fijos (pedido del usuario, 15/12/2026: "que se vea
+                ordenado"): los textos a la izquierda y las cifras juntas a la
+                derecha. */}
+            <table style={tablaFija}>
+              <colgroup>
+                <col style={{ width: "88px" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "14%" }} />
+                <col />
+              </colgroup>
               <thead>
                 <tr>
-                  <th style={ui.th}>Unidad</th>
                   <th style={ui.th}>Imagen</th>
+                  <th style={ui.th}>Unidad</th>
                   <th style={ui.th}>Tipo</th>
-                  <th style={ui.thRight}>De venta</th>
-                  <th style={ui.th}>Forma</th>
-                  <th style={ui.thRight}>Valor</th>
                   <th style={ui.th}>Estado</th>
+                  <th style={ui.th}>Forma</th>
+                  <th style={ui.thRight}>De venta</th>
+                  <th style={ui.thRight}>Valor</th>
                 </tr>
               </thead>
               <tbody>
                 {suyas.map((u) => (
                   <tr key={u.clave}>
-                    <td style={ui.td}>
+                    <td style={{ ...celda, padding: "8px 12px" }}>
+                      <ImagenDeUnidad obraId={obra.id} slug={obra.slug} rotulo={u.rotulo} datos={u.datos} />
+                    </td>
+                    <td style={celda}>
                       {u.enElPlano ? (
                         <Link
                           href={`/obras/${obra.slug}/unidades?unidad=${encodeURIComponent(u.clave)}`}
@@ -185,14 +200,11 @@ export default async function FichaDeInversorPage({
                         <strong>{u.rotulo}</strong>
                       )}
                     </td>
-                    <td style={{ ...ui.td, padding: "6px 12px" }}>
-                      <ImagenDeUnidad obraId={obra.id} slug={obra.slug} rotulo={u.rotulo} datos={u.datos} />
-                    </td>
-                    <td style={ui.td}>{u.tipo}</td>
-                    <td style={ui.tdRight}>{u.venta === null ? "—" : formatM2(u.venta)}</td>
-                    <td style={ui.td}>{u.forma}</td>
-                    <td style={ui.tdRight}>{u.precio === null ? "—" : formatUSD(u.precio)}</td>
-                    <td style={{ ...ui.td, color: COLOR_DE_ESTADO[u.estado], fontWeight: 600 }}>{u.estado}</td>
+                    <td style={celda}>{u.tipo}</td>
+                    <td style={{ ...celda, color: COLOR_DE_ESTADO[u.estado], fontWeight: 600 }}>{u.estado}</td>
+                    <td style={celda}>{u.forma}</td>
+                    <td style={celdaDerecha}>{u.venta === null ? "—" : formatM2(u.venta)}</td>
+                    <td style={{ ...celdaDerecha, fontWeight: 600 }}>{u.precio === null ? "—" : formatUSD(u.precio)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -225,7 +237,13 @@ export default async function FichaDeInversorPage({
             a él como quien aporta.
           </p>
         ) : (
-          <table style={ui.table}>
+          <table style={tablaFija}>
+            <colgroup>
+              <col style={{ width: "140px" }} />
+              <col />
+              <col style={{ width: "180px" }} />
+              <col style={{ width: "88px" }} />
+            </colgroup>
             <thead>
               <tr>
                 <th style={ui.th}>Fecha</th>
@@ -237,16 +255,16 @@ export default async function FichaDeInversorPage({
             <tbody>
               {(aportes ?? []).map((a) => (
                 <tr key={a.id}>
-                  <td style={{ ...ui.td, ...compacta }}>{formatDate(a.fecha)}</td>
-                  <td style={ui.td}>{a.concepto}</td>
+                  <td style={{ ...celda, ...compacta }}>{formatDate(a.fecha)}</td>
+                  <td style={celda}>{a.concepto}</td>
                   {/* En la moneda en que se aportó, no valuado: es la moneda en
                       la que descuenta. */}
-                  <td style={ui.tdRight}>
+                  <td style={{ ...celdaDerecha, fontWeight: 600 }}>
                     {a.moneda === "USD"
                       ? formatUSD(Number(a.monto_usd ?? 0))
                       : formatMoney(Number(a.monto))}
                   </td>
-                  <td style={ui.td}>
+                  <td style={celdaDerecha}>
                     <Link
                       href={`/obras/${obra.slug}/ingresos/${a.id}/editar`}
                       style={editarLink}
@@ -267,7 +285,12 @@ export default async function FichaDeInversorPage({
             <h3 style={ui.sectionTitle}>Resúmenes enviados</h3>
           </div>
           <section style={ui.panel}>
-            <table style={ui.table}>
+            <table style={tablaFija}>
+              <colgroup>
+                <col style={{ width: "140px" }} />
+                <col />
+                <col style={{ width: "88px" }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th style={ui.th}>Fecha</th>
@@ -278,11 +301,11 @@ export default async function FichaDeInversorPage({
               <tbody>
                 {(enviados ?? []).map((e) => (
                   <tr key={e.id}>
-                    <td style={{ ...ui.td, ...compacta }}>{formatDate(diaEnBuenosAires(e.creado_en))}</td>
-                    <td style={ui.td}>
+                    <td style={{ ...celda, ...compacta }}>{formatDate(diaEnBuenosAires(e.creado_en))}</td>
+                    <td style={celda}>
                       {new Date(e.creado_en).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
                     </td>
-                    <td style={ui.td}>
+                    <td style={celdaDerecha}>
                       <Link href={`/obras/${obra.slug}/inversores/${inversor.id}/resumen?registro=${e.id}`} style={editarLink}>
                         Ver
                       </Link>
@@ -313,6 +336,13 @@ function Montos({ ars, usd, color }: { ars: number; usd: number; color?: string 
 const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 
 const compacta = { whiteSpace: "nowrap" as const };
+
+/** Las tablas de la ficha, con columnas de ancho fijo: no bailan según el contenido. */
+const tablaFija = { ...ui.table, tableLayout: "fixed" as const };
+
+const celda = { ...ui.td, verticalAlign: "middle" as const, overflowWrap: "anywhere" as const };
+
+const celdaDerecha = { ...celda, textAlign: "right" as const, whiteSpace: "nowrap" as const };
 
 const editarLink = {
   color: "#1C2026",
