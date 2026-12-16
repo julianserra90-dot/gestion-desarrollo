@@ -303,7 +303,11 @@ export default async function Edificio3DPage({
           <p style={{ ...ui.vacio, margin: "24px" }}>
             {pisosDeObra.length === 0
               ? "Todavía no hay pisos definidos en esta obra: definilos para decir a qué nivel va cada planta."
-              : "Ningún piso tiene todavía una planta dibujada y con escala."}
+              : sinPlanta === pisosDeObra.length
+                ? // Lo que pasa casi siempre al empezar (16/12/2026): la planta
+                  // está dibujada pero ningún piso la tiene elegida.
+                  "Ningún piso tiene una planta asignada: elegila en Definir pisos."
+                : "Ningún piso tiene todavía una planta dibujada y con escala."}
           </p>
         )}
       </div>
