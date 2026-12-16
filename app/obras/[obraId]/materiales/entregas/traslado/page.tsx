@@ -2,6 +2,7 @@ import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
+import CantidadEnColumna from "@/components/CantidadEnColumna";
 import * as ui from "@/components/ui";
 import { getEntregasDeObra, guardadoEn } from "@/lib/entregas";
 import { formatCantidad } from "@/lib/entregas-calculo";
@@ -76,7 +77,14 @@ export default async function TrasladoPage({
           {guardado.length === 0 ? (
             <p style={{ ...ui.vacio, marginTop: "20px" }}>No hay nada de esta obra en el depósito.</p>
           ) : (
-            <table style={{ ...ui.table, marginTop: "20px" }}>
+            <table className="tabla-fija" style={{ ...ui.table, tableLayout: "fixed", marginTop: "20px" }}>
+              <colgroup>
+                <col />
+                <col />
+                <col style={{ width: "110px" }} />
+                <col style={{ width: "140px" }} />
+                <col style={{ width: "80px" }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th style={ui.th}>Material</th>
@@ -92,15 +100,10 @@ export default async function TrasladoPage({
                     <td style={ui.td}>{g.material}</td>
                     <td style={ui.td}>{g.compra}</td>
                     <td style={ui.tdRight}>{formatCantidad(g.cantidad)}</td>
-                    <td style={{ ...ui.td, width: "140px" }}>
-                      <input
-                        type="number"
+                    <td style={ui.celdaDeCantidad}>
+                      <CantidadEnColumna
                         name={`llevar_${g.gastoId}_${g.materialId}`}
-                        min="0"
-                        max={g.cantidad}
-                        step="0.001"
-                        placeholder="0"
-                        style={{ ...ui.input, textAlign: "right" }}
+                        etiqueta={`Cantidad de ${g.material} que se lleva`}
                       />
                     </td>
                     <td style={ui.td}>{g.unidad}</td>

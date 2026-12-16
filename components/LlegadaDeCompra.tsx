@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import CantidadEnColumna from "@/components/CantidadEnColumna";
 import * as ui from "@/components/ui";
 import { recibirMarcado } from "@/app/obras/[obraId]/materiales/entregas/actions";
 import { formatCantidad } from "@/lib/entregas-calculo";
@@ -99,19 +100,14 @@ export default function LlegadaDeCompra({
                 </td>
                 <td style={ui.td}>{m.material}</td>
                 <td style={{ ...ui.tdRight, color: ui.ROJO }}>{formatCantidad(m.pendiente)}</td>
-                <td style={celdaCantidad}>
+                <td style={ui.celdaDeCantidad}>
                   {/* Se monta al tildar, con lo que faltaba: sin tilde no va. */}
                   {tildado && (
-                    <input
-                      type="number"
+                    <CantidadEnColumna
                       name={`cantidad_${m.materialId}`}
-                      defaultValue={m.pendiente}
-                      min="0"
-                      max={m.pendiente}
-                      step="any"
+                      etiqueta={`Cantidad de ${m.material} que llegó`}
+                      inicial={m.pendiente}
                       required
-                      aria-label={`Cantidad de ${m.material} que llegó`}
-                      style={inputCantidad}
                     />
                   )}
                 </td>
@@ -149,20 +145,6 @@ const tituloCompra = {
 const tabla = {
   ...ui.table,
   tableLayout: "fixed" as const,
-};
-
-const celdaCantidad = {
-  ...ui.tdRight,
-  paddingTop: "8px",
-  paddingBottom: "8px",
-};
-
-// Más baja que un campo común: tildar no tiene que agrandar el renglón.
-const inputCantidad = {
-  ...ui.input,
-  padding: "6px 10px",
-  width: "100%",
-  textAlign: "right" as const,
 };
 
 const pie = {

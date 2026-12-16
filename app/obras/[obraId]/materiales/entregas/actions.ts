@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo, type ArchivoSubido } from "@/lib/drive";
 import { getEntregasDeCompra, getEntregasDeObra, guardadoEn } from "@/lib/entregas";
+import { leerCantidad } from "@/lib/entregas-calculo";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,7 +41,7 @@ export async function recibirMarcado(formData: FormData) {
   const items: { material_id: string; cantidad: number; orden: number }[] = [];
   for (const m of compra?.materiales ?? []) {
     if (formData.get(`llego_${m.materialId}`) === null) continue;
-    const cantidad = Number(String(formData.get(`cantidad_${m.materialId}`) ?? "").replace(",", "."));
+    const cantidad = leerCantidad(String(formData.get(`cantidad_${m.materialId}`) ?? ""));
     if (!(cantidad > 0)) volverA(entregas(slug), `Poné cuánto llegó de ${m.material}.`);
     if (cantidad > m.pendiente + 0.0005) {
       volverA(entregas(slug), `De ${m.material} faltaban ${m.pendiente}: no puede llegar más.`);
@@ -134,7 +135,7 @@ export async function crearTraslado(formData: FormData) {
   for (const g of hay) {
     const escrito = String(formData.get(`llevar_${g.gastoId}_${g.materialId}`) ?? "").trim();
     if (escrito === "") continue;
-    const cantidad = Number(escrito.replace(",", "."));
+    const cantidad = leerCantidad(escrito);
     if (!Number.isFinite(cantidad) || cantidad < 0) volver(`Revisá la cantidad de ${g.material}.`);
     if (cantidad === 0) continue;
     if (cantidad > g.cantidad + 0.0005) {

@@ -128,6 +128,15 @@ export function textoDeComprobante(g: {
  * Las cantidades no son plata: 2.500 ladrillos se escriben sin decimales, pero
  * 6,5 m³ de arena los necesitan. Se muestran los que tengan, hasta tres.
  */
+/**
+ * Una cantidad escrita como se muestra ("27.000", "2,5"): el punto separa
+ * miles y la coma, decimales. NaN si no es un número.
+ */
+export function leerCantidad(texto: string): number {
+  const limpio = texto.trim().replace(/\./g, "").replace(",", ".");
+  return limpio === "" ? NaN : Number(limpio);
+}
+
 export function formatCantidad(valor: number): string {
   return new Intl.NumberFormat("es-AR", {
     minimumFractionDigits: 0,
