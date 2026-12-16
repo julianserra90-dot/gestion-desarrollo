@@ -2,6 +2,7 @@ import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import CronogramaDePago from "@/components/CronogramaDePago";
 import DocumentosDelInversor from "@/components/DocumentosDelInversor";
+import ImagenDeUnidad from "@/components/ImagenDeUnidad";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
@@ -60,6 +61,7 @@ export default async function FichaDeInversorPage({
       venta: f.delPlano?.medida.venta ?? null,
       precio: precioDeUnidad(f.datos, f.delPlano?.medida ?? null, valorM2, costoM2Venta),
       forma: formaDePrecio(f.datos),
+      datos: f.datos,
     }));
 
   const [plan, indices] = await Promise.all([getPlanDePago(inversor.id), getIndicesCac()]);
@@ -160,6 +162,7 @@ export default async function FichaDeInversorPage({
               <thead>
                 <tr>
                   <th style={ui.th}>Unidad</th>
+                  <th style={ui.th}>Imagen</th>
                   <th style={ui.th}>Tipo</th>
                   <th style={ui.thRight}>De venta</th>
                   <th style={ui.th}>Forma</th>
@@ -181,6 +184,9 @@ export default async function FichaDeInversorPage({
                       ) : (
                         <strong>{u.rotulo}</strong>
                       )}
+                    </td>
+                    <td style={{ ...ui.td, padding: "6px 12px" }}>
+                      <ImagenDeUnidad obraId={obra.id} slug={obra.slug} rotulo={u.rotulo} datos={u.datos} />
                     </td>
                     <td style={ui.td}>{u.tipo}</td>
                     <td style={ui.tdRight}>{u.venta === null ? "—" : formatM2(u.venta)}</td>
