@@ -7,7 +7,7 @@ import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getIndicesCac } from "@/lib/computo";
-import { DOCUMENTOS_FIJOS, DOCUMENTOS_SUGERIDOS, getInversor, getPlanDePago } from "@/lib/inversores";
+import { DOCUMENTOS_SUGERIDOS, getInversor, getPlanDePago } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
@@ -194,7 +194,6 @@ export default async function FichaDeInversorPage({
       <DocumentosDelInversor
         slug={obra.slug}
         inversorId={inversor.id}
-        fijos={DOCUMENTOS_FIJOS}
         sugeridos={DOCUMENTOS_SUGERIDOS}
         documentos={(documentos ?? []).map((d) => ({ id: d.id, tipo: d.tipo, driveFileId: d.drive_file_id, nombre: d.nombre }))}
         volver={`/obras/${obra.slug}/inversores/${inversor.id}`}

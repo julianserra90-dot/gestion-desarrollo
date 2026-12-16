@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { quitarDocumentoDelInversor, subirDocumentoDelInversor } from "@/app/obras/[obraId]/inversores/actions";
 import { useConfirmacion } from "@/components/Confirmacion";
 import * as ui from "@/components/ui";
@@ -24,25 +24,21 @@ function clave(nombre: string) {
 
 /**
  * Los documentos de la ficha de un inversor o comprador (pedido del usuario,
- * 15/12/2026). Un renglón por documento, con sus archivos y el botón para
- * subir otro. El boleto, la factura y la escritura están siempre; "Cargar
- * archivo" suma uno con el nombre que se le ponga (un documento de
- * identidad, un poder…). Los archivos van a Drive, a la carpeta con el
- * nombre de la persona.
+ * 15/12/2026). Un renglón por documento cargado, con sus archivos y el botón
+ * para subir otro. "Cargar archivo" pide qué documento es —de una lista o
+ * con un nombre propio— y el archivo; sin nada cargado no hay renglones
+ * vacíos. Los archivos van a Drive, a la carpeta con el nombre de la persona.
  */
 export default function DocumentosDelInversor({
   slug,
   inversorId,
-  fijos,
   sugeridos,
   documentos,
   volver,
 }: {
   slug: string;
   inversorId: string;
-  /** Los renglones que están siempre, aunque falten. */
-  fijos: readonly string[];
-  /** Los nombres que se ofrecen al cargar uno nuevo. */
+  /** Los documentos que se ofrecen en la lista al cargar uno nuevo. */
   sugeridos: readonly string[];
   documentos: DocumentoDelInversor[];
   /** Adónde vuelve el visor al cerrar un archivo: la ficha. */
@@ -52,11 +48,13 @@ export default function DocumentosDelInversor({
   const { preguntar, dialogo } = useConfirmacion();
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** El nombre del documento nuevo, mientras se carga; null sin cargar. */
-  const [nuevo, setNuevo] = useState<string | null>(null);
+  const [, empezar] = useTransition();
+  /** El documento nuevo, mientras se carga: lo elegido de la lista y, con
+   *  "Otro nombre", el que se escribe. Null sin cargar. */
+  const [nuevo, setNuevo] = useState<{ eleccion: string; propio: string } | null>(null);
 
-  // Los de siempre y después los demás, en el orden en que se cargaron.
-  const renglones: string[] = [...fijos];
+  // Los cargados, en el orden en que se cargaron.
+  const renglones: string[] = [];
   for (const d of documentos) {
     if (!renglones.some((r) => clave(r) === clave(d.tipo))) renglones.push(d.tipo);
   }
@@ -79,7 +77,6 @@ export default function DocumentosDelInversor({
       setError(r.error);
       return false;
     }
-    router.refresh();
     return true;
   };
 
@@ -95,7 +92,10 @@ export default function DocumentosDelInversor({
   };
 
   const quieto = ocupado !== null ? { opacity: 0.6, cursor: "default" } : {};
-  const sinNombre = nuevo === null || !nuevo.trim();
+  // La lista: los de siempre y los que ya se usaron en esta ficha.
+  const opciones = [...sugeridos, ...renglones.filter((r) => !sugeridos.some((s) => clave(s) === clave(r)))];
+  const escrito = nuevo === null ? "" : nuevo.eleccion === OTRO ? nuevo.propio : nuevo.eleccion;
+  const sinNombre = !escrito.trim();
 
   return (
     <>
@@ -104,7 +104,7 @@ export default function DocumentosDelInversor({
         <button
           type="button"
           onClick={() => {
-            setNuevo("");
+            setNuevo({ eleccion: "", propio: "" });
             setError(null);
           }}
           disabled={nuevo !== null}
@@ -114,6 +114,7 @@ export default function DocumentosDelInversor({
         </button>
       </div>
 
+      {(renglones.length > 0 || nuevo !== null || error) && (
       <section style={ui.panel}>
         <table style={ui.table}>
           <thead>
@@ -160,9 +161,13 @@ export default function DocumentosDelInversor({
                         disabled={ocupado !== null}
                         style={{ display: "none" }}
                         onChange={(e) => {
-                          void subir(tipo, e.target.files).finally(() => {
-                            e.target.value = "";
-                          });
+                          void subir(tipo, e.target.files)
+                            .then((bien) => {
+                              if (bien) empezar(() => router.refresh());
+                            })
+                            .finally(() => {
+                              e.target.value = "";
+                            });
                         }}
                       />
                     </label>
@@ -171,39 +176,55 @@ export default function DocumentosDelInversor({
               );
             })}
 
-            {/* El documento nuevo: primero el nombre, después el archivo. */}
+            {/* El documento nuevo: qué es —de la lista o con otro nombre— y
+                después el archivo. */}
             {nuevo !== null && (
               <tr>
                 <td style={celda}>
-                  <input
+                  <select
                     autoFocus
-                    value={nuevo}
-                    onChange={(e) => setNuevo(e.target.value)}
+                    value={nuevo.eleccion}
+                    onChange={(e) => setNuevo({ ...nuevo, eleccion: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.key === "Escape") setNuevo(null);
                     }}
-                    list="documentos-sugeridos"
-                    maxLength={120}
-                    placeholder="Nombre del documento"
-                    aria-label="Nombre del documento"
-                    style={{ ...ui.input, padding: "8px 10px", fontSize: "13px" }}
-                  />
-                  <datalist id="documentos-sugeridos">
-                    {sugeridos
-                      .filter((s) => !documentos.some((d) => clave(d.tipo) === clave(s)))
-                      .map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                  </datalist>
+                    aria-label="Qué documento es"
+                    style={campo}
+                  >
+                    <option value="" disabled>
+                      Tipo de documento
+                    </option>
+                    {opciones.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                    <option value={OTRO}>Otro nombre…</option>
+                  </select>
                 </td>
-                <td style={celda}></td>
+                <td style={celda}>
+                  {nuevo.eleccion === OTRO && (
+                    <input
+                      autoFocus
+                      value={nuevo.propio}
+                      onChange={(e) => setNuevo({ ...nuevo, propio: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setNuevo(null);
+                      }}
+                      maxLength={120}
+                      placeholder="Nombre del documento"
+                      aria-label="Nombre del documento"
+                      style={{ ...campo, maxWidth: "320px" }}
+                    />
+                  )}
+                </td>
                 <td style={{ ...celda, whiteSpace: "nowrap" }}>
                   <div style={acciones}>
                     <button type="button" onClick={() => setNuevo(null)} disabled={ocupado !== null} style={{ ...quitarBoton, fontSize: "13px" }}>
                       Cancelar
                     </button>
                     <label style={{ ...subirBoton, ...(sinNombre ? { opacity: 0.45, cursor: "default" } : quieto) }}>
-                      {nuevo !== null && ocupado === nombreDe(nuevo) && !sinNombre ? "Subiendo…" : "Elegir archivo"}
+                      {!sinNombre && ocupado === nombreDe(escrito) ? "Subiendo…" : "Elegir archivo"}
                       <input
                         type="file"
                         multiple
@@ -212,10 +233,16 @@ export default function DocumentosDelInversor({
                         disabled={sinNombre || ocupado !== null}
                         style={{ display: "none" }}
                         onChange={(e) => {
-                          const tipo = nombreDe(nuevo ?? "");
+                          const tipo = nombreDe(escrito);
                           void subir(tipo, e.target.files)
                             .then((bien) => {
-                              if (bien) setNuevo(null);
+                              // El renglón nuevo se va junto con la llegada del
+                              // documento: la sección no parpadea.
+                              if (bien)
+                                empezar(() => {
+                                  setNuevo(null);
+                                  router.refresh();
+                                });
                             })
                             .finally(() => {
                               e.target.value = "";
@@ -230,13 +257,19 @@ export default function DocumentosDelInversor({
           </tbody>
         </table>
         {error && <p style={{ ...ui.note, color: ui.ROJO, marginTop: "12px" }}>{error}</p>}
-        {dialogo}
       </section>
+      )}
+      {dialogo}
     </>
   );
 }
 
 const ACEPTA = "application/pdf,image/*,.doc,.docx";
+
+/** La opción de la lista para escribir un nombre propio. */
+const OTRO = "__otro__";
+
+const campo = { ...ui.input, padding: "8px 10px", fontSize: "13px" };
 
 const celda = { ...ui.td, verticalAlign: "middle" as const };
 

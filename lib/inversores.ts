@@ -36,14 +36,11 @@ export type Inversor = {
 export const TIPOS = ["Inversor", "Comprador"];
 
 /**
- * Los documentos de la ficha que se muestran siempre, aunque falten. Los demás
- * llevan el nombre que se les ponga al cargarlos (pedido del usuario,
- * 15/12/2026: "por ejemplo documento de identidad").
+ * La lista de documentos que se ofrece al cargar uno en la ficha. Si no está,
+ * se le pone otro nombre (pedido del usuario, 15/12/2026: "puedo elegir de un
+ * listado qué tipo de archivo es o poner un nombre personalizado").
  */
-export const DOCUMENTOS_FIJOS = ["Boleto de compraventa", "Factura de compra", "Escritura"] as const;
-
-/** Los nombres que se sugieren al cargar un documento nuevo. */
-export const DOCUMENTOS_SUGERIDOS = [...DOCUMENTOS_FIJOS, "Documento de identidad"];
+export const DOCUMENTOS_SUGERIDOS = ["Boleto de compraventa", "Factura de compra", "Escritura", "Documento de identidad"];
 
 export function nombreCompleto(nombre: string, apellido: string | null) {
   return [nombre, apellido].filter(Boolean).join(" ");
