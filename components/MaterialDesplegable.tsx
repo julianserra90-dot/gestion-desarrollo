@@ -8,8 +8,10 @@ import * as ui from "@/components/ui";
  * compras (pedido del usuario, 16/12/2026: con muchas facturas, todas a la
  * vista hacían la lista larguísima).
  *
- * `celdas` son las columnas que siguen al nombre; `children`, los renglones
- * de cada compra, que sólo se muestran abierto.
+ * La flecha va en una columna propia, antes del nombre: así el nombre arranca
+ * donde arranca el título de su columna. `celdas` son las columnas que
+ * siguen al nombre; `children`, los renglones de cada compra, que sólo se
+ * muestran abierto.
  */
 export default function MaterialDesplegable({
   material,
@@ -25,11 +27,16 @@ export default function MaterialDesplegable({
     <>
       <tr onClick={() => setAbierto(!abierto)} style={fila}>
         <td style={ui.td}>
-          <button type="button" aria-expanded={abierto} style={boton}>
-            <span style={flecha}>{abierto ? "▾" : "▸"}</span>
-            <span>{material}</span>
+          <button
+            type="button"
+            aria-expanded={abierto}
+            aria-label={`Compras de ${material}`}
+            style={boton}
+          >
+            {abierto ? "▾" : "▸"}
           </button>
         </td>
+        <td style={ui.td}>{material}</td>
         {celdas}
       </tr>
       {abierto && children}
@@ -42,22 +49,10 @@ const fila = {
 };
 
 const boton = {
-  display: "flex",
-  alignItems: "baseline",
   padding: 0,
   border: "none",
   background: "none",
   font: "inherit",
-  color: "inherit",
-  textAlign: "left" as const,
-  cursor: "pointer",
-};
-
-const flecha = {
-  display: "inline-block",
-  // Fijo: el nombre de cada compra, abajo, arranca donde arranca éste
-  // (`celdaCompraPrimera` en el Resumen deja estos 18px más).
-  width: "18px",
-  flexShrink: 0,
   color: "#5B6470",
+  cursor: "pointer",
 };

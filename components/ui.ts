@@ -181,14 +181,14 @@ export const tdRight = {
 
 /**
  * La celda de una cantidad que se escribe (`CantidadEnColumna`): sin aire a
- * la derecha, porque lo pone el campo, y más baja, para que el renglón no
+ * la izquierda, porque lo pone el campo, y más baja, para que el renglón no
  * crezca.
  */
 export const celdaDeCantidad = {
   ...td,
   paddingTop: "8px",
   paddingBottom: "8px",
-  paddingRight: 0,
+  paddingLeft: 0,
 };
 
 export const toolbar = {

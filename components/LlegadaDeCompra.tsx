@@ -79,8 +79,8 @@ export default function LlegadaDeCompra({
               />
             </th>
             <th style={ui.th}>Material</th>
-            <th style={ui.thRight}>Falta</th>
-            <th style={ui.thRight}>Llegó</th>
+            <th style={ui.th}>Falta</th>
+            <th style={ui.th}>Llegó</th>
             <th style={ui.th}>Unidad</th>
           </tr>
         </thead>
@@ -99,7 +99,7 @@ export default function LlegadaDeCompra({
                   />
                 </td>
                 <td style={ui.td}>{m.material}</td>
-                <td style={{ ...ui.tdRight, color: ui.ROJO }}>{formatCantidad(m.pendiente)}</td>
+                <td style={{ ...ui.td, color: ui.ROJO }}>{formatCantidad(m.pendiente)}</td>
                 <td style={ui.celdaDeCantidad}>
                   {/* Se monta al tildar, con lo que faltaba: sin tilde no va. */}
                   {tildado && (

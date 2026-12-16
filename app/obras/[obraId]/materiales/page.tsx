@@ -266,10 +266,13 @@ export default async function MaterialesPage({
 
               {grupo.filas.length > 0 && (
               /* Columnas de ancho fijo: las de todos los rubros quedan una
-                 debajo de la otra, abiertas o cerradas. */
+                 debajo de la otra, abiertas o cerradas. Título y dato, todos
+                 a la izquierda: una sola lógica para todas las columnas
+                 (pedido del usuario, 16/12/2026). */
               <div style={marcoTabla}>
               <table className="tabla-fija" style={tablaMateriales}>
                 <colgroup>
+                  <col style={{ width: "40px" }} />
                   <col />
                   <col style={{ width: "96px" }} />
                   <col style={{ width: "76px" }} />
@@ -280,13 +283,14 @@ export default async function MaterialesPage({
                 </colgroup>
                 <thead>
                   <tr>
+                    <th style={th}></th>
                     <th style={th}>Material</th>
-                    <th style={thDerecha}>Cantidad</th>
+                    <th style={th}>Cantidad</th>
                     <th style={th}>Unidad</th>
-                    <th style={thDerecha}>En obra</th>
-                    {hayDeposito && <th style={thDerecha}>En depósito</th>}
-                    <th style={thDerecha}>Pendiente</th>
-                    <th style={thDerecha}>Costo</th>
+                    <th style={th}>En obra</th>
+                    {hayDeposito && <th style={th}>En depósito</th>}
+                    <th style={th}>Pendiente</th>
+                    <th style={th}>Costo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -301,18 +305,18 @@ export default async function MaterialesPage({
                       material={fila.material}
                       celdas={
                       <>
-                        <td style={ui.tdRight}>
+                        <td style={ui.td}>
                           <strong>{formatCantidad(fila.cantidad)}</strong>
                         </td>
                         <td style={ui.td}>{fila.unidad}</td>
-                        <td style={ui.tdRight}>{formatCantidad(donde?.enObra ?? 0)}</td>
+                        <td style={ui.td}>{formatCantidad(donde?.enObra ?? 0)}</td>
                         {hayDeposito && (
-                          <td style={ui.tdRight}>
+                          <td style={ui.td}>
                             {donde?.enDeposito ? formatCantidad(donde.enDeposito) : "—"}
                           </td>
                         )}
                         {/* Lo que falta llegar lleva a Entregas, donde se marca. */}
-                        <td style={ui.tdRight}>
+                        <td style={ui.td}>
                           {donde?.pendiente ? (
                             <Link
                               href={`/obras/${obra.slug}/materiales/entregas`}
@@ -326,7 +330,7 @@ export default async function MaterialesPage({
                         </td>
                         {/* Sin precio cargado no hay costo, y un cero se leería
                             como "salió gratis". */}
-                        <td style={ui.tdRight}>
+                        <td style={ui.td}>
                           {fila.costo > 0 ? (
                             formatMoney(fila.costo)
                           ) : (
@@ -348,6 +352,7 @@ export default async function MaterialesPage({
                         yaMostrada.add(clave);
                         return (
                         <tr key={`${fila.material}-${i}`} style={filaCompra}>
+                          <td style={celdaCompra}></td>
                           <td style={celdaCompraPrimera}>
                             <Link
                               href={`/obras/${obra.slug}/gastos/${compra.gastoId}`}
@@ -357,24 +362,24 @@ export default async function MaterialesPage({
                               {formatDate(compra.fecha)} · {compra.comprobante}
                             </Link>
                           </td>
-                          <td style={{ ...celdaCompra, textAlign: "right" }}>
+                          <td style={celdaCompra}>
                             {formatCantidad(compra.cantidad)}
                           </td>
                           <td style={celdaCompra}>{fila.unidad}</td>
-                          <td style={{ ...celdaCompra, textAlign: "right" }}>
+                          <td style={celdaCompra}>
                             {estado ? formatCantidad(estado.enObra) : ""}
                           </td>
                           {hayDeposito && (
-                            <td style={{ ...celdaCompra, textAlign: "right" }}>
+                            <td style={celdaCompra}>
                               {estado && totalEnDepositos(estado) > 0
                                 ? formatCantidad(totalEnDepositos(estado))
                                 : ""}
                             </td>
                           )}
-                          <td style={{ ...celdaCompra, textAlign: "right", color: estado?.pendiente ? ui.ROJO : undefined }}>
+                          <td style={{ ...celdaCompra, color: estado?.pendiente ? ui.ROJO : undefined }}>
                             {estado?.pendiente ? formatCantidad(estado.pendiente) : ""}
                           </td>
-                          <td style={{ ...celdaCompra, textAlign: "right" }}>
+                          <td style={celdaCompra}>
                             {compra.precio === null
                               ? "—"
                               : formatMoney(compra.cantidad * compra.precio)}
@@ -496,13 +501,10 @@ const celdaCompra = {
   borderBottom: "1px solid #EDEFF2",
 };
 
-// La primera, corrida lo que ocupa la flecha del material: la factura
-// arranca donde arranca el nombre.
 // En una sola línea, cortada si no entra (el texto entero queda en el
 // título): así cada compra ocupa un renglón parejo.
 const celdaCompraPrimera = {
   ...celdaCompra,
-  paddingLeft: "30px",
   whiteSpace: "nowrap" as const,
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -522,11 +524,6 @@ const tablaMateriales = {
 
 const th = {
   ...ui.th,
-  whiteSpace: "nowrap" as const,
-};
-
-const thDerecha = {
-  ...ui.thRight,
   whiteSpace: "nowrap" as const,
 };
 

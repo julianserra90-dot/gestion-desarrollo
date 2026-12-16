@@ -89,8 +89,8 @@ export default async function TrasladoPage({
                 <tr>
                   <th style={ui.th}>Material</th>
                   <th style={ui.th}>Compra</th>
-                  <th style={ui.thRight}>Hay</th>
-                  <th style={ui.thRight}>Se lleva</th>
+                  <th style={ui.th}>Hay</th>
+                  <th style={ui.th}>Se lleva</th>
                   <th style={ui.th}>Unidad</th>
                 </tr>
               </thead>
@@ -99,7 +99,7 @@ export default async function TrasladoPage({
                   <tr key={`${g.gastoId}-${g.materialId}`}>
                     <td style={ui.td}>{g.material}</td>
                     <td style={ui.td}>{g.compra}</td>
-                    <td style={ui.tdRight}>{formatCantidad(g.cantidad)}</td>
+                    <td style={ui.td}>{formatCantidad(g.cantidad)}</td>
                     <td style={ui.celdaDeCantidad}>
                       <CantidadEnColumna
                         name={`llevar_${g.gastoId}_${g.materialId}`}

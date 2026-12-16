@@ -115,7 +115,7 @@ export default async function EntregasPage({
                   <tr>
                     <th style={ui.th}>Material</th>
                     <th style={ui.th}>Compra</th>
-                    <th style={ui.thRight}>Cantidad</th>
+                    <th style={ui.th}>Cantidad</th>
                     <th style={ui.th}>Unidad</th>
                   </tr>
                 </thead>
@@ -128,7 +128,7 @@ export default async function EntregasPage({
                           {g.compra}
                         </Link>
                       </td>
-                      <td style={ui.tdRight}>{formatCantidad(g.cantidad)}</td>
+                      <td style={ui.td}>{formatCantidad(g.cantidad)}</td>
                       <td style={ui.td}>{g.unidad}</td>
                     </tr>
                   ))}
@@ -181,7 +181,7 @@ export default async function EntregasPage({
                       <div style={{ ...ui.note, marginTop: "4px" }}>{t.observaciones}</div>
                     )}
                   </td>
-                  <td style={{ ...ui.td, textAlign: "right" }}>
+                  <td style={ui.td}>
                     {esAdmin && (
                       <form action={eliminarTraslado}>
                         <input type="hidden" name="slug" value={obra.slug} />
@@ -215,7 +215,7 @@ export default async function EntregasPage({
                 <tr key={d.id}>
                   <td style={ui.td}>{d.nombre}</td>
                   <td style={ui.td}>{d.direccion ?? "—"}</td>
-                  <td style={{ ...ui.td, textAlign: "right" }}>
+                  <td style={ui.td}>
                     {esAdmin && (
                       <form action={eliminarDeposito}>
                         <input type="hidden" name="slug" value={obra.slug} />
