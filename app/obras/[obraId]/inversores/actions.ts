@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
-import { TIPOS, TIPOS_DE_DOCUMENTO } from "@/lib/inversores";
+import { TIPOS } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { errorDelTramo, type Tramo } from "@/lib/plan-de-pago";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
@@ -248,16 +248,18 @@ export async function eliminarInversor(formData: FormData) {
 
 /**
  * Sube un documento de la ficha: el boleto de compraventa, la factura de
- * compra, la escritura u otro (pedido del usuario, 15/12/2026). Va a Drive, a
+ * compra, la escritura o el que sea, con su nombre (pedido del usuario, 15/12/2026). Va a Drive, a
  * la carpeta con el nombre de la persona, y queda anotado en la ficha.
  */
 export async function subirDocumentoDelInversor(formData: FormData): Promise<{ error?: string }> {
   const slug = String(formData.get("slug") ?? "");
   const inversorId = String(formData.get("inversor_id") ?? "");
-  const tipo = String(formData.get("tipo") ?? "");
+  // El nombre del documento: uno de los de siempre o el que se le puso.
+  const tipo = String(formData.get("tipo") ?? "").trim().replace(/\s+/g, " ");
   const archivos = formData.getAll("archivo").filter((a): a is File => a instanceof File && a.size > 0);
 
-  if (!(TIPOS_DE_DOCUMENTO as readonly string[]).includes(tipo)) return { error: "Elegí qué documento es." };
+  if (!tipo) return { error: "Poné el nombre del documento." };
+  if (tipo.length > 120) return { error: "El nombre del documento es muy largo." };
   if (archivos.length === 0) return { error: "No se recibió el archivo." };
   if (archivos.some((a) => a.size > 35 * 1024 * 1024)) return { error: "Un archivo pesa más de 35 MB." };
 
