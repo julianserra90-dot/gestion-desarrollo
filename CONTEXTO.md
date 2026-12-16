@@ -5376,3 +5376,13 @@ y la cochera, que sólo buscaban esquinas.
 - Probado en 3 de Febrero, en una pestaña aparte y sin guardar: con una guía
   vertical, el borde del patio arrastrado y el de la copia de la Unidad 1
   quedaron justo sobre ella.
+
+## Unidades de toda la obra en el desplegable (15/12/2026)
+
+Pedido: en 3 de Febrero son 3 casas en dúplex, así que planta baja y planta alta son la misma Unidad 1, 2 y 3. El desplegable **Unidad** de una superficie ahora ofrece también las unidades escritas en las otras plantas de la obra, no sólo las de la planta abierta. La página de la planta las pasa al editor en `venta.unidades`, y el editor las junta con las suyas en `unidadesDeLaObra` (sin repetir, por `claveDeUnidad`).
+
+**Repetir unidad** y la **cochera** siguen numerando sólo con las de la planta: copiar la Unidad 1 en la planta alta da Unidad 2, no Unidad 4.
+
+"+ Nueva" en `ElegirUnidad` ya no propone "A" cuando las unidades van con número. Con Unidad 1 a 3 propone "Unidad 4" (usa `siguienteUnidad`).
+
+Pendiente de mirar: con la **Definición de pisos** cargada, `unidadesDelPlano` agrupa por piso y nombre, así que la Unidad 1 de PB y la de PA salen como dos unidades funcionales. Sin pisos se suman.

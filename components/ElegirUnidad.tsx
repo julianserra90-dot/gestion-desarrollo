@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { siguienteUnidad } from "@/lib/repetir-unidad";
 
 const NUEVA = "\u0000nueva";
 const OTRA = "\u0000otra";
@@ -91,7 +92,11 @@ function siguienteLetra(unidades: string[]): string | null {
     // "Local" no es la L de nada: la letra va sola o después de un espacio.
     return m && (m[1] === "" || m[1].endsWith(" ")) ? [{ prefijo: m[1], letra: m[2].toUpperCase() }] : [];
   });
-  if (conLetra.length === 0) return "A";
+  if (conLetra.length === 0) {
+    // Numeradas ("Unidad 1", "Unidad 2"): la que sigue con número, no la A.
+    const numerada = unidades.find((u) => /\d+$/.test(u.trim()));
+    return numerada ? siguienteUnidad(numerada, unidades) : "A";
+  }
   const ultima = conLetra.reduce((a, b) => (b.letra > a.letra ? b : a));
   const prefijo = ultima.prefijo;
   const usadas = new Set(

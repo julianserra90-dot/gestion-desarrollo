@@ -148,6 +148,12 @@ export default async function PlantaPage({
           porcentajes,
           otras: { venta: deLasOtras.venta, obra: deLasOtras.obra },
           hayEnOtras: otras.length > 0,
+          // Una casa en dúplex es la misma unidad en planta baja y alta: las
+          // de las otras plantas se ofrecen para elegir sin tipear.
+          unidades: plantas
+            .filter((p) => p.id !== planta.id)
+            .flatMap((p) => p.dibujo.superficies.map((s) => s.unidad.trim()))
+            .filter(Boolean),
           manual: {
             venta: obra.sup_venta_m2 ? Number(obra.sup_venta_m2) : null,
             obra: obra.sup_construccion_m2 ? Number(obra.sup_construccion_m2) : null,

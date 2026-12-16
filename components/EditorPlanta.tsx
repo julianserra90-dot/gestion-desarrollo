@@ -566,6 +566,8 @@ export default function EditorPlanta({
     otras: { venta: number; obra: number };
     /** Si alguna otra planta ya tiene superficies marcadas. */
     hayEnOtras: boolean;
+    /** Las unidades escritas en las otras plantas de la obra. */
+    unidades?: string[];
     /** Lo cargado a mano en Datos de obra. */
     manual: { venta: number | null; obra: number | null };
   };
@@ -4499,6 +4501,16 @@ export default function EditorPlanta({
       dibujo.superficies.filter((s) => s.unidad.trim()).map((s) => [claveDeUnidad(s.unidad), s.unidad.trim()])
     ).values(),
   ].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  /**
+   * Para elegir: las de esta planta y las de las otras de la obra (una casa
+   * en dúplex es la misma unidad abajo y arriba). Repetir y la cochera
+   * siguen contando sólo las de esta planta.
+   */
+  const unidadesDeLaObra = [
+    ...new Map(
+      [...(venta.unidades ?? []), ...unidadesDeLaPlanta].map((u) => [claveDeUnidad(u), u.trim()])
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   /** Lo que se vende de la unidad de la superficie elegida, en un piso. */
   const ventaDeSuUnidad =
     superficieElegida && superficieElegida.unidad.trim() && medidasDeVenta
@@ -8211,7 +8223,7 @@ export default function EditorPlanta({
                   <Fila icono="ambiente" nombre="Unidad">
                     <ElegirUnidad
                       valor={moldeDeSuperficie.unidad}
-                      unidades={unidadesDeLaPlanta}
+                      unidades={unidadesDeLaObra}
                       alCambiar={(unidad) => setMoldeDeSuperficie({ ...moldeDeSuperficie, unidad })}
                     />
                   </Fila>
@@ -8334,7 +8346,7 @@ export default function EditorPlanta({
                     <ElegirUnidad
                       key={superficieElegida.id}
                       valor={superficieElegida.unidad}
-                      unidades={unidadesDeLaPlanta}
+                      unidades={unidadesDeLaObra}
                       alCambiar={(unidad) => cambiarSuperficie(superficieElegida.id, { unidad })}
                     />
                   </Fila>
