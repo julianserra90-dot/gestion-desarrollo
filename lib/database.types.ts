@@ -344,6 +344,114 @@ export type Database = {
           },
         ]
       }
+      certificado_rubros: {
+        Row: {
+          id: string
+          certificado_id: string
+          rubro_id: string
+          cotizado: number
+          avance_anterior: number
+          avance_periodo: number
+          avance_cargado: number | null
+        }
+        Insert: {
+          id?: string
+          certificado_id: string
+          rubro_id: string
+          cotizado: number
+          avance_anterior?: number
+          avance_periodo?: number
+          avance_cargado?: number | null
+        }
+        Update: {
+          id?: string
+          certificado_id?: string
+          rubro_id?: string
+          cotizado?: number
+          avance_anterior?: number
+          avance_periodo?: number
+          avance_cargado?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificado_rubros_certificado_id_fkey"
+            columns: ["certificado_id"]
+            isOneToOne: false
+            referencedRelation: "certificados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificado_rubros_rubro_id_fkey"
+            columns: ["rubro_id"]
+            isOneToOne: false
+            referencedRelation: "rubros"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      certificados: {
+        Row: {
+          id: string
+          obra_id: string
+          proveedor_id: string
+          numero: number
+          desde: string
+          hasta: string
+          estado: string
+          fondo_reparo_pct: number
+          anticipo_descontado: number
+          observaciones: string | null
+          aprobado_en: string | null
+          creado_por: string | null
+          creado_en: string
+        }
+        Insert: {
+          id?: string
+          obra_id: string
+          proveedor_id: string
+          numero: number
+          desde: string
+          hasta: string
+          estado?: string
+          fondo_reparo_pct?: number
+          anticipo_descontado?: number
+          observaciones?: string | null
+          aprobado_en?: string | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Update: {
+          id?: string
+          obra_id?: string
+          proveedor_id?: string
+          numero?: number
+          desde?: string
+          hasta?: string
+          estado?: string
+          fondo_reparo_pct?: number
+          anticipo_descontado?: number
+          observaciones?: string | null
+          aprobado_en?: string | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificados_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificados_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       computo_item_desglose: {
         Row: {
           cantidad: number
@@ -1096,6 +1204,7 @@ export type Database = {
         Row: {
           alicuota_iva: number | null
           caja_ars: number
+          certificado_id: string | null
           caja_usd: number
           cargado_por: string | null
           compartido: boolean
@@ -1136,6 +1245,7 @@ export type Database = {
         Insert: {
           alicuota_iva?: number | null
           caja_ars?: number
+          certificado_id?: string | null
           caja_usd?: number
           cargado_por?: string | null
           compartido?: boolean
@@ -1176,6 +1286,7 @@ export type Database = {
         Update: {
           alicuota_iva?: number | null
           caja_ars?: number
+          certificado_id?: string | null
           caja_usd?: number
           cargado_por?: string | null
           compartido?: boolean
@@ -1214,6 +1325,13 @@ export type Database = {
           tipo_pago?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "gastos_certificado_id_fkey"
+            columns: ["certificado_id"]
+            isOneToOne: false
+            referencedRelation: "certificados"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "gastos_cargado_por_fkey"
             columns: ["cargado_por"]

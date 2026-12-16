@@ -43,7 +43,7 @@ export default async function FichaGastoPage({
     supabase
       .from("gastos")
       .select(
-        "id, fecha, concepto, tipo_gasto, es_acopio, tipo_pago, tipo_factura, numero_factura, alicuota_iva, iva, precios_con_iva, descuento_detalle, monto, monto_usd, moneda, cotizacion, cotizacion_manual, caja_ars, caja_usd, monto_caja, compartido, estado, observaciones, comprobante_drive_id, comprobante_nombre, proveedor_id, rubros(nombre), proveedores(nombre), pagadora:empresas!gastos_empresa_pagadora_id_fkey(nombre), receptora:empresas!gastos_empresa_receptora_id_fkey(nombre), titular:empresas!gastos_empresa_factura_id_fkey(nombre), gasto_facturas(empresa_id, monto, monto_usd, numero, comprobante_drive_id, orden, empresas(nombre))"
+        "id, fecha, concepto, tipo_gasto, es_acopio, tipo_pago, tipo_factura, numero_factura, alicuota_iva, iva, precios_con_iva, descuento_detalle, monto, monto_usd, moneda, cotizacion, cotizacion_manual, caja_ars, caja_usd, monto_caja, compartido, estado, observaciones, comprobante_drive_id, comprobante_nombre, proveedor_id, certificado_id, certificados(numero), rubros(nombre), proveedores(nombre), pagadora:empresas!gastos_empresa_pagadora_id_fkey(nombre), receptora:empresas!gastos_empresa_receptora_id_fkey(nombre), titular:empresas!gastos_empresa_factura_id_fkey(nombre), gasto_facturas(empresa_id, monto, monto_usd, numero, comprobante_drive_id, orden, empresas(nombre))"
       )
       .eq("id", gastoId)
       .eq("obra_id", obra.id)
@@ -181,6 +181,13 @@ export default async function FichaGastoPage({
                   "—"
                 )}
               </Dato>
+              {gasto.certificado_id && (
+                <Dato etiqueta="Paga">
+                  <Link href={`/obras/${obra.slug}/certificados/${gasto.certificado_id}`} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: "3px" }}>
+                    Certificado N.° {gasto.certificados?.numero ?? ""}
+                  </Link>
+                </Dato>
+              )}
               <Dato etiqueta="Comprobante">
                 <EtiquetaComprobante
                   tipoFactura={gasto.tipo_factura}

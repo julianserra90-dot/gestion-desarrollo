@@ -11,6 +11,7 @@ import {
   type CamposBorrador,
 } from "@/lib/borradores";
 import { getCaja } from "@/lib/caja";
+import { getCertificado, TIPOS_QUE_SE_CERTIFICAN } from "@/lib/certificados";
 import { camposParaRepetir } from "@/lib/repetir-gasto";
 import { getDetalles } from "@/lib/detalles";
 import { getCotizacionActual } from "@/lib/dolar";
@@ -30,10 +31,24 @@ export default async function NuevoGastoPage({
   searchParams,
 }: {
   params: Promise<{ obraId: string }>;
-  searchParams: Promise<{ error?: string; borrador?: string; repetir?: string; pagar?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    borrador?: string;
+    repetir?: string;
+    pagar?: string;
+    certificado?: string;
+    rubro?: string;
+  }>;
 }) {
   const { obraId } = await params;
-  const { error, borrador: borradorId, repetir: repetirId, pagar } = await searchParams;
+  const {
+    error,
+    borrador: borradorId,
+    repetir: repetirId,
+    pagar,
+    certificado: certificadoId,
+    rubro: rubroDelPago,
+  } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
   if (!obra) {
@@ -127,12 +142,47 @@ export default async function NuevoGastoPage({
       ])
     : [{ data: null }, { data: null }];
 
+  // Se paga un certificado de obra ("Pagar" en uno de sus rubros): arranca
+  // con el contratista, el rubro, lo que falta pagar de ese rubro y el
+  // concepto puestos, y el gasto queda vinculado al certificado. Sólo uno
+  // aprobado de esta obra; si no, se arranca como un gasto cualquiera.
+  const certificado =
+    certificadoId && !borrador && !repetido ? await getCertificado(certificadoId) : null;
+  const pagoDeCertificado =
+    certificado && certificado.obraId === obra.id && certificado.estado === "Aprobado"
+      ? certificado
+      : null;
+  const renglonPagado = pagoDeCertificado
+    ? (pagoDeCertificado.montos.renglones.find((r) => r.rubroId === rubroDelPago) ??
+      pagoDeCertificado.montos.renglones.find((r) => r.neto > 0))
+    : undefined;
+  const faltaDelRubro = renglonPagado
+    ? Math.max(
+        0,
+        Math.round((renglonPagado.neto - (pagoDeCertificado!.pagadoPorRubro[renglonPagado.rubroId] ?? 0)) * 100) / 100
+      )
+    : 0;
+  // El tipo del gasto, el de lo que cotizó en ese rubro: así el gasto se
+  // compara contra esa cotización.
+  const { data: tipoCotizado } = renglonPagado
+    ? await supabase
+        .from("presupuestos")
+        .select("tipo")
+        .eq("obra_id", obra.id)
+        .eq("proveedor_id", pagoDeCertificado!.proveedorId)
+        .eq("rubro_id", renglonPagado.rubroId)
+        .eq("estado", "Aprobado")
+        .in("tipo", TIPOS_QUE_SE_CERTIFICAN)
+        .limit(1)
+    : { data: null };
+
   // Los proveedores que la obra tiene marcados. El del gasto que se repite o
   // el del borrador viajan aunque no lo estén, para no perderlos al guardar.
   const proveedores = await getProveedoresDeObra(obra.id, [
     repetido?.proveedor_id,
     borrador ? resumenDelBorrador(borrador.campos).proveedorId : null,
     pagar,
+    pagoDeCertificado?.proveedorId,
   ]);
 
   // Se le paga a un contratista o proveedor desde su ficha (pedido del
@@ -172,7 +222,13 @@ export default async function NuevoGastoPage({
       <section style={ui.sectionHeader}>
         <p style={ui.eyebrow}>{obra.nombre}</p>
         <h2 style={ui.pageTitle}>
-          {borrador ? "Borrador de gasto" : repetido ? "Repetir gasto" : "Nuevo gasto"}
+          {borrador
+            ? "Borrador de gasto"
+            : repetido
+              ? "Repetir gasto"
+              : pagoDeCertificado
+                ? `Pago del certificado N.° ${pagoDeCertificado.numero}`
+                : "Nuevo gasto"}
         </h2>
       </section>
 
@@ -207,7 +263,22 @@ export default async function NuevoGastoPage({
         // uno nuevo): es la misma página, y sin ella el estado quedaría del
         // anterior.
         <GastoForm
-          key={borrador?.id ?? (repetirId ? `repetir-${repetirId}` : pagar ? `pagar-${pagar}` : "nuevo")}
+          key={
+            borrador?.id ??
+            (repetirId
+              ? `repetir-${repetirId}`
+              : pagoDeCertificado
+                ? `certificado-${pagoDeCertificado.id}-${renglonPagado?.rubroId}`
+                : pagar
+                  ? `pagar-${pagar}`
+                  : "nuevo")
+          }
+          certificado={
+            pagoDeCertificado
+              ? { id: pagoDeCertificado.id, numero: pagoDeCertificado.numero, falta: faltaDelRubro }
+              : null
+          }
+          volver={pagoDeCertificado ? `/obras/${obra.slug}/certificados/${pagoDeCertificado.id}` : undefined}
           action={crearGasto}
           obraId={obra.id}
           slug={obra.slug}
@@ -227,7 +298,16 @@ export default async function NuevoGastoPage({
           camposIniciales={
             repetido
               ? camposParaRepetir(repetido, hoy)
-              : suCotizado && pagar && proveedores.some((p) => p.id === pagar)
+              : pagoDeCertificado && renglonPagado
+                ? {
+                    fecha: [hoy],
+                    proveedor_id: [pagoDeCertificado.proveedorId],
+                    rubro_id: [renglonPagado.rubroId],
+                    tipo_gasto: [tipoCotizado?.[0]?.tipo ?? "Mano de obra"],
+                    concepto: [`Certificado N.° ${pagoDeCertificado.numero}`],
+                    ...(faltaDelRubro > 0 ? { monto: [String(faltaDelRubro)], moneda: ["ARS"] } : {}),
+                  }
+                : suCotizado && pagar && proveedores.some((p) => p.id === pagar)
                 ? {
                     fecha: [hoy],
                     proveedor_id: [pagar],

@@ -2871,6 +2871,68 @@ contratista, pero corre al escribir el **presupuesto**, no al cambiar el
 proveedor. Mover un contratista a proveedor dejaría sus cotizaciones
 inconsistentes y la base recién lo rechazaría en la próxima edición de cada una.
 
+### Certificados de obra (16/12/2026)
+El certificado es lo que une **Avances** con **Gastos**: cuánto del trabajo de
+un contratista se reconoce en un período y, por lo tanto, cuánto se le debe.
+Se arma desde la ficha del contratista (sección "Sus certificados", sólo si
+tiene mano de obra cotizada y aprobada), y se paga desde Gastos con el vínculo
+puesto. Pantalla: `obras/<obra>/certificados/<id>`.
+
+**Qué es un certificado.** Uno por contratista y período, numerados correlativos
+por contratista dentro de la obra (`certificados`). Lleva un renglón por cada
+rubro en que el contratista tiene cotizada **mano de obra** (o "mano de obra y
+materiales") aprobada (`certificado_rubros`). Los materiales sueltos no se
+certifican: se pagan contra factura como siempre.
+
+**Cada renglón** guarda lo cotizado, el % certificado antes, el % de este
+período y lo que **Avances decía** a la fecha de cierre (`avance_cargado`).
+Se propone certificar Avances − lo ya certificado, pero se puede cambiar: el
+que certifica es el admin, no la planilla. Cuando el acumulado no coincide con
+Avances se ve en rojo, para que la diferencia sea una decisión y no un
+descuido. Monto = cotizado × % del período. El cotizado es la suma de las
+cotizaciones aprobadas del rubro al momento de armarlo.
+
+**Descuentos.**
+- **Fondo de reparo**: % del bruto, 0 por defecto; el nuevo copia el del
+  certificado anterior del mismo contratista.
+- **Anticipo**: lo pagado al contratista **sin certificado** (gastos de los
+  tipos que se certifican, no anulados, con `certificado_id` nulo) menos lo ya
+  descontado en otros certificados. Al crear se propone descontar todo lo que
+  entra. Si se baja un % y el anticipo queda más grande que el certificado, se
+  guarda recortado (es lo que ya muestra la vista previa) en vez de dar error.
+- Los descuentos se reparten entre los renglones en proporción al bruto, y el
+  último absorbe el redondeo, para que "falta pagar" por rubro sume exacto el
+  total. Cuentas en `lib/certificados-calculo.ts` (sin base, se pueden probar
+  sueltas).
+
+**Estados.** Borrador → Aprobado; "pagado" no es un estado: sale de los gastos
+vinculados (Sin pagar / Pagado en parte / Pagado). Sólo hay un borrador por
+contratista a la vez: "Nuevo certificado" lleva al que ya existe. Aprobado
+queda **fijo en la base** (triggers `chequear_certificado_fijo`,
+`chequear_renglon_fijo`, `chequear_certificado_no_se_borra`): no se edita
+ni se borra; vuelve a borrador sólo si no tiene pagos. Borrar la obra entera sí
+arrastra sus certificados.
+
+**El pago.** En un certificado aprobado cada renglón tiene **Pagar**, que abre
+Gastos → nuevo con `?certificado=&rubro=`: contratista, rubro, tipo, concepto
+"Certificado N.° X" y lo que falta de ese rubro ya puestos (en pesos). Se puede
+pagar en partes. El gasto guarda `gastos.certificado_id` y el trigger
+`chequear_pago_de_certificado` exige que el certificado sea de la misma obra y
+contratista y esté aprobado. El detalle del gasto muestra qué certificado paga.
+Si se borra el certificado (sólo posible en borrador, o sea sin pagos) el FK
+queda en nulo.
+
+**Permisos.** Crear, editar, aprobar y borrar: admin. Leer: quien ve la obra.
+
+**Afuera por ahora**, a propósito: ajuste por CAC/índice, certificar por tarea
+en vez de por rubro, y certificados de materiales.
+
+**Tipos.** `lib/database.types.ts` tiene las tablas nuevas escritas a mano y
+comparadas columna por columna con la base. Regenerar el archivo entero con el
+CLI actual (2.109) **rompe Plantas**: cambia `Json` en los insert
+(`NonNullable<Json>`) y `plantas/actions.ts` deja de compilar. Si algún día
+se regenera, arreglar eso primero.
+
 ### IVA y crédito fiscal
 El monto del gasto es el **total con IVA adentro**. El comprobante define si hay
 crédito: **Factura A** discrimina IVA (da crédito), **B** lo tiene incluido pero
@@ -4862,18 +4924,25 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (16/12/2026)**: ingreso más seguro. Usuarios creados a mano en el
+**Lo último (16/12/2026)**: **certificados de obra**. Por contratista y
+período, desde la ficha del contratista: un renglón por rubro de mano de obra,
+precargado desde Avances, con fondo de reparo y descuento de anticipos; al
+aprobarlo queda fijo y se paga desde Gastos con el vínculo puesto. Está en
+"Certificados de obra". Migración `20261216160000_certificados_de_obra`,
+aplicada.
+
+**Antes (16/12/2026)**: ingreso más seguro. Usuarios creados a mano en el
 panel de Supabase (la invitación por email quedó hecha y dormida), cambiar
 contraseña en Mi perfil, encabezados de seguridad. Está en "Ingreso y
-usuarios". **Migración nueva** (`sin_asignar_no_lee_nada`) y **apagar el
+usuarios". Migración `sin_asignar_no_lee_nada`, aplicada; falta **apagar el
 registro público** en el panel.
 
-**Antes (15/12/2026)**: Drive ordenado como el Archivo, por rubro y por
+**Antes todavía (15/12/2026)**: Drive ordenado como el Archivo, por rubro y por
 mes. Lo nuevo se sube ya en su carpeta, lo editado se muda solo y lo viejo se
 ordenó con `/obras/<obra>/drive/ordenar`. Está en "Drive ordenado por rubro y
 por mes". Sin migraciones.
 
-**Antes todavía (13/12/2026)**: **superficies de venta en las plantas** (modo
+**Más atrás (13/12/2026)**: **superficies de venta en las plantas** (modo
 Venta): cubierta, semicubierta y descubierta, cada una a su porcentaje; dan los
 m² de venta y de obra de la obra y reemplazan los cargados a mano, avisando.
 Se ven en el 3D. Está en "Superficies de venta marcadas en las plantas".

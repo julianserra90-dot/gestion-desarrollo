@@ -521,6 +521,15 @@ function presupuestoDelGasto(
 }
 
 /**
+ * El certificado de obra que paga este gasto, si paga uno. Que sea de esta
+ * obra, de este contratista y esté aprobado lo controla la base
+ * (`chequear_pago_de_certificado`).
+ */
+function certificadoDelGasto(formData: FormData): string | null {
+  return String(formData.get("certificado_id") ?? "").trim() || null;
+}
+
+/**
  * Guarda el detalle reemplazando el anterior entero.
  *
  * Borrar y volver a insertar es más simple que averiguar qué cambió, y no se
@@ -605,10 +614,11 @@ export async function crearGasto(formData: FormData) {
   // Si se terminó un borrador: se vuelve a él ante un error, y al guardar se
   // borra y su comprobante pasa al gasto.
   const borradorId = String(formData.get("borrador_id") ?? "").trim() || null;
+  const certificadoId = certificadoDelGasto(formData);
 
   const volver = (mensaje: string): never =>
     redirect(
-      `/obras/${slug}/gastos/nuevo?${borradorId ? `borrador=${borradorId}&` : ""}error=${encodeURIComponent(mensaje)}`
+      `/obras/${slug}/gastos/nuevo?${borradorId ? `borrador=${borradorId}&` : ""}${certificadoId ? `certificado=${certificadoId}&rubro=${String(formData.get("rubro_id") ?? "")}&` : ""}error=${encodeURIComponent(mensaje)}`
     );
 
   // Con dinero en cuenta puede no hacer falta ninguna: se pide más abajo, sólo
@@ -771,6 +781,7 @@ export async function crearGasto(formData: FormData) {
       tipo_gasto: tipoGasto,
       proveedor_id: esAjuste ? null : proveedor.id,
       presupuesto_id: presupuestoDelGasto(formData, tipoGasto),
+      certificado_id: certificadoId,
       empresa_receptora_id: esAjuste ? receptora : null,
       empresa_pagadora_id:
         compartido || !loPoneAlguien ? null : empresaPagadora,
@@ -865,7 +876,8 @@ export async function crearGasto(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect(`/obras/${slug}/gastos`);
+  // Pagado desde un certificado, se vuelve a él: ahí se ve cuánto falta.
+  redirect(certificadoId ? `/obras/${slug}/certificados/${certificadoId}` : `/obras/${slug}/gastos`);
 }
 
 export async function actualizarGasto(formData: FormData) {
@@ -1009,6 +1021,7 @@ export async function actualizarGasto(formData: FormData) {
     tipo_gasto: tipoGasto,
     proveedor_id: esAjuste ? null : proveedor.id,
     presupuesto_id: presupuestoDelGasto(formData, tipoGasto),
+    certificado_id: certificadoDelGasto(formData),
     empresa_receptora_id: esAjuste ? receptora : null,
     empresa_pagadora_id:
       compartido || !loPoneAlguien ? null : empresaPagadora,

@@ -87,6 +87,8 @@ export type GastoExistente = {
   rubro_id: string | null;
   proveedor_id: string | null;
   presupuesto_id: string | null;
+  /** El certificado de obra que paga, si paga uno. */
+  certificado_id?: string | null;
   empresa_receptora_id: string | null;
   tipo_gasto: string;
   /** Se pagó hoy y el material entra a la obra después, en retiros. */
@@ -214,6 +216,7 @@ export default function GastoForm({
   accionBorrador,
   accionDescartar,
   volver,
+  certificado,
 }: {
   action: (formData: FormData) => void;
   obraId: string;
@@ -262,6 +265,11 @@ export default function GastoForm({
    * la cuenta corriente de un proveedor y se vuelve ahí.
    */
   volver?: string | null;
+  /**
+   * El certificado de obra que paga este gasto, al entrar por "Pagar" desde
+   * él: el gasto queda vinculado y el certificado descuenta lo pagado.
+   */
+  certificado?: { id: string; numero: number; falta: number } | null;
 }) {
   // Lo que tenía el borrador —o lo que se le precargó—, campo por campo. Al
   // editar un gasto no hay nada de eso: los valores salen de `gasto`.
@@ -703,12 +711,24 @@ export default function GastoForm({
       <input type="hidden" name="slug" value={slug} />
       {gasto && <input type="hidden" name="gasto_id" value={gasto.id} />}
       {volver && <input type="hidden" name="volver" value={volver} />}
+      {/* Al editar, el vínculo se conserva aunque no se entre por el
+          certificado: si no viajara, guardar el gasto lo soltaría. */}
+      {(certificado?.id ?? gasto?.certificado_id) && (
+        <input type="hidden" name="certificado_id" value={certificado?.id ?? gasto?.certificado_id ?? ""} />
+      )}
       {!gasto && borrador && (
         <input type="hidden" name="borrador_id" value={borrador.id} />
       )}
 
       <div>
         {error && <p style={errorBox}>{error}</p>}
+        {certificado && (
+          <p style={avisoCertificado}>
+            Paga el <strong>Certificado N.° {certificado.numero}</strong>. Falta
+            pagar {formatMoney(certificado.falta)} de este rubro; podés pagar
+            una parte y el resto después.
+          </p>
+        )}
 
         <div style={ui.panel}>
           <div style={grid}>
@@ -2263,4 +2283,13 @@ const errorBox = {
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
+};
+
+const avisoCertificado = {
+  border: "1px solid #D9DDE3",
+  background: "#F7F8F9",
+  padding: "12px 14px",
+  fontSize: "14px",
+  lineHeight: 1.5,
+  margin: "0 0 16px",
 };
