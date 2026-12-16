@@ -1089,15 +1089,18 @@ export type MarcaEnElPlano = {
 
 const ES_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Una cosa del 3D: un muro, un ambiente, la buña de un ambiente, un cajón,
-// una banquina, una pieza de la estructura; una cara de un muro (`cara:<muro>:<lado>`), o
+// una banquina, una pieza de la estructura, una abertura, una herrería, una
+// boca de electricidad; una cara de un muro (`cara:<muro>:<lado>`), o
 // una capa dibujada en una cara (`capa:<capa>:<muro>:<lado>`). El lado es 1,
 // -1, o la punta a o b.
 const UUID = "[0-9a-f-]{36}";
 const LADO = "(1|-1|a|b)";
 const ES_OBJETO = new RegExp(
-  `^((muro|ambiente|buna|cajon|banquina|losa|viga|columna|abertura):${UUID}|cara:${UUID}:${LADO}|capa:${UUID}:${UUID}:${LADO})$`,
+  `^((muro|ambiente|buna|cajon|banquina|losa|viga|columna|abertura|herreria|boca):${UUID}|cara:${UUID}:${LADO}|capa:${UUID}:${UUID}:${LADO})$`,
   "i"
 );
+// Cada tipo nuevo de `lib/planta-3d.ts` tiene que sumarse acá: si no, el 3D
+// lo deja tildar y el server lo rechaza (pasó con las bocas, 16/12/2026).
 const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
