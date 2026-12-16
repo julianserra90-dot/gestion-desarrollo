@@ -19,7 +19,7 @@ export async function buscarArchivoVisible(
 ): Promise<ArchivoVisible | null> {
   const supabase = await createClient();
 
-  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta, unidad, resumen] = await Promise.all([
+  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta, unidad, resumen, deInversor] = await Promise.all([
     supabase
       .from("fotos")
       .select("nombre, mime_type")
@@ -74,6 +74,12 @@ export async function buscarArchivoVisible(
       .select("id")
       .contains("imagenes_drive_ids", [fileId])
       .limit(1)
+      .maybeSingle(),
+    // El boleto, la factura o la escritura de un inversor o comprador.
+    supabase
+      .from("inversor_documentos")
+      .select("nombre, mime_type")
+      .eq("drive_file_id", fileId)
       .maybeSingle(),
   ]);
 
@@ -134,6 +140,10 @@ export async function buscarArchivoVisible(
       nombre: borrador.data.comprobante_nombre ?? "comprobante",
       mimeType: borrador.data.comprobante_mime,
     };
+  }
+
+  if (deInversor.data) {
+    return { nombre: deInversor.data.nombre, mimeType: deInversor.data.mime_type };
   }
 
   if (planta.data) {

@@ -35,6 +35,9 @@ export type Inversor = {
 
 export const TIPOS = ["Inversor", "Comprador"];
 
+/** Qué documentos se cargan en la ficha (pedido del usuario, 15/12/2026). */
+export const TIPOS_DE_DOCUMENTO = ["Boleto de compraventa", "Factura de compra", "Escritura", "Otro"] as const;
+
 export function nombreCompleto(nombre: string, apellido: string | null) {
   return [nombre, apellido].filter(Boolean).join(" ");
 }

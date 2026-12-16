@@ -2826,6 +2826,45 @@ export type Database = {
           },
         ]
       }
+      inversor_documentos: {
+        Row: {
+          id: string
+          obra_id: string
+          inversor_id: string
+          tipo: string
+          drive_file_id: string
+          nombre: string
+          mime_type: string | null
+          tamano: number | null
+          creado_por: string | null
+          creado_en: string
+        }
+        Insert: {
+          id?: string
+          obra_id: string
+          inversor_id: string
+          tipo: string
+          drive_file_id: string
+          nombre: string
+          mime_type?: string | null
+          tamano?: number | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Update: {
+          id?: string
+          obra_id?: string
+          inversor_id?: string
+          tipo?: string
+          drive_file_id?: string
+          nombre?: string
+          mime_type?: string | null
+          tamano?: number | null
+          creado_por?: string | null
+          creado_en?: string
+        }
+        Relationships: []
+      }
       resumenes_enviados: {
         Row: {
           id: string

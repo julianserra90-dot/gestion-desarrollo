@@ -5406,3 +5406,12 @@ El resto de las pantallas toma el aspecto del 2D y el 3D. Es sólo estética: la
 - Los menús laterales (`ObraSidebar`, `AppSidebarRail`) son blancos, con la fila activa en azul suave (#E8F0FE / #1D4ED8).
 - Las barras de avance usan el azul de acento. El botón principal es el tinta #1C2026, como el Guardar del 2D.
 - Los grises sueltos de las pantallas pasan a la escala de la mesa (#1C2026, #4A525D, #5B6470, #8B939E, #D9DDE3, #E3E6EA…). Lo hizo un reemplazo mecánico de colores y radios; no tocó el 2D, el 3D ni `Ventas3D`. El verde y el rojo de la plata siguen iguales.
+
+## Documentos de la ficha de inversores y compradores (15/12/2026)
+
+La ficha de cada inversor o comprador suma una sección **Documentos**, entre "Sus unidades" y "Sus cobros". Tiene un renglón por boleto de compraventa, factura de compra, escritura y otro, con sus archivos y el botón Subir. Cada renglón acepta varios archivos: un boleto con anexos, varias facturas.
+
+- Tabla `inversor_documentos` (migración `20261216110000_documentos_del_inversor.sql`, la corre el usuario con `npx supabase db push`). La ven quienes ven la obra y la cargan los administradores, igual que la ficha.
+- Los archivos van a Drive, a "Inversores y compradores / <nombre>" (`carpetaDrive.inversor`). Se abren con el visor de la app (`/ver/<id>`, `lib/archivos.ts`) y el reordenamiento de Drive los acomoda (`lib/orden-drive.ts`).
+- Quitar un documento borra la fila y el archivo de Drive, con confirmación. Si se borra la ficha entera, sus filas se van con ella (cascade), pero los archivos quedan en Drive.
+- Acciones: `subirDocumentoDelInversor` y `quitarDocumentoDelInversor`, en `app/obras/[obraId]/inversores/actions.ts`. Componente: `components/DocumentosDelInversor.tsx`.

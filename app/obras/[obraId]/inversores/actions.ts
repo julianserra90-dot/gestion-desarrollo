@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { TIPOS } from "@/lib/inversores";
+import { carpetaDrive } from "@/lib/carpetas-drive";
+import { eliminarArchivo, subirArchivo } from "@/lib/drive";
+import { TIPOS, TIPOS_DE_DOCUMENTO } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { errorDelTramo, type Tramo } from "@/lib/plan-de-pago";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
@@ -242,4 +244,85 @@ export async function eliminarInversor(formData: FormData) {
 
   revalidatePath("/", "layout");
   redirect(`/obras/${slug}/inversores`);
+}
+
+/**
+ * Sube un documento de la ficha: el boleto de compraventa, la factura de
+ * compra, la escritura u otro (pedido del usuario, 15/12/2026). Va a Drive, a
+ * la carpeta con el nombre de la persona, y queda anotado en la ficha.
+ */
+export async function subirDocumentoDelInversor(formData: FormData): Promise<{ error?: string }> {
+  const slug = String(formData.get("slug") ?? "");
+  const inversorId = String(formData.get("inversor_id") ?? "");
+  const tipo = String(formData.get("tipo") ?? "");
+  const archivos = formData.getAll("archivo").filter((a): a is File => a instanceof File && a.size > 0);
+
+  if (!(TIPOS_DE_DOCUMENTO as readonly string[]).includes(tipo)) return { error: "Elegí qué documento es." };
+  if (archivos.length === 0) return { error: "No se recibió el archivo." };
+  if (archivos.some((a) => a.size > 35 * 1024 * 1024)) return { error: "Un archivo pesa más de 35 MB." };
+
+  const supabase = await createClient();
+  const { data: ficha } = await supabase
+    .from("inversores")
+    .select("id, obra_id, nombre, apellido")
+    .eq("id", inversorId)
+    .maybeSingle();
+  if (!ficha) return { error: "No se encontró la ficha." };
+  const nombre = [ficha.nombre, ficha.apellido].filter(Boolean).join(" ");
+
+  for (const archivo of archivos) {
+    let subida;
+    try {
+      subida = await subirArchivo({
+        archivo,
+        nombre: archivo.name || `${tipo}.pdf`,
+        obraSlug: slug,
+        carpeta: carpetaDrive.inversor(nombre),
+      });
+    } catch (e) {
+      return { error: `No se pudo subir a Drive: ${e instanceof Error ? e.message : "error"}` };
+    }
+
+    const { data, error } = await supabase
+      .from("inversor_documentos")
+      .insert({
+        obra_id: ficha.obra_id,
+        inversor_id: ficha.id,
+        tipo,
+        drive_file_id: subida.id,
+        nombre: subida.nombre,
+        mime_type: subida.mimeType,
+        tamano: subida.tamano,
+      })
+      .select("id");
+    // Si no quedó anotado, que no quede suelto en Drive.
+    if (error || noTocoNada(data)) await eliminarArchivo(subida.id).catch(() => {});
+    if (error?.message.includes("inversor_documentos")) {
+      return { error: "Falta correr la migración de los documentos (npx supabase db push)." };
+    }
+    if (error) return { error: error.message };
+    if (noTocoNada(data)) return { error: sinPermisoPara("cargar documentos") };
+  }
+
+  revalidatePath(`/obras/${slug}/inversores/${inversorId}`);
+  return {};
+}
+
+/** Quita un documento de la ficha y lo borra de Drive. */
+export async function quitarDocumentoDelInversor(slug: string, documentoId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("inversor_documentos")
+    .delete()
+    .eq("id", documentoId)
+    .select("inversor_id, drive_file_id");
+  if (error) return { error: error.message };
+  if (noTocoNada(data)) return { error: sinPermisoPara("quitar documentos") };
+
+  // Lo anotado ya se quitó: si Drive falla, el archivo queda allá sin que
+  // la ficha lo muestre, y se puede borrar a mano.
+  await eliminarArchivo(data[0].drive_file_id).catch((e) => console.error("No se pudo borrar de Drive:", e));
+
+  revalidatePath(`/obras/${slug}/inversores/${data[0].inversor_id}`);
+  return {};
 }

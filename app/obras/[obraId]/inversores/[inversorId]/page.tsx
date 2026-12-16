@@ -1,12 +1,13 @@
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import CronogramaDePago from "@/components/CronogramaDePago";
+import DocumentosDelInversor from "@/components/DocumentosDelInversor";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { formatDate, formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { getIndicesCac } from "@/lib/computo";
-import { getInversor, getPlanDePago } from "@/lib/inversores";
+import { getInversor, getPlanDePago, TIPOS_DE_DOCUMENTO } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
@@ -75,6 +76,14 @@ export default async function FichaDeInversorPage({
     .select("id, creado_en")
     .eq("inversor_id", inversorId)
     .order("creado_en", { ascending: false });
+
+  // Su boleto, su factura, su escritura (pedido del usuario, 15/12/2026). Sin
+  // la migración, la consulta falla y la sección queda vacía.
+  const { data: documentos } = await supabase
+    .from("inversor_documentos")
+    .select("id, tipo, drive_file_id, nombre")
+    .eq("inversor_id", inversorId)
+    .order("creado_en");
 
   return (
     <AppShell
@@ -181,6 +190,17 @@ export default async function FichaDeInversorPage({
           </section>
         </>
       )}
+
+      <div style={ui.toolbar}>
+        <h3 style={ui.sectionTitle}>Documentos</h3>
+      </div>
+      <DocumentosDelInversor
+        slug={obra.slug}
+        inversorId={inversor.id}
+        tipos={TIPOS_DE_DOCUMENTO}
+        documentos={(documentos ?? []).map((d) => ({ id: d.id, tipo: d.tipo, driveFileId: d.drive_file_id, nombre: d.nombre }))}
+        volver={`/obras/${obra.slug}/inversores/${inversor.id}`}
+      />
 
       <div style={ui.toolbar}>
         <h3 style={ui.sectionTitle}>Sus cobros</h3>

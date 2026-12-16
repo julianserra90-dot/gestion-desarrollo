@@ -14,6 +14,7 @@
  *          / Cotizaciones / <rubro>             la de cada presupuesto
  *          / Portada
  *          / Unidades                           la imagen de cada unidad
+ *          / Inversores y compradores / <nombre>  boleto, factura, escritura
  *
  * Una diferencia con el Archivo, a propósito: los meses van como
  * "2026-12 Diciembre" y no "diciembre de 2026", porque Drive ordena por nombre
@@ -58,4 +59,6 @@ export const carpetaDrive = {
   pagoDelLote: (): Camino => ["Lote", "Pagos"],
   portada: (): Camino => ["Portada"],
   unidad: (): Camino => ["Unidades"],
+  // El boleto, la factura o la escritura de un inversor o comprador.
+  inversor: (nombre: string): Camino => ["Inversores y compradores", nombre.trim() || "Sin nombre"],
 };

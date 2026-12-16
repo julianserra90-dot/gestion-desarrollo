@@ -173,6 +173,20 @@ async function deUnidades(supabase: Supabase, obraId: string) {
   }));
 }
 
+/** El boleto, la factura o la escritura de cada inversor o comprador, en la carpeta de su nombre. */
+async function deInversores(supabase: Supabase, obraId: string) {
+  const { data } = await supabase
+    .from("inversor_documentos")
+    .select("tipo, drive_file_id, inversores(nombre, apellido)")
+    .eq("obra_id", obraId);
+
+  return (data ?? []).map((d) => {
+    const ficha = d.inversores as unknown as { nombre: string; apellido: string | null } | null;
+    const nombre = [ficha?.nombre, ficha?.apellido].filter(Boolean).join(" ");
+    return { id: d.drive_file_id, que: `${d.tipo} de "${nombre}"`, camino: carpetaDrive.inversor(nombre) };
+  });
+}
+
 /** Todo lo que la obra tiene en Drive, cada archivo con la carpeta que le toca. */
 export async function ubicacionesDeObra(supabase: Supabase, obraId: string): Promise<Ubicacion[]> {
   const partes = await Promise.all([
@@ -186,6 +200,7 @@ export async function ubicacionesDeObra(supabase: Supabase, obraId: string): Pro
     dePagosDelLote(supabase, obraId),
     dePortada(supabase, obraId),
     deUnidades(supabase, obraId),
+    deInversores(supabase, obraId),
   ]);
   return partes.flat();
 }
