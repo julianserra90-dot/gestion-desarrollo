@@ -88,7 +88,7 @@ export default async function PlantaPage({
   return (
     <AppShell
       pantallaCompleta
-      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" oscura />}
+      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" />}
     >
       <EditorPlanta
         planta={{

@@ -5395,5 +5395,5 @@ El editor de plantas y el visor 3D pasan a una sola identidad, tomando a Archica
 - Arriba, una barra de título con volver, la planta y las pestañas 2D / 3D como documentos. Debajo, una barra con los modos en un control segmentado y las ayudas que antes flotaban sobre el plano: escuadra, guías, auxiliares y capas.
 - 2D: herramientas agrupadas y con nombre (Elegir, Dibujar, Modificar, Medir y ubicar). La pista de la herramienta pasa a una barra de estado al pie. Los rótulos de las superficies de venta se ajustan al tamaño de la figura y ya no se pisan.
 - 3D: la regla y su lectura van en la barra de estado, el botón "2D" flotante es ahora una pestaña, y los menús y el panel quedan planos sobre fondo #E4E7EB.
-- `ObraSidebar` tiene la variante `oscura`, que se usa sólo en estas dos pantallas. `Volver` y `BotonDefinirPisos` aceptan `aspecto` para tomar el estilo de la mesa.
+- Todo en modo claro: el menú lateral de la obra sigue siendo el de siempre. `Volver` y `BotonDefinirPisos` aceptan `aspecto` para tomar el estilo de la mesa.
 - Pendiente: llevar esta identidad al resto de la app.

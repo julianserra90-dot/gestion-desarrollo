@@ -263,7 +263,7 @@ export default async function Edificio3DPage({
   return (
     <AppShell
       pantallaCompleta
-      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" oscura />}
+      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" />}
     >
       <div style={marco}>
         {/* Con el edificio a la vista, la barra es la del visor: volver y el
