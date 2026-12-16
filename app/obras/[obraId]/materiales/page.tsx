@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import AppShell from "@/components/AppShell";
+import MaterialDesplegable from "@/components/MaterialDesplegable";
 import MaterialesNav from "@/components/MaterialesNav";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
@@ -269,16 +269,28 @@ export default async function MaterialesPage({
               </summary>
 
               {grupo.filas.length > 0 && (
-              <table style={{ ...ui.table, marginTop: "16px" }}>
+              /* Columnas de ancho fijo: las de todos los rubros quedan una
+                 debajo de la otra, abiertas o cerradas. */
+              <div style={marcoTabla}>
+              <table className="tabla-materiales" style={tablaMateriales}>
+                <colgroup>
+                  <col />
+                  <col style={{ width: "96px" }} />
+                  <col style={{ width: "76px" }} />
+                  <col style={{ width: "92px" }} />
+                  {hayDeposito && <col style={{ width: "116px" }} />}
+                  <col style={{ width: "104px" }} />
+                  <col style={{ width: "140px" }} />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th style={ui.th}>Material</th>
-                    <th style={ui.thRight}>Cantidad</th>
-                    <th style={ui.th}>Unidad</th>
-                    <th style={ui.thRight}>En obra</th>
-                    {hayDeposito && <th style={ui.thRight}>En depósito</th>}
-                    <th style={ui.thRight}>Pendiente</th>
-                    <th style={ui.thRight}>Costo</th>
+                    <th style={th}>Material</th>
+                    <th style={thDerecha}>Cantidad</th>
+                    <th style={th}>Unidad</th>
+                    <th style={thDerecha}>En obra</th>
+                    {hayDeposito && <th style={thDerecha}>En depósito</th>}
+                    <th style={thDerecha}>Pendiente</th>
+                    <th style={thDerecha}>Costo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -288,9 +300,11 @@ export default async function MaterialesPage({
                     // su entrega una sola vez.
                     const yaMostrada = new Set<string>();
                     return (
-                    <Fragment key={fila.material}>
-                      <tr>
-                        <td style={ui.td}>{fila.material}</td>
+                    <MaterialDesplegable
+                      key={fila.material}
+                      material={fila.material}
+                      celdas={
+                      <>
                         <td style={ui.tdRight}>
                           <strong>{formatCantidad(fila.cantidad)}</strong>
                         </td>
@@ -313,8 +327,9 @@ export default async function MaterialesPage({
                             <span style={{ color: "#AEB5BF" }}>—</span>
                           )}
                         </td>
-                      </tr>
-
+                      </>
+                      }
+                    >
                       {/* Cada compra debajo de su material, con la factura de
                           la que salió: es lo que permite decir "estos
                           ladrillos vinieron en la 0001-00001234". El enlace
@@ -327,10 +342,11 @@ export default async function MaterialesPage({
                         yaMostrada.add(clave);
                         return (
                         <tr key={`${fila.material}-${i}`} style={filaCompra}>
-                          <td style={celdaCompra}>
+                          <td style={celdaCompraPrimera}>
                             <Link
                               href={`/obras/${obra.slug}/gastos/${compra.gastoId}`}
                               style={enlaceCompra}
+                              title={`${formatDate(compra.fecha)} · ${compra.comprobante}`}
                             >
                               {formatDate(compra.fecha)} · {compra.comprobante}
                             </Link>
@@ -360,11 +376,12 @@ export default async function MaterialesPage({
                         </tr>
                         );
                       })}
-                    </Fragment>
+                    </MaterialDesplegable>
                     );
                   })}
                 </tbody>
               </table>
+              </div>
               )}
 
               {/* Los acopios del rubro: cuánto se pagó, cuánto ya entró a la
@@ -399,8 +416,11 @@ export default async function MaterialesPage({
   );
 }
 
+// `minmax(0, 1fr)`: sin eso una tabla ancha agranda el panel y corre la
+// página entera de costado, en vez de correrse sólo ella dentro de su marco.
 const acordeones = {
   display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: "12px",
 };
 
@@ -461,10 +481,44 @@ const filaCompra = {
 };
 
 const celdaCompra = {
-  padding: "6px 14px 6px 28px",
+  padding: "8px 12px",
   fontSize: "13px",
   color: "#5B6470",
   borderBottom: "1px solid #EDEFF2",
+};
+
+// La primera, corrida lo que ocupa la flecha del material: la factura
+// arranca donde arranca el nombre.
+// En una sola línea, cortada si no entra (el texto entero queda en el
+// título): así cada compra ocupa un renglón parejo.
+const celdaCompraPrimera = {
+  ...celdaCompra,
+  paddingLeft: "30px",
+  whiteSpace: "nowrap" as const,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+
+const marcoTabla = {
+  marginTop: "16px",
+  overflowX: "auto" as const,
+};
+
+// Más angosta que esto, se corre de costado en vez de apretar el nombre.
+const tablaMateriales = {
+  ...ui.table,
+  tableLayout: "fixed" as const,
+  minWidth: "640px",
+};
+
+const th = {
+  ...ui.th,
+  whiteSpace: "nowrap" as const,
+};
+
+const thDerecha = {
+  ...ui.thRight,
+  whiteSpace: "nowrap" as const,
 };
 
 const enlaceCompra = {

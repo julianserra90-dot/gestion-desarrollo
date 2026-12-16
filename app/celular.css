@@ -33,6 +33,15 @@
      encabezado quedan en una fila que baja de línea. Las columnas, en el orden
      de `GastosLista`: fecha, rubro, tipo, destino, detalle, comprobante,
      pago, monto y los botones. */
+  /* El Resumen de materiales se corre de costado desde el marco que la
+     envuelve: la tabla sigue siendo tabla, con sus columnas fijas, y llena el
+     ancho cuando entra. */
+  .marco-de-pantalla:not(.marco-completo) table.tabla-materiales {
+    display: table;
+    max-width: none;
+    overflow: visible;
+  }
+
   .marco-de-pantalla:not(.marco-completo) table.tabla-de-gastos {
     display: block;
     overflow: visible;
