@@ -6,6 +6,8 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { getAcopiosDeObra } from "@/lib/acopios";
+import { getEntregasDeObra, type MaterialDeCompra } from "@/lib/entregas";
+import { formatCantidad, textoDeComprobante, totalEnDepositos } from "@/lib/entregas-calculo";
 import { formatDate, formatMoney } from "@/lib/format";
 import { factorDescuento } from "@/lib/items-material";
 import { getObraPorSlug } from "@/lib/obras";
@@ -33,6 +35,8 @@ type Compra = {
   cantidad: number;
   /** Con el IVA adentro, o null si no se cargó precio. */
   precio: number | null;
+  /** Un remito de un acopio: su entrega se muestra una vez, en la del acopio. */
+  retiro?: boolean;
 };
 
 type Consumo = {
@@ -104,16 +108,9 @@ export default async function MaterialesPage({
       item.precio_unitario === null ? null : Number(item.precio_unitario) * factor;
 
     // Facturado en varias: los números de todas, uno tras otro.
-    const numeros = (gasto?.gasto_facturas ?? []).map((f) => f.numero).filter(Boolean);
-    const numero =
-      numeros.length > 0
-        ? numeros.join(" + ")
-        : (gasto?.gasto_facturas?.length ?? 0) > 1
-          ? `${gasto?.gasto_facturas?.length} facturas`
-          : gasto?.numero_factura;
-    const comprobante = `${gasto?.tipo_factura ? `Factura ${gasto.tipo_factura}` : "Efectivo"}${
-      numero ? ` · ${numero}` : ""
-    }`;
+    const comprobante = gasto
+      ? textoDeComprobante(gasto)
+      : "Efectivo";
 
     const delRubro = porRubro.get(rubro) ?? new Map<string, Consumo>();
     const actual = delRubro.get(material) ?? {
@@ -145,7 +142,10 @@ export default async function MaterialesPage({
 
   // Los acopios: lo que entró a la obra son sus retiros, cada uno con fecha,
   // y se suman al consumo del rubro del acopio como una compra más.
-  const acopios = await getAcopiosDeObra(obra.id);
+  const [acopios, entregas] = await Promise.all([
+    getAcopiosDeObra(obra.id),
+    getEntregasDeObra(obra.id),
+  ]);
   for (const a of acopios) {
     const delRubro = porRubro.get(a.rubro) ?? new Map<string, Consumo>();
     for (const r of a.retiros) {
@@ -166,9 +166,10 @@ export default async function MaterialesPage({
             {
               gastoId: a.gastoId,
               fecha: r.fecha,
-              comprobante: `Retiro del acopio${a.proveedor ? ` · ${a.proveedor}` : ""}`,
+              comprobante: `Remito del acopio${a.proveedor ? ` · ${a.proveedor}` : ""}`,
               cantidad: i.cantidad,
               precio: i.precio,
+              retiro: true,
             },
           ],
         });
@@ -182,6 +183,24 @@ export default async function MaterialesPage({
   for (const a of acopios) {
     acopiosPorRubro.set(a.rubro, [...(acopiosPorRubro.get(a.rubro) ?? []), a]);
   }
+
+  // Dónde está cada material: por compra (para su renglón) y sumado por rubro
+  // (para el del material). Se cruza por nombre, como se agrupa el consumo.
+  const deCompra = new Map<string, MaterialDeCompra>();
+  const porMaterial = new Map<string, { enObra: number; enDeposito: number; pendiente: number }>();
+  for (const c of entregas.compras) {
+    for (const m of c.materiales) {
+      deCompra.set(`${c.gastoId}|${m.material}`, m);
+      const clave = `${c.rubro}|${m.material}`;
+      const actual = porMaterial.get(clave) ?? { enObra: 0, enDeposito: 0, pendiente: 0 };
+      porMaterial.set(clave, {
+        enObra: actual.enObra + m.enObra,
+        enDeposito: actual.enDeposito + totalEnDepositos(m),
+        pendiente: actual.pendiente + m.pendiente,
+      });
+    }
+  }
+  const hayDeposito = [...porMaterial.values()].some((m) => m.enDeposito > 0);
 
   // Todo alfabético, rubros y materiales: a esta pantalla se viene a buscar
   // uno puntual —"¿cuántos ladrillos llevamos?"— y ordenar por lo que pesa
@@ -256,12 +275,19 @@ export default async function MaterialesPage({
                     <th style={ui.th}>Material</th>
                     <th style={ui.thRight}>Cantidad</th>
                     <th style={ui.th}>Unidad</th>
-                    <th style={ui.thRight}>Compras</th>
+                    <th style={ui.thRight}>En obra</th>
+                    {hayDeposito && <th style={ui.thRight}>En depósito</th>}
+                    <th style={ui.thRight}>Pendiente</th>
                     <th style={ui.thRight}>Costo</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {grupo.filas.map((fila) => (
+                  {grupo.filas.map((fila) => {
+                    const donde = porMaterial.get(`${grupo.rubro}|${fila.material}`);
+                    // Una compra con el mismo material en dos renglones muestra
+                    // su entrega una sola vez.
+                    const yaMostrada = new Set<string>();
+                    return (
                     <Fragment key={fila.material}>
                       <tr>
                         <td style={ui.td}>{fila.material}</td>
@@ -269,7 +295,15 @@ export default async function MaterialesPage({
                           <strong>{formatCantidad(fila.cantidad)}</strong>
                         </td>
                         <td style={ui.td}>{fila.unidad}</td>
-                        <td style={ui.tdRight}>{fila.compras.length}</td>
+                        <td style={ui.tdRight}>{formatCantidad(donde?.enObra ?? 0)}</td>
+                        {hayDeposito && (
+                          <td style={ui.tdRight}>
+                            {donde?.enDeposito ? formatCantidad(donde.enDeposito) : "—"}
+                          </td>
+                        )}
+                        <td style={{ ...ui.tdRight, color: donde?.pendiente ? ui.ROJO : undefined }}>
+                          {donde?.pendiente ? formatCantidad(donde.pendiente) : "—"}
+                        </td>
                         {/* Sin precio cargado no hay costo, y un cero se leería
                             como "salió gratis". */}
                         <td style={ui.tdRight}>
@@ -286,7 +320,12 @@ export default async function MaterialesPage({
                           ladrillos vinieron en la 0001-00001234". El enlace
                           abre la ficha del gasto —para mirar, no la edición—:
                           desde ahí se ve la factura o se pasa a editar. */}
-                      {fila.compras.map((compra, i) => (
+                      {fila.compras.map((compra, i) => {
+                        const clave = `${compra.gastoId}|${fila.material}`;
+                        const estado =
+                          compra.retiro || yaMostrada.has(clave) ? undefined : deCompra.get(clave);
+                        yaMostrada.add(clave);
+                        return (
                         <tr key={`${fila.material}-${i}`} style={filaCompra}>
                           <td style={celdaCompra}>
                             <Link
@@ -300,16 +339,30 @@ export default async function MaterialesPage({
                             {formatCantidad(compra.cantidad)}
                           </td>
                           <td style={celdaCompra}>{fila.unidad}</td>
-                          <td style={celdaCompra} />
+                          <td style={{ ...celdaCompra, textAlign: "right" }}>
+                            {estado ? formatCantidad(estado.enObra) : ""}
+                          </td>
+                          {hayDeposito && (
+                            <td style={{ ...celdaCompra, textAlign: "right" }}>
+                              {estado && totalEnDepositos(estado) > 0
+                                ? formatCantidad(totalEnDepositos(estado))
+                                : ""}
+                            </td>
+                          )}
+                          <td style={{ ...celdaCompra, textAlign: "right", color: estado?.pendiente ? ui.ROJO : undefined }}>
+                            {estado?.pendiente ? formatCantidad(estado.pendiente) : ""}
+                          </td>
                           <td style={{ ...celdaCompra, textAlign: "right" }}>
                             {compra.precio === null
                               ? "—"
                               : formatMoney(compra.cantidad * compra.precio)}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </Fragment>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
               )}
@@ -344,17 +397,6 @@ export default async function MaterialesPage({
       )}
     </AppShell>
   );
-}
-
-/**
- * Las cantidades no son plata: 2.500 ladrillos se escribe sin decimales, pero
- * 6,5 m³ de arena los necesita. Se muestran los que tenga, hasta tres.
- */
-function formatCantidad(valor: number) {
-  return new Intl.NumberFormat("es-AR", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 3,
-  }).format(valor);
 }
 
 const acordeones = {

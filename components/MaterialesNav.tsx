@@ -5,6 +5,8 @@ import Link from "next/link";
  *
  * **Resumen** contesta qué entró a la obra —cuántos ladrillos llevamos— y se
  * arma solo con el detalle de cada gasto: no hay nada que cargar ahí.
+ * **Entregas** sigue cada compra hasta la obra: lo que falta llegar, lo que
+ * está en un depósito y los traslados.
  * **Catálogo** es lo otro: la lista de materiales que se ofrecen al cargar una
  * compra, común a todas las obras y que se toca una vez.
  *
@@ -20,7 +22,7 @@ export default function MaterialesNav({
   activa,
 }: {
   slug: string;
-  activa: "resumen" | "catalogo";
+  activa: "resumen" | "entregas" | "catalogo";
 }) {
   return (
     <nav style={contenedor}>
@@ -29,6 +31,12 @@ export default function MaterialesNav({
         style={activa === "resumen" ? itemActivo : item}
       >
         Resumen
+      </Link>
+      <Link
+        href={`/obras/${slug}/materiales/entregas`}
+        style={activa === "entregas" ? itemActivo : item}
+      >
+        Entregas
       </Link>
       <Link
         href={`/obras/${slug}/materiales/catalogo`}

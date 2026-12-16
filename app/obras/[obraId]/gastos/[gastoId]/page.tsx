@@ -5,6 +5,8 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { getRetirosDeAcopio } from "@/lib/acopios";
+import { getEntregasDeCompra } from "@/lib/entregas";
+import { totalEnDepositos } from "@/lib/entregas-calculo";
 import { formatDate, formatMoney, formatPorcentaje, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
@@ -59,9 +61,41 @@ export default async function FichaGastoPage({
     return <AppShell>Gasto no encontrado</AppShell>;
   }
 
-  // Un acopio: lo que entró a la obra son sus retiros, con fecha.
-  const retiros = gasto.es_acopio ? await getRetirosDeAcopio(gasto.id) : [];
+  // Una compra de materiales: qué llegó, dónde está y qué falta. En un
+  // acopio, además, cuánta plata ya entró a la obra.
+  const esCompra = gasto.tipo_gasto === "Materiales";
+  const [entregas, retiros] = await Promise.all([
+    esCompra ? getEntregasDeCompra(obra.id, gasto.id) : null,
+    gasto.es_acopio ? getRetirosDeAcopio(gasto.id) : [],
+  ]);
   const retirado = retiros.reduce((acc, r) => acc + r.valor, 0);
+  const nombreDeposito = new Map((entregas?.depositos ?? []).map((d) => [d.id, d.nombre]));
+  const compra = entregas?.compra ?? null;
+  const conDeposito = (compra?.materiales ?? []).some((m) => totalEnDepositos(m) > 0);
+  // Remitos y traslados juntos, del más nuevo al más viejo: el camino de lo
+  // que se compró hasta la obra.
+  const movimientos = [
+    ...(compra?.remitos ?? []).map((m) => ({
+      clave: m.id,
+      fecha: m.fecha,
+      numero: m.numero,
+      archivo: m.archivo,
+      donde: m.depositoId ? (nombreDeposito.get(m.depositoId) ?? "Depósito") : "Obra",
+      items: m.items,
+      observaciones: m.observaciones,
+      editar: `/obras/${obra.slug}/gastos/${gasto.id}/remitos/${m.id}/editar`,
+    })),
+    ...(entregas?.traslados ?? []).map((tr) => ({
+      clave: tr.id,
+      fecha: tr.fecha,
+      numero: tr.numero,
+      archivo: tr.archivo,
+      donde: `${nombreDeposito.get(tr.depositoId) ?? "Depósito"} → Obra`,
+      items: tr.items.filter((i) => i.gastoId === gasto.id),
+      observaciones: tr.observaciones,
+      editar: null,
+    })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   const base = `/obras/${obra.slug}/gastos`;
   const esAjuste = gasto.tipo_gasto === "Ajuste de saldo";
@@ -285,70 +319,6 @@ export default async function FichaGastoPage({
         </section>
       )}
 
-      {/* El acopio: se pagó de una vez y el material entra a la obra en
-          retiros con fecha. Acá se ve cuánto ya entró y se carga el próximo. */}
-      {gasto.es_acopio && (
-        <section style={{ ...ui.panel, marginTop: "20px" }}>
-          <div style={cabeceraAcopio}>
-            <div>
-              <h3 style={{ ...ui.sectionTitle, marginBottom: "4px" }}>Acopio</h3>
-              <p style={{ ...ui.note, margin: 0 }}>
-                Pagado {formatMoney(Number(gasto.monto))}
-                {retirado > 0 && ` · ya entró a la obra ${formatMoney(retirado)}`}
-                {retirado > 0 &&
-                  Number(gasto.monto) - retirado > 0.005 &&
-                  ` · quedan ${formatMoney(Number(gasto.monto) - retirado)}`}
-              </p>
-            </div>
-            <Link href={`${base}/${gasto.id}/retiros/nuevo`} style={ui.button}>
-              Nuevo retiro
-            </Link>
-          </div>
-
-          {retiros.length === 0 ? (
-            <p style={{ ...ui.vacio, marginTop: "12px" }}>
-              Todavía no se registró ningún retiro: nada de este acopio entró a
-              la obra por ahora.
-            </p>
-          ) : (
-            <table style={{ ...ui.table, marginTop: "12px" }}>
-              <thead>
-                <tr>
-                  <th style={ui.th}>Fecha</th>
-                  <th style={ui.th}>Materiales</th>
-                  <th style={ui.thRight}>Valor</th>
-                  <th style={ui.th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {retiros.map((r) => (
-                  <tr key={r.id}>
-                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{formatDate(r.fecha)}</td>
-                    <td style={ui.td}>
-                      {r.items
-                        .map((i) => `${formatCantidad(i.cantidad)} ${i.unidad} ${i.material}`)
-                        .join(" · ")}
-                      {r.observaciones && (
-                        <div style={{ ...ui.note, marginTop: "4px" }}>{r.observaciones}</div>
-                      )}
-                    </td>
-                    <td style={ui.tdRight}>{r.valor > 0 ? formatMoney(r.valor) : "—"}</td>
-                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>
-                      <Link
-                        href={`${base}/${gasto.id}/retiros/${r.id}/editar`}
-                        style={enlaceFactura}
-                      >
-                        Editar
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      )}
-
       {detalle.length > 0 && (
         <section style={{ ...ui.panel, marginTop: "20px" }}>
           <h3 style={{ ...ui.sectionTitle, marginBottom: "12px" }}>
@@ -410,6 +380,117 @@ export default async function FichaGastoPage({
               </tfoot>
             )}
           </table>
+        </section>
+      )}
+
+      {/* Las entregas de la compra: qué llegó con cada remito y adónde, lo que
+          está en un depósito y lo que falta. En un acopio, además, cuánto de
+          lo pagado ya entró a la obra. */}
+      {esCompra && compra && (
+        <section style={{ ...ui.panel, marginTop: "20px" }}>
+          <div style={cabeceraAcopio}>
+            <div>
+              <h3 style={{ ...ui.sectionTitle, marginBottom: "4px" }}>Entregas</h3>
+              {gasto.es_acopio && (
+                <p style={{ ...ui.note, margin: 0 }}>
+                  Acopio · pagado {formatMoney(Number(gasto.monto))}
+                  {retirado > 0 && ` · ya entró ${formatMoney(retirado)}`}
+                  {retirado > 0 &&
+                    Number(gasto.monto) - retirado > 0.005 &&
+                    ` · quedan ${formatMoney(Number(gasto.monto) - retirado)}`}
+                </p>
+              )}
+            </div>
+            <Link href={`${base}/${gasto.id}/remitos/nuevo`} style={ui.button}>
+              Cargar remito
+            </Link>
+          </div>
+
+          {compra.materiales.length > 0 && (
+            <table style={{ ...ui.table, marginTop: "12px" }}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Material</th>
+                  <th style={ui.thRight}>Comprado</th>
+                  <th style={ui.thRight}>En obra</th>
+                  {conDeposito && <th style={ui.thRight}>En depósito</th>}
+                  <th style={ui.thRight}>Pendiente</th>
+                  <th style={ui.th}>Unidad</th>
+                </tr>
+              </thead>
+              <tbody>
+                {compra.materiales.map((m) => (
+                  <tr key={m.materialId}>
+                    <td style={ui.td}>{m.material}</td>
+                    <td style={ui.tdRight}>{m.comprado > 0 ? formatCantidad(m.comprado) : "—"}</td>
+                    <td style={ui.tdRight}>{formatCantidad(m.enObra)}</td>
+                    {conDeposito && (
+                      <td style={ui.tdRight}>
+                        {Object.entries(m.enDeposito)
+                          .map(([d, n]) => `${formatCantidad(n)} en ${nombreDeposito.get(d) ?? "depósito"}`)
+                          .join(" · ") || "—"}
+                      </td>
+                    )}
+                    <td style={{ ...ui.tdRight, color: m.pendiente > 0 ? ui.ROJO : undefined }}>
+                      {m.pendiente > 0 ? formatCantidad(m.pendiente) : "—"}
+                    </td>
+                    <td style={ui.td}>{m.unidad}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {movimientos.length === 0 ? (
+            <p style={{ ...ui.vacio, marginTop: "12px" }}>Todavía no llegó nada.</p>
+          ) : (
+            <table style={{ ...ui.table, marginTop: "16px" }}>
+              <thead>
+                <tr>
+                  <th style={ui.th}>Fecha</th>
+                  <th style={ui.th}>Remito</th>
+                  <th style={ui.th}>Dónde</th>
+                  <th style={ui.th}>Materiales</th>
+                  <th style={ui.th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {movimientos.map((m) => (
+                  <tr key={m.clave}>
+                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{formatDate(m.fecha)}</td>
+                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>
+                      {m.archivo ? (
+                        <Link
+                          href={`/ver/${m.archivo.id}?volver=${encodeURIComponent(`${base}/${gasto.id}`)}`}
+                          style={enlaceFactura}
+                        >
+                          {m.numero ?? "Ver"}
+                        </Link>
+                      ) : (
+                        (m.numero ?? "—")
+                      )}
+                    </td>
+                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{m.donde}</td>
+                    <td style={ui.td}>
+                      {m.items
+                        .map((i) => `${formatCantidad(i.cantidad)} ${i.unidad} ${i.material}`)
+                        .join(" · ")}
+                      {m.observaciones && (
+                        <div style={{ ...ui.note, marginTop: "4px" }}>{m.observaciones}</div>
+                      )}
+                    </td>
+                    <td style={{ ...ui.td, whiteSpace: "nowrap" }}>
+                      {m.editar && (
+                        <Link href={m.editar} style={enlaceFactura}>
+                          Editar
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       )}
     </AppShell>

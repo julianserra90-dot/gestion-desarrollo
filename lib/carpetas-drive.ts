@@ -11,6 +11,7 @@
  *          / Fotos / 2026-12 Diciembre
  *          / Facturas / 2026-12 Diciembre       comprobantes de gastos
  *          / Cobros / 2026-12 Diciembre         comprobantes de ingresos
+ *          / Remitos / 2026-12 Diciembre        remitos de compras y traslados
  *          / Cotizaciones / <rubro>             la de cada presupuesto
  *          / Portada
  *          / Unidades                           la imagen de cada unidad
@@ -55,6 +56,8 @@ export const carpetaDrive = {
   foto: (fecha: string): Camino => ["Fotos", mes(fecha)],
   factura: (fecha: string | null): Camino => ["Facturas", mes(fecha || hoy())],
   cobro: (fecha: string): Camino => ["Cobros", mes(fecha)],
+  // La foto del remito de una compra, o de un traslado del depósito a la obra.
+  remito: (fecha: string): Camino => ["Remitos", mes(fecha)],
   cotizacion: (rubro: string | null): Camino => ["Cotizaciones", rubro ?? "Sin rubro"],
   pagoDelLote: (): Camino => ["Lote", "Pagos"],
   portada: (): Camino => ["Portada"],

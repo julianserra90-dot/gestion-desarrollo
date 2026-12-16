@@ -557,6 +557,75 @@ async function guardarItems(
 }
 
 /**
+ * Lo que dice el formulario de la entrega de una compra: "todo" (entró todo,
+ * en la obra o en un depósito), "parte" (se carga el remito a continuación),
+ * "pendiente", o "manual" cuando ya tiene remitos cargados a mano y el
+ * formulario no la ofrece.
+ */
+function leerEntrega(formData: FormData) {
+  const modo = String(formData.get("entrega") ?? "todo");
+  const deposito = String(formData.get("entrega_deposito_id") ?? "").trim();
+  return {
+    modo: (["todo", "parte", "pendiente", "manual"].includes(modo) ? modo : "todo") as
+      | "todo"
+      | "parte"
+      | "pendiente"
+      | "manual",
+    depositoId: deposito === "" ? null : deposito,
+  };
+}
+
+/**
+ * La entrega de la compra, después de guardar su detalle.
+ *
+ * "Entró todo" es un remito automático con todo el detalle, del día de la
+ * compra: se rehace cada vez que se guarda, así sigue al detalle si se lo
+ * corrige. Con remitos cargados a mano no se toca nada: mandan ellos. Un
+ * acopio o algo que no es de materiales no lleva el automático.
+ */
+async function guardarEntrega(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  gastoId: string,
+  fecha: string,
+  items: ItemMaterial[],
+  esCompraComun: boolean,
+  entrega: ReturnType<typeof leerEntrega>
+) {
+  const { data: remitos, error } = await supabase
+    .from("acopio_retiros")
+    .select("id, automatico")
+    .eq("gasto_id", gastoId);
+  if (error) return error.message;
+  if ((remitos ?? []).some((r) => !r.automatico)) return null;
+
+  const { error: errorBorrado } = await supabase
+    .from("acopio_retiros")
+    .delete()
+    .eq("gasto_id", gastoId)
+    .eq("automatico", true);
+  if (errorBorrado) return errorBorrado.message;
+
+  if (!esCompraComun || entrega.modo !== "todo" || items.length === 0) return null;
+
+  const { data: remito, error: errorRemito } = await supabase
+    .from("acopio_retiros")
+    .insert({ gasto_id: gastoId, fecha, automatico: true, deposito_id: entrega.depositoId })
+    .select("id")
+    .single();
+  if (errorRemito || !remito) return errorRemito?.message ?? "No se pudo guardar la entrega.";
+
+  const { error: errorItems } = await supabase.from("acopio_retiro_items").insert(
+    items.map((i) => ({
+      retiro_id: remito.id,
+      material_id: i.material_id,
+      cantidad: i.cantidad,
+      orden: i.orden,
+    }))
+  );
+  return errorItems?.message ?? null;
+}
+
+/**
  * Marca el rubro elegido como usado por la obra, si el formulario lo pidió.
  *
  * El desplegable ofrece también los rubros que la obra no marcó, para no tener
@@ -856,6 +925,23 @@ export async function crearGasto(formData: FormData) {
       );
     }
 
+    const problemaEntrega = await guardarEntrega(
+      supabase,
+      creado.id,
+      fecha,
+      itemsDelGasto(formData, tipoGasto),
+      tipoGasto === "Materiales" && formData.get("es_acopio") !== "on",
+      leerEntrega(formData)
+    );
+    if (problemaEntrega) {
+      revalidatePath("/", "layout");
+      redirect(
+        `/obras/${slug}/gastos/${creado.id}/editar?error=${encodeURIComponent(
+          `El gasto se guardó, pero la entrega no: ${problemaEntrega}`
+        )}`
+      );
+    }
+
     // Las facturas, si se facturó en varias: mismo criterio que el detalle,
     // el gasto ya está y lo que falle se corrige desde la edición.
     const problemaFacturas = await guardarFacturas(
@@ -876,6 +962,16 @@ export async function crearGasto(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
+  // Entró una parte: lo que sigue es cargar ese remito.
+  if (
+    creado &&
+    tipoGasto === "Materiales" &&
+    formData.get("es_acopio") !== "on" &&
+    leerEntrega(formData).modo === "parte" &&
+    itemsDelGasto(formData, tipoGasto).length > 0
+  ) {
+    redirect(`/obras/${slug}/gastos/${creado.id}/remitos/nuevo`);
+  }
   // Pagado desde un certificado, se vuelve a él: ahí se ve cuánto falta. Una
   // cuota pagada desde la ficha del contratista vuelve a la ficha.
   redirect(
@@ -1116,6 +1212,19 @@ export async function actualizarGasto(formData: FormData) {
     volver(`El gasto se guardó, pero el detalle de materiales no: ${problema}`);
   }
 
+  const entrega = leerEntrega(formData);
+  const problemaEntrega = await guardarEntrega(
+    supabase,
+    gastoId,
+    fecha,
+    itemsDelGasto(formData, tipoGasto),
+    tipoGasto === "Materiales" && formData.get("es_acopio") !== "on",
+    entrega
+  );
+  if (problemaEntrega) {
+    volver(`El gasto se guardó, pero la entrega no: ${problemaEntrega}`);
+  }
+
   // Las facturas se reemplazan enteras; si el gasto dejó de ser en varias, la
   // lista viene vacía y las anteriores se borran con sus archivos.
   const problemaFacturas = await guardarFacturas(
@@ -1136,6 +1245,9 @@ export async function actualizarGasto(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
+  if (entrega.modo === "parte" && tipoGasto === "Materiales" && formData.get("es_acopio") !== "on") {
+    redirect(`/obras/${slug}/gastos/${gastoId}/remitos/nuevo`);
+  }
   redirect(destino ?? `/obras/${slug}/gastos`);
 }
 

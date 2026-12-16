@@ -83,32 +83,187 @@ export type Database = {
       }
       acopio_retiros: {
         Row: {
+          archivo_drive_id: string | null
+          archivo_mime: string | null
+          archivo_nombre: string | null
+          archivo_tamano: number | null
+          automatico: boolean
           creado_en: string
+          deposito_id: string | null
           fecha: string
           gasto_id: string
           id: string
+          numero: string | null
           observaciones: string | null
         }
         Insert: {
+          archivo_drive_id?: string | null
+          archivo_mime?: string | null
+          archivo_nombre?: string | null
+          archivo_tamano?: number | null
+          automatico?: boolean
           creado_en?: string
+          deposito_id?: string | null
           fecha: string
           gasto_id: string
           id?: string
+          numero?: string | null
           observaciones?: string | null
         }
         Update: {
+          archivo_drive_id?: string | null
+          archivo_mime?: string | null
+          archivo_nombre?: string | null
+          archivo_tamano?: number | null
+          automatico?: boolean
           creado_en?: string
+          deposito_id?: string | null
           fecha?: string
           gasto_id?: string
           id?: string
+          numero?: string | null
           observaciones?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "acopio_retiros_deposito_id_fkey"
+            columns: ["deposito_id"]
+            isOneToOne: false
+            referencedRelation: "depositos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "acopio_retiros_gasto_id_fkey"
             columns: ["gasto_id"]
             isOneToOne: false
             referencedRelation: "gastos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      depositos: {
+        Row: {
+          creado_en: string
+          direccion: string | null
+          id: string
+          nombre: string
+        }
+        Insert: {
+          creado_en?: string
+          direccion?: string | null
+          id?: string
+          nombre: string
+        }
+        Update: {
+          creado_en?: string
+          direccion?: string | null
+          id?: string
+          nombre?: string
+        }
+        Relationships: []
+      }
+      traslado_items: {
+        Row: {
+          cantidad: number
+          gasto_id: string
+          id: string
+          material_id: string
+          orden: number
+          traslado_id: string
+        }
+        Insert: {
+          cantidad: number
+          gasto_id: string
+          id?: string
+          material_id: string
+          orden?: number
+          traslado_id: string
+        }
+        Update: {
+          cantidad?: number
+          gasto_id?: string
+          id?: string
+          material_id?: string
+          orden?: number
+          traslado_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traslado_items_gasto_id_fkey"
+            columns: ["gasto_id"]
+            isOneToOne: false
+            referencedRelation: "gastos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslado_items_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materiales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslado_items_traslado_id_fkey"
+            columns: ["traslado_id"]
+            isOneToOne: false
+            referencedRelation: "traslados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traslados: {
+        Row: {
+          archivo_drive_id: string | null
+          archivo_mime: string | null
+          archivo_nombre: string | null
+          archivo_tamano: number | null
+          creado_en: string
+          deposito_id: string
+          fecha: string
+          id: string
+          numero: string | null
+          obra_id: string
+          observaciones: string | null
+        }
+        Insert: {
+          archivo_drive_id?: string | null
+          archivo_mime?: string | null
+          archivo_nombre?: string | null
+          archivo_tamano?: number | null
+          creado_en?: string
+          deposito_id: string
+          fecha: string
+          id?: string
+          numero?: string | null
+          obra_id: string
+          observaciones?: string | null
+        }
+        Update: {
+          archivo_drive_id?: string | null
+          archivo_mime?: string | null
+          archivo_nombre?: string | null
+          archivo_tamano?: number | null
+          creado_en?: string
+          deposito_id?: string
+          fecha?: string
+          id?: string
+          numero?: string | null
+          obra_id?: string
+          observaciones?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traslados_deposito_id_fkey"
+            columns: ["deposito_id"]
+            isOneToOne: false
+            referencedRelation: "depositos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslados_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
             referencedColumns: ["id"]
           },
         ]

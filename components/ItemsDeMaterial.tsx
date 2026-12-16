@@ -41,13 +41,14 @@ type Fila = ItemCargado & { clave: number };
  * compró y el presupuesto qué se cotizó, y llamarlos igual confunde justo
  * cuando los dos están en pantalla.
  */
-type Origen = "factura" | "presupuesto";
+type Origen = "factura" | "presupuesto" | "remito";
 
 const VACIO: Record<Origen, string> = {
   factura:
     "Sin detalle. Si querés dejar registro de qué se compró, agregá los items de la factura.",
   presupuesto:
     "Sin detalle. Cargá los items que cotizó el proveedor: después la compra los trae sola.",
+  remito: "Agregá lo que trajo el remito.",
 };
 
 export default function ItemsDeMaterial({
@@ -56,6 +57,7 @@ export default function ItemsDeMaterial({
   iniciales = [],
   origen = "factura",
   onTotal,
+  sinPrecio = false,
 }: {
   materiales: MaterialOpcion[];
   /**
@@ -74,7 +76,10 @@ export default function ItemsDeMaterial({
    * que la función sea estable o el efecto se dispara en cada render.
    */
   onTotal?: (total: number) => void;
+  /** Sin precio ni subtotal: un remito dice cuánto llegó, no cuánto salió. */
+  sinPrecio?: boolean;
 }) {
+  const grilla = { gridTemplateColumns: sinPrecio ? COLUMNAS_SIN_PRECIO : columnas };
   const [filas, setFilas] = useState<Fila[]>(() =>
     iniciales.map((item, i) => ({ ...item, clave: i }))
   );
@@ -261,16 +266,16 @@ export default function ItemsDeMaterial({
         <p style={ui.note}>{VACIO[origen]}</p>
       ) : (
         <div style={tabla}>
-          <div style={encabezado}>
+          <div style={{ ...encabezado, ...grilla }}>
             <span>Material</span>
             <span>Cantidad</span>
-            <span>Precio unitario</span>
-            <span>Subtotal</span>
+            {!sinPrecio && <span>Precio unitario</span>}
+            {!sinPrecio && <span>Subtotal</span>}
             <span />
           </div>
 
           {filas.map((fila) => (
-            <div key={fila.clave} style={renglon}>
+            <div key={fila.clave} style={{ ...renglon, ...grilla }}>
               {/* Agrupado por rubro en acordeones, con el del gasto abierto:
                   el catálogo entero en una lista se hacía infinito. */}
               <SelectorMaterial
@@ -299,18 +304,24 @@ export default function ItemsDeMaterial({
                 <span style={unidad}>{unidadDe(fila.materialId)}</span>
               </span>
 
-              <InputMonto
-                name="item_precio"
-                value={fila.precio}
-                onChange={(limpio) => cambiar(fila.clave, "precio", limpio)}
-                style={{ ...ui.input, textAlign: "right" }}
-              />
+              {sinPrecio ? (
+                <input type="hidden" name="item_precio" value="" />
+              ) : (
+                <InputMonto
+                  name="item_precio"
+                  value={fila.precio}
+                  onChange={(limpio) => cambiar(fila.clave, "precio", limpio)}
+                  style={{ ...ui.input, textAlign: "right" }}
+                />
+              )}
 
               {/* Vacío hasta que haya cantidad y precio: el guion que iba
                   acá quedaba pegado al "+" y parecía otro control. */}
-              <span style={subtotalTexto}>
-                {subtotal(fila) > 0 ? formatMoney(subtotal(fila)) : ""}
-              </span>
+              {!sinPrecio && (
+                <span style={subtotalTexto}>
+                  {subtotal(fila) > 0 ? formatMoney(subtotal(fila)) : ""}
+                </span>
+              )}
 
               {/* Sumar y tirar al final de cada fila, como en una planilla:
                   evita el botón suelto al pie que obligaba a bajar para seguir
@@ -346,7 +357,7 @@ export default function ItemsDeMaterial({
             <span>
               {filas.length} {filas.length === 1 ? "item" : "items"}
             </span>
-            <strong>{formatMoney(total)}</strong>
+            {!sinPrecio && <strong>{formatMoney(total)}</strong>}
           </div>
         </div>
       )}
@@ -397,6 +408,7 @@ const tabla = {
 // Las mismas columnas en el encabezado y en cada renglón, para que los títulos
 // caigan sobre su campo.
 const columnas = "minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) 120px 88px";
+const COLUMNAS_SIN_PRECIO = "minmax(0, 2fr) minmax(0, 1.4fr) 88px";
 
 // Cada título centrado sobre su campo, como lo pidió el usuario: alineados a
 // los costados quedaban corridos respecto del recuadro que nombran.

@@ -6,6 +6,7 @@ import * as ui from "@/components/ui";
 import { getCaja } from "@/lib/caja";
 import { getDetalles } from "@/lib/detalles";
 import { getCotizacionActual } from "@/lib/dolar";
+import { getDepositos } from "@/lib/entregas";
 import { getMaterialesCatalogo } from "@/lib/materiales";
 import { getObraPorSlug } from "@/lib/obras";
 import {
@@ -80,7 +81,7 @@ export default async function EditarGastoPage({
   ]);
 
   // El catálogo de materiales y el detalle ya cargado de este gasto.
-  const [materiales, { data: items }, { data: facturas }] = await Promise.all([
+  const [materiales, { data: items }, { data: facturas }, depositos, { data: remitos }] = await Promise.all([
     getMaterialesCatalogo(),
     supabase
       .from("gasto_materiales")
@@ -95,7 +96,18 @@ export default async function EditarGastoPage({
       )
       .eq("gasto_id", gasto.id)
       .order("orden"),
+    getDepositos(),
+    // Cómo está la entrega: con remitos a mano se lleva desde la ficha.
+    supabase.from("acopio_retiros").select("automatico, deposito_id").eq("gasto_id", gasto.id),
   ]);
+  const automatico = (remitos ?? []).find((r) => r.automatico);
+  const entregaInicial = (remitos ?? []).some((r) => !r.automatico)
+    ? { modo: "manual" as const, depositoId: null }
+    : automatico
+      ? { modo: "todo" as const, depositoId: automatico.deposito_id }
+      : (items ?? []).length > 0
+        ? { modo: "pendiente" as const, depositoId: null }
+        : { modo: "todo" as const, depositoId: null };
 
   const cotizacion = await getCotizacionActual();
   const caja = await getCaja(obra.id);
@@ -155,6 +167,8 @@ export default async function EditarGastoPage({
         inicioObra={obra.fecha_inicio}
         detallesPredefinidos={detallesPredefinidos}
         materiales={materiales}
+        depositos={depositos}
+        entregaInicial={entregaInicial}
         itemsIniciales={(items ?? []).map((i) => ({
           materialId: i.material_id,
           cantidad: String(i.cantidad),

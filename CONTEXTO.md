@@ -2934,6 +2934,49 @@ CLI actual (2.109) **rompe Plantas**: cambia `Json` en los insert
 (`NonNullable<Json>`) y `plantas/actions.ts` deja de compilar. Si algún día
 se regenera, arreglar eso primero.
 
+### Remitos, depósitos y traslados: de la factura a la obra (16/12/2026)
+
+Pedido: al cargar un gasto se cargan la factura y los materiales, pero faltaba
+el remito de entrega —de esa factura, qué entró y qué quedó pendiente— y la
+trazabilidad de lo que se compra, se recibe y queda en un depósito antes de ir
+a la obra (los artefactos sanitarios, por ejemplo). Migración
+`20261216190000_remitos_y_depositos`, aplicada.
+
+- **Remitos de toda compra.** Los retiros del acopio pasaron a ser los remitos
+  de cualquier compra de materiales; la tabla sigue siendo `acopio_retiros`
+  (con `acopio_retiro_items`) para no mover lo cargado, y ahora lleva
+  `numero`, `deposito_id` (null = la obra), el archivo (Drive, carpeta
+  "Remitos / mes") y `automatico`. Pantallas en `/gastos/<id>/remitos/nuevo` y
+  `/remitos/<id>/editar` (`RemitoForm`, `ItemsDeMaterial` con `sinPrecio`
+  salvo en un acopio). El nuevo arranca con lo que falta llegar.
+- **Al cargar la compra** (`GastoForm`, campo *Entrega*): "Entró todo" (en la
+  obra o en un depósito) crea un remito `automatico` con todo el detalle y la
+  fecha del gasto, que se rehace cada vez que se guarda el gasto; "Entró una
+  parte" guarda y lleva a cargar el remito; "Queda pendiente" no crea nada.
+  Con remitos cargados a mano el campo no se ofrece y no se tocan
+  (`guardarEntrega` en gastos/actions.ts). Editar un remito automático lo
+  vuelve manual. Un acopio no lleva automático.
+- **Lo ya cargado**: la migración dio por entregadas en la obra, el día de la
+  compra, todas las compras de materiales anteriores que no eran acopio.
+- **Depósitos** (`depositos`): uno para todas las obras, los carga el admin
+  (solapa Entregas). Lo guardado sigue siendo de la obra que lo pagó. No se
+  puede borrar uno con entregas.
+- **Traslados** (`traslados`, `traslado_items`): del depósito a la obra; cada
+  renglón dice de qué compra sale (`gasto_id`), así todo lo que entra se sigue
+  hasta su factura. No se puede llevar más de lo que hay. Se borran, no se
+  editan.
+- **Cuentas** (`lib/entregas-calculo.ts`, puro): por compra y material,
+  pendiente = comprado − remitos (nunca menos de cero; en un acopio sin detalle
+  no hay pendiente), en depósito = remitos ahí − traslados desde ahí, en obra =
+  remitos a la obra + traslados. Lectura en `lib/entregas.ts`.
+- **Dónde se ve**: la ficha del gasto tiene *Entregas* (comprado, en obra, en
+  depósito, pendiente, y cada remito o traslado con su foto); Materiales tiene
+  la solapa **Entregas** (pendiente de entrega con "Cargar remito", en
+  depósito con "Llevar a obra", traslados, depósitos); el Resumen cambió la
+  columna Compras por En obra, En depósito (sólo si hay algo) y Pendiente.
+- Afuera por ahora: los remitos no aparecen en la solapa Archivo ni en el
+  reordenamiento de Drive; una vista de un depósito con lo de todas las obras.
+
 ### Superficies: venta, construcción y lote en la planta (16/12/2026)
 
 Pedido: sin modelar todo el 3D, sacar rápido los m² de obra, de venta y del
@@ -5008,13 +5051,19 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (16/12/2026)**: **Superficies en la planta**: el modo Venta
+**Lo último (16/12/2026)**: **remitos, depósitos y traslados**: cada
+compra de materiales sigue hasta la obra —qué llegó con cada remito, qué falta,
+qué está en un depósito y qué se llevó—. Está en "Remitos, depósitos y
+traslados: de la factura a la obra". Migración
+`20261216190000_remitos_y_depositos`, aplicada.
+
+**Antes (16/12/2026)**: **Superficies en la planta**: el modo Venta
 del editor pasó a ser Superficies, con herramientas de venta, construcción y
 lote, cada una en su capa. El lote dibujado reemplaza al cargado a mano. Está
 en "Superficies: venta, construcción y lote en la planta". Migración
 `20261216180000_superficie_del_lote_desde_las_plantas`, aplicada.
 
-**Antes (16/12/2026)**: **forma de pago de los contratistas**: por
+**También antes (16/12/2026)**: **forma de pago de los contratistas**: por
 avance (certificados) o por cuota fija en tramos, sin certificado, con el
 avance como control; las dos con ajuste CAC desde un mes base. Está en "Forma
 de pago: por avance o por cuota, con CAC". Migración

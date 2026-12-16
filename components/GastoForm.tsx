@@ -217,6 +217,8 @@ export default function GastoForm({
   accionDescartar,
   volver,
   certificado,
+  depositos = [],
+  entregaInicial,
 }: {
   action: (formData: FormData) => void;
   obraId: string;
@@ -270,6 +272,13 @@ export default function GastoForm({
    * él: el gasto queda vinculado y el certificado descuenta lo pagado.
    */
   certificado?: { id: string; numero: number; falta: number } | null;
+  /** Dónde se puede entregar una compra además de la obra. */
+  depositos?: { id: string; nombre: string }[];
+  /**
+   * Al editar, cómo está la entrega: "manual" si ya tiene remitos cargados a
+   * mano, y entonces el formulario no la ofrece (se maneja desde la ficha).
+   */
+  entregaInicial?: { modo: "todo" | "pendiente" | "manual"; depositoId: string | null };
 }) {
   // Lo que tenía el borrador —o lo que se le precargó—, campo por campo. Al
   // editar un gasto no hay nada de eso: los valores salen de `gasto`.
@@ -335,6 +344,10 @@ export default function GastoForm({
   // con fecha: el detalle de acá es lo que quedó acopiado, no tiene que cerrar
   // con la factura.
   const [esAcopio, setEsAcopio] = useState(gasto?.es_acopio ?? tildado(b, "es_acopio"));
+  // Qué llegó de la compra: lo de todos los días es que entra todo junto.
+  const [entrega, setEntrega] = useState<string>(
+    entregaInicial?.modo ?? delBorrador("entrega") ?? "todo"
+  );
 
   // Facturado en más de una factura: una a nombre de cada socia, por el monto
   // que diga cada papel. El gasto sigue siendo uno; se parte el comprobante.
@@ -1491,6 +1504,44 @@ export default function GastoForm({
                   </span>
                 )}
 
+                {/* Qué llegó de la compra. Con remitos cargados a mano no se
+                    ofrece: la entrega se lleva desde la ficha. */}
+                {!esAcopio && entrega !== "manual" && (
+                  <div style={filaEntrega}>
+                    <label style={campoEntrega}>
+                      <span style={labelCampo}>Entrega</span>
+                      <select
+                        name="entrega"
+                        value={entrega}
+                        onChange={(e) => setEntrega(e.target.value)}
+                        style={ui.input}
+                      >
+                        <option value="todo">Entró todo</option>
+                        <option value="parte">Entró una parte</option>
+                        <option value="pendiente">Queda pendiente</option>
+                      </select>
+                    </label>
+                    {entrega === "todo" && (
+                      <label style={campoEntrega}>
+                        <span style={labelCampo}>En</span>
+                        <select
+                          name="entrega_deposito_id"
+                          defaultValue={entregaInicial?.depositoId ?? delBorrador("entrega_deposito_id") ?? ""}
+                          style={ui.input}
+                        >
+                          <option value="">La obra</option>
+                          {depositos.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
+                {entrega === "manual" && <input type="hidden" name="entrega" value="manual" />}
+
                 {/* Si el proveedor ya cotizó con los items cargados, la compra
                     los trae hechos: es el mismo papel en dos momentos y
                     recargarlo a mano era el trabajo que sobraba. */}
@@ -2292,4 +2343,17 @@ const avisoCertificado = {
   fontSize: "14px",
   lineHeight: 1.5,
   margin: "0 0 16px",
+};
+
+// La entrega de la compra: dos campos lado a lado, del ancho de media fila.
+const filaEntrega = {
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: "20px",
+};
+
+const campoEntrega = {
+  display: "grid",
+  gap: "8px",
+  alignContent: "start" as const,
 };
