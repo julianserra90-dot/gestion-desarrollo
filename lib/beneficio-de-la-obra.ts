@@ -122,7 +122,7 @@ export async function getBeneficioDeLaObra(obra: Obra) {
       ? { m2: redondo(supVenta - m2DeUnidades), usd: (supVenta - m2DeUnidades) * valorM2 }
       : null;
 
-  const costo = costoDeObraReal(totales.gastadoUsd, totales.aprobadoUsd, avanceGeneral(rubros));
+  const costo = costoDeObraReal(totales.gastadoUsd, totales.aprobadoUsd, avanceGeneral(rubros), plan?.costoObraUsd ?? null);
 
   // La cuenta de hoy: cada pata con lo real si lo hay, y si no, con el plan.
   const ventaHoy = venta ? venta.totalUsd + (sinMarcar?.usd ?? 0) : plan?.ventaUsd ?? null;

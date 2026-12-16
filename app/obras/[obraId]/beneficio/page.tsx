@@ -140,7 +140,7 @@ export default async function BeneficioPage({ params }: { params: Promise<{ obra
                     negativo
                     detalle={
                       costo.proyectadoUsd !== null
-                        ? `${formatUSD(costo.gastadoUsd)} gastado al ${costo.avance}% de avance`
+                        ? `${formatUSD(costo.gastadoUsd)} gastado al ${costo.avance}% de avance${plan ? " · lo que falta, al plan" : ""}`
                         : "Sin avance: el plan"
                     }
                   />

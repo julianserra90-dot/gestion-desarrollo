@@ -1,3 +1,5 @@
+import { proyectarCosto } from "@/lib/beneficio";
+
 /**
  * El valor del metro cuadrado de una obra, en dólares.
  *
@@ -17,8 +19,8 @@ export type ValorM2 = {
   /** Lo gastado hasta hoy sobre la superficie. */
   gastado: number | null;
   /**
-   * Lo que va a salir el m² si la obra sigue a este ritmo: se toma lo gastado,
-   * se lo lleva al 100% según el avance, y recién ahí se divide.
+   * Lo que va a salir el m²: lo gastado más lo que falta al objetivo, sobre la
+   * superficie (`proyectarCosto`). Sin objetivo, lo gastado llevado al 100 %.
    *
    * Es el único comparable contra el objetivo antes de terminar. El gastado por
    * m² siempre da bajo mientras falte obra, así que compararlo sería engañarse.
@@ -69,10 +71,11 @@ export function calcularValorM2({
 
   const objetivo = objetivoUsd && objetivoUsd > 0 ? objetivoUsd : null;
 
-  // Sin avance no hay ritmo del que proyectar: dividir por cero daría infinito,
-  // y proyectar desde el 1% daría un número disparatado que nadie puede usar.
+  // Sin avance no hay de dónde proyectar. Con objetivo, lo que falta se valúa
+  // a ese objetivo: llevar lo gastado al 100 % desde el 3 % daba un número
+  // disparatado (15/12/2026).
   const proyectado =
-    avance > 0 ? gastadoUsd / (avance / 100) / superficie : null;
+    avance > 0 ? proyectarCosto(gastadoUsd, avance, objetivo ? objetivo * superficie : null) / superficie : null;
 
   const desvioUsd =
     objetivo && proyectado ? proyectado - objetivo : null;

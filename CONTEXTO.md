@@ -5443,3 +5443,7 @@ El usuario lo pidió así: "toma el valor según los m² pero los valores de las
   - El desplegable ofrece los de siempre más los que ya usa la obra.
   - Migración `20261216140000_tipologias_de_unidad.sql`: el control de la base pasa de la lista cerrada a "no vacío, hasta 60 letras".
   - `guardarUnidad` limpia el tipo con `limpiarTipo`.
+
+## Costo de obra proyectado: lo gastado + lo que falta al plan (15/12/2026)
+
+`proyectarCosto` (lib/beneficio.ts) = gastado + costo del plan × (1 − avance). Antes era gastado ÷ avance, y con 3 % de avance en 3 De Febrero daba una obra de US$ 2,5 millones y un beneficio de −914 %. Lo usan el Beneficio (`costoDeObraReal`, ahora recibe el costo del plan) y el m² proyectado de Estado (`calcularValorM2`, con el objetivo × superficie). Sin plan u objetivo queda la regla de tres de antes.

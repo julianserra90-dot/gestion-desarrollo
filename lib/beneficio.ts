@@ -180,15 +180,39 @@ export type CostoDeObraReal = {
 };
 
 /**
- * Lo que sale la obra con lo que va pasando: lo gastado llevado al 100 %
- * según el avance, como el valor del m² proyectado de Estado. Sin avance no
- * hay ritmo, y queda en null: la cuenta usa el objetivo y lo dice.
+ * Lo que sale la obra con lo que va pasando: lo gastado más lo que falta
+ * construir al valor del plan. Sin avance queda en null: la cuenta usa el plan
+ * y lo dice.
+ *
+ * Antes era lo gastado llevado al 100 % según el avance (lo gastado ÷ avance),
+ * y al arrancar disparaba: con 3 % de avance, US$ 76.564 gastados daban una
+ * obra de US$ 2,5 millones (pedido del usuario, 15/12/2026: "hay algo que ver
+ * que no está bien"). Al principio se compra y se paga por adelantado, así que
+ * lo gastado va muy por delante del avance. Sumar lo que falta al valor del
+ * plan cuenta lo que ya se gastó de más sin multiplicarlo. Sin plan no hay con
+ * qué valuar lo que falta, y queda la regla de tres.
  */
-export function costoDeObraReal(gastadoUsd: number, aprobadoUsd: number | null, avance: number): CostoDeObraReal {
+export function costoDeObraReal(
+  gastadoUsd: number,
+  aprobadoUsd: number | null,
+  avance: number,
+  planUsd: number | null = null
+): CostoDeObraReal {
   return {
-    proyectadoUsd: avance > 0 && gastadoUsd > 0 ? gastadoUsd / (avance / 100) : null,
+    proyectadoUsd: avance > 0 && gastadoUsd > 0 ? proyectarCosto(gastadoUsd, avance, planUsd) : null,
     gastadoUsd,
     aprobadoUsd,
     avance,
   };
+}
+
+
+/**
+ * Lo que va a salir en total: lo gastado más lo que falta del plan. Lo usan el
+ * Beneficio y el m² proyectado de Estado, para que digan lo mismo.
+ */
+export function proyectarCosto(gastadoUsd: number, avance: number, planUsd: number | null): number {
+  const hecho = Math.min(Math.max(avance, 0), 100) / 100;
+  if (planUsd && planUsd > 0) return gastadoUsd + planUsd * (1 - hecho);
+  return hecho > 0 ? gastadoUsd / hecho : gastadoUsd;
 }
