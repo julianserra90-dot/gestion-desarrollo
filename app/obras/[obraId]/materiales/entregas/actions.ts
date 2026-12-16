@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo, type ArchivoSubido } from "@/lib/drive";
-import { getEntregasDeObra, guardadoEn } from "@/lib/entregas";
+import { getEntregasDeCompra, getEntregasDeObra, guardadoEn } from "@/lib/entregas";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,6 +20,54 @@ function volverA(ruta: string, mensaje: string): never {
 }
 
 const entregas = (slug: string) => `/obras/${slug}/materiales/entregas`;
+
+/**
+ * "Llegó todo": un remito de hoy, en la obra, con todo lo que le faltaba
+ * llegar a la compra. Para lo que llegó en parte o a un depósito está el
+ * remito completo. Un acopio no: su remito lleva el precio de lo que sale.
+ */
+export async function recibirTodo(formData: FormData) {
+  const slug = String(formData.get("slug") ?? "");
+  const gastoId = String(formData.get("gasto_id") ?? "");
+
+  const supabase = await createClient();
+  const { data: gasto } = await supabase
+    .from("gastos")
+    .select("obra_id, es_acopio")
+    .eq("id", gastoId)
+    .maybeSingle();
+  if (!gasto) volverA(entregas(slug), "No se encontró la compra.");
+  if (gasto.es_acopio) volverA(entregas(slug), "Lo que sale de un acopio se carga con su remito.");
+
+  const { compra } = await getEntregasDeCompra(gasto.obra_id, gastoId);
+  const faltan = (compra?.materiales ?? []).filter((m) => m.pendiente > 0);
+  if (faltan.length === 0) redirect(entregas(slug));
+
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+  const { data: remito, error } = await supabase
+    .from("acopio_retiros")
+    .insert({ gasto_id: gastoId, fecha: hoy, deposito_id: null })
+    .select("id")
+    .maybeSingle();
+  if (error) volverA(entregas(slug), error.message);
+  if (!remito) volverA(entregas(slug), sinPermisoPara("cargar remitos"));
+
+  const { error: errorItems } = await supabase.from("acopio_retiro_items").insert(
+    faltan.map((m, i) => ({
+      retiro_id: remito.id,
+      material_id: m.materialId,
+      cantidad: m.pendiente,
+      orden: i,
+    }))
+  );
+  if (errorItems) {
+    await supabase.from("acopio_retiros").delete().eq("id", remito.id);
+    volverA(entregas(slug), errorItems.message);
+  }
+
+  revalidatePath("/", "layout");
+  redirect(entregas(slug));
+}
 
 export async function crearDeposito(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");

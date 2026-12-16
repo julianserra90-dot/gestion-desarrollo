@@ -272,7 +272,7 @@ export default async function MaterialesPage({
               /* Columnas de ancho fijo: las de todos los rubros quedan una
                  debajo de la otra, abiertas o cerradas. */
               <div style={marcoTabla}>
-              <table className="tabla-materiales" style={tablaMateriales}>
+              <table className="tabla-fija" style={tablaMateriales}>
                 <colgroup>
                   <col />
                   <col style={{ width: "96px" }} />
@@ -315,8 +315,18 @@ export default async function MaterialesPage({
                             {donde?.enDeposito ? formatCantidad(donde.enDeposito) : "—"}
                           </td>
                         )}
-                        <td style={{ ...ui.tdRight, color: donde?.pendiente ? ui.ROJO : undefined }}>
-                          {donde?.pendiente ? formatCantidad(donde.pendiente) : "—"}
+                        {/* Lo que falta llegar lleva a Entregas, donde se marca. */}
+                        <td style={ui.tdRight}>
+                          {donde?.pendiente ? (
+                            <Link
+                              href={`/obras/${obra.slug}/materiales/entregas`}
+                              style={enlacePendiente}
+                            >
+                              {formatCantidad(donde.pendiente)}
+                            </Link>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         {/* Sin precio cargado no hay costo, y un cero se leería
                             como "salió gratis". */}
@@ -519,6 +529,11 @@ const th = {
 const thDerecha = {
   ...ui.thRight,
   whiteSpace: "nowrap" as const,
+};
+
+const enlacePendiente = {
+  color: ui.ROJO,
+  textDecoration: "underline",
 };
 
 const enlaceCompra = {
