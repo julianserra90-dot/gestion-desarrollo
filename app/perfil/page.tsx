@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import Volver from "@/components/Volver";
 import AppSidebar from "@/components/AppSidebar";
@@ -41,7 +42,13 @@ export default async function PerfilPage({
       </header>
 
       {error && <p style={errorBox}>{error}</p>}
-      {ok && <p style={okBox}>Listo, se guardó tu nombre.</p>}
+      {ok && (
+        <p style={okBox}>
+          {ok === "contrasena"
+            ? "Listo, se guardó tu contraseña nueva."
+            : "Listo, se guardó tu nombre."}
+        </p>
+      )}
 
       {nombreEsElMail && !ok && (
         <p style={avisoBox}>
@@ -78,6 +85,13 @@ export default async function PerfilPage({
                 ? ` · ${perfil.empresas.nombre}`
                 : ""}
             </strong>
+          </div>
+
+          <div style={soloLectura}>
+            <span style={labelCampo}>Contraseña</span>
+            <Link href="/contrasena?desde=perfil" style={{ color: "#1C2026" }}>
+              Cambiar contraseña
+            </Link>
           </div>
 
           <div style={acciones}>

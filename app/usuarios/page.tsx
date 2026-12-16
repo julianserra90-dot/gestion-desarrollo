@@ -4,15 +4,16 @@ import Volver from "@/components/Volver";
 import AppSidebar from "@/components/AppSidebar";
 import * as ui from "@/components/ui";
 import { ROL, ROLES, ROL_CON_EMPRESA, leerRol } from "@/lib/roles";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { actualizarUsuario } from "./actions";
+import { actualizarUsuario, invitarUsuario, reenviarInvitacion } from "./actions";
 
 export default async function UsuariosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; invitado?: string }>;
 }) {
-  const { error, ok } = await searchParams;
+  const { error, ok, invitado } = await searchParams;
   const supabase = await createClient();
 
   const {
@@ -43,6 +44,18 @@ export default async function UsuariosPage({
     (p) => p.rol === ROL_CON_EMPRESA && !p.empresa_id
   );
 
+  // El email y si la persona ya entró viven en auth.users, que sólo se lee con
+  // la clave de servicio. Sin ella la pantalla anda igual, sin esos datos y
+  // sin poder invitar.
+  const admin = crearClienteAdmin();
+  const cuentas = new Map<string, { email: string; entro: boolean }>();
+  if (admin) {
+    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    for (const u of data?.users ?? []) {
+      cuentas.set(u.id, { email: u.email ?? "", entro: Boolean(u.last_sign_in_at) });
+    }
+  }
+
   return (
     <AppShell sidebar={<AppSidebar activo="usuarios" />}>
       <Volver href="/">Obras</Volver>
@@ -56,6 +69,13 @@ export default async function UsuariosPage({
 
       {error && <p style={errorBox}>{error}</p>}
       {ok && <p style={okBox}>Listo, se guardaron los cambios.</p>}
+      {invitado && (
+        <p style={okBox}>
+          Listo, le mandamos la invitación a <strong>{invitado}</strong>. El
+          link vence en 24 horas; si no le llega, que mire en spam o reenviásela
+          desde la lista.
+        </p>
+      )}
 
       {pendientes.length > 0 && (
         <p style={avisoBox}>
@@ -66,13 +86,79 @@ export default async function UsuariosPage({
       )}
 
       <section style={ui.panel}>
-        <h3 style={ui.sectionTitle}>Cómo agregar un usuario</h3>
-        <p style={{ ...ui.text, marginBottom: 0 }}>
-          Los usuarios se crean desde el panel de Supabase, en{" "}
-          <strong>Authentication → Users → Add user</strong> (marcá{" "}
-          <em>Auto Confirm User</em>). Apenas se crean aparecen acá abajo, y
-          desde acá les asignás nombre, rol y empresa.
-        </p>
+        <h3 style={ui.sectionTitle}>
+          {admin ? "Invitar un usuario" : "Cómo agregar un usuario"}
+        </h3>
+        {admin ? (
+          <>
+            <p style={{ ...ui.text, marginTop: 0 }}>
+              Le llega un mail con un link para elegir su contraseña. Entra ya
+              con el rol y la empresa que pongas acá.
+            </p>
+            <form action={invitarUsuario} style={filaInvitar}>
+              <div style={campo}>
+                <span style={etiqueta}>Email</span>
+                <input type="email" name="email" required autoComplete="off" style={ui.input} />
+              </div>
+              <div style={campo}>
+                <span style={etiqueta}>Nombre y apellido</span>
+                <input type="text" name="nombre" required style={ui.input} />
+              </div>
+              <div style={campo}>
+                <span style={etiqueta}>Rol</span>
+                <select name="rol" defaultValue={ROL_CON_EMPRESA} style={ui.input}>
+                  {ROLES.map((valor) => (
+                    <option key={valor} value={valor}>
+                      {ROL[valor].emoji} {ROL[valor].nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={campo}>
+                <span style={etiqueta}>Empresa</span>
+                <select name="empresa_id" defaultValue="" style={ui.input}>
+                  <option value="">Sin asignar</option>
+                  {(empresas ?? []).map((empresa) => (
+                    <option key={empresa.id} value={empresa.id}>
+                      {empresa.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={campoBoton}>
+                <button type="submit" style={ui.button}>
+                  Invitar
+                </button>
+              </div>
+            </form>
+          </>
+        ) : (
+          // Sin la clave de servicio, a propósito (decidido con el usuario el
+          // 16/12/2026): con pocos usuarios, crearlos a mano es lo más simple y
+          // deja fuera del servidor una clave que saltea todos los permisos.
+          // Si algún día se carga, aparece el formulario de invitar.
+          <ol style={pasos}>
+            <li>
+              En el panel de Supabase: <strong>Authentication → Users → Add
+              user → Create new user</strong>. Email, una contraseña larga
+              (por ejemplo cuatro palabras sueltas) y tildá{" "}
+              <em>Auto Confirm User</em>.
+            </li>
+            <li>
+              Aparece en la lista de abajo: ponele nombre, rol y empresa, y
+              guardá.
+            </li>
+            <li>
+              Pasale la contraseña por otro canal que no sea el mail (WhatsApp,
+              en persona) y pedile que la cambie al entrar, en{" "}
+              <strong>Mi perfil → Cambiar contraseña</strong>.
+            </li>
+            <li>
+              Si alguien se la olvida, le ponés una nueva desde el mismo panel,
+              en su fila de Users.
+            </li>
+          </ol>
+        )}
       </section>
 
       <section style={ui.panelConMargen}>
@@ -88,12 +174,29 @@ export default async function UsuariosPage({
               const rol = leerRol(perfil.rol);
               const sinEmpresa =
                 perfil.rol === ROL_CON_EMPRESA && !perfil.empresa_id;
+              const cuenta = cuentas.get(perfil.id);
 
               return (
+                <div key={perfil.id} style={sinEmpresa ? bloquePendiente : bloque}>
+                {cuenta && (
+                  <div style={lineaCuenta}>
+                    <span>{cuenta.email}</span>
+                    {!cuenta.entro && (
+                      <>
+                        <span style={marcaInvitado}>Invitación sin aceptar</span>
+                        <form action={reenviarInvitacion} style={{ display: "inline" }}>
+                          <input type="hidden" name="email" value={cuenta.email} />
+                          <button type="submit" style={botonTexto}>
+                            Reenviar
+                          </button>
+                        </form>
+                      </>
+                    )}
+                  </div>
+                )}
                 <form
-                  key={perfil.id}
                   action={actualizarUsuario}
-                  style={sinEmpresa ? filaPendiente : fila}
+                  style={fila}
                 >
                   <input type="hidden" name="usuario_id" value={perfil.id} />
 
@@ -149,6 +252,7 @@ export default async function UsuariosPage({
                     </button>
                   </div>
                 </form>
+                </div>
               );
             })}
           </div>
@@ -214,13 +318,63 @@ const fila = {
   gridTemplateColumns: "auto 1.4fr 1fr 1.2fr auto",
   gap: "12px",
   alignItems: "end",
+};
+
+const bloque = {
+  display: "grid",
+  gap: "10px",
   borderTop: "1px solid #E3E6EA",
   paddingTop: "16px",
 };
 
-const filaPendiente = {
-  ...fila,
+const bloquePendiente = {
+  ...bloque,
   borderTop: "1px solid #1C2026",
+};
+
+const pasos = {
+  margin: 0,
+  listStyle: "decimal",
+  paddingLeft: "20px",
+  display: "grid",
+  gap: "8px",
+  fontSize: "14px",
+  lineHeight: 1.5,
+  color: "#4A525D",
+};
+
+const filaInvitar = {
+  display: "grid",
+  gridTemplateColumns: "1.4fr 1.4fr 1fr 1.2fr auto",
+  gap: "12px",
+  alignItems: "end",
+};
+
+const lineaCuenta = {
+  display: "flex",
+  flexWrap: "wrap" as const,
+  alignItems: "baseline",
+  gap: "10px",
+  fontSize: "13px",
+  color: "#5B6470",
+};
+
+const marcaInvitado = {
+  border: "1px solid #D9DDE3",
+  borderRadius: "999px",
+  padding: "1px 8px",
+  fontSize: "12px",
+  color: "#4A525D",
+};
+
+const botonTexto = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  fontSize: "13px",
+  color: "#1C2026",
+  textDecoration: "underline",
+  cursor: "pointer",
 };
 
 // El emoji del rol, a la altura de los inputs de al lado.

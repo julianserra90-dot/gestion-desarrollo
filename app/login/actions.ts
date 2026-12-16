@@ -23,6 +23,77 @@ export async function iniciarSesion(formData: FormData) {
   redirect("/");
 }
 
+/**
+ * El link de un mail —invitación o recuperar contraseña— canjeado por una
+ * sesión. Después de esto la persona elige su contraseña.
+ *
+ * Es una action detrás de un botón y no un GET que canjea al abrir el link:
+ * los filtros de correo de algunas empresas abren cada link para revisarlo, y
+ * como el token es de un solo uso, lo gastaban antes de que llegara la
+ * persona. Abrir la página no consume nada; tocar "Continuar" sí.
+ */
+export async function confirmarLink(formData: FormData) {
+  const tokenHash = String(formData.get("token_hash") ?? "");
+  const tipo = String(formData.get("type") ?? "");
+
+  // Sólo los dos links que manda la app. Cualquier otro tipo no se canjea.
+  if (!tokenHash || (tipo !== "invite" && tipo !== "recovery")) {
+    redirect("/login?error=" + encodeURIComponent("El link no es válido."));
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: tipo,
+  });
+
+  if (error) {
+    redirect(
+      "/login?error=" +
+        encodeURIComponent(
+          tipo === "invite"
+            ? "El link de invitación venció o ya se usó. Pedile al administrador que te la reenvíe."
+            : "El link venció o ya se usó. Pedí uno nuevo desde ¿Olvidaste tu contraseña?"
+        )
+    );
+  }
+
+  revalidatePath("/", "layout");
+  redirect(`/contrasena?desde=${tipo}`);
+}
+
+/**
+ * Manda el mail para elegir una contraseña nueva.
+ *
+ * Contesta lo mismo exista o no el email: decir "ese email no tiene usuario"
+ * le sirve a quien está probando emails para ver cuáles entran. Lo único que
+ * se distingue es que el servicio no haya contestado o que frene por
+ * demasiados pedidos, que no dicen nada de la cuenta.
+ */
+export async function pedirRecuperacion(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+
+  if (!email) {
+    redirect("/login/recuperar?error=" + encodeURIComponent("Poné tu email."));
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+
+  if (error && (error.status === 429 || (error.status ?? 0) >= 500 || !error.status)) {
+    redirect(
+      "/login/recuperar?error=" +
+        encodeURIComponent(
+          error.status === 429
+            ? "Demasiados pedidos seguidos. Esperá unos minutos y volvé a probar."
+            : "No se pudo conectar con el servicio de cuentas. Probá de nuevo en un rato."
+        )
+    );
+  }
+
+  redirect("/login/recuperar?enviado=1");
+}
+
 export async function cerrarSesion() {
   const supabase = await createClient();
   await supabase.auth.signOut();

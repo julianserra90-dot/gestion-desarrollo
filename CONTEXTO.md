@@ -119,6 +119,83 @@ component para poder leer el rol; la franja en sí quedó en
 deja ver el suyo a los demás—, pero sin eso un desarrollador entraba a una
 pantalla que se veía rota en vez de a una que no le corresponde.
 
+### Ingreso y usuarios (16/12/2026)
+Pedido del usuario: que entrar sea lo más seguro posible y que se puedan sumar
+usuarios. Primero eligió invitación por email y se hizo entera; después, viendo
+lo que pedía configurar, **decidió lo más simple y seguro: crear los usuarios
+a mano en el panel de Supabase, sin clave de servicio en el servidor.**
+
+**Cómo se suma alguien hoy** (lo explica /usuarios): Supabase → Authentication
+→ Users → Add user → Create new user, con una contraseña larga y Auto Confirm
+→ en /usuarios se le pone nombre, rol y empresa → se le pasa la contraseña por
+otro canal que el mail → la cambia en Mi perfil → Cambiar contraseña. Si se la
+olvida, el admin le pone otra desde el panel: el login dice "Pedile una nueva
+al administrador" en vez de "¿Olvidaste tu contraseña?", porque sin SMTP propio
+el mail no le llega a nadie de afuera.
+
+Por qué sin clave de servicio: saltea todos los permisos, y con pocos usuarios
+no vale tenerla en Vercel. **La invitación por email quedó hecha y dormida**:
+con `SUPABASE_SERVICE_ROLE_KEY` cargada aparece el formulario en /usuarios, y
+con SMTP propio se puede volver a mostrar el link a /login/recuperar. Lo de
+abajo describe esa parte para cuando haga falta (muchos compradores).
+
+**Invitación por email (dormida)**:
+
+en /usuarios el admin pone email, nombre, rol y
+empresa → `inviteUserByEmail` (con la clave de servicio, `lib/supabase/admin.ts`)
+→ el trigger de auth.users crea el perfil como desarrollador pendiente → la
+action lo completa con rol y empresa **con la sesión del admin**, no con la
+clave de servicio, para que el candado siga siendo la policy. A la persona le
+llega el mail, toca el link → /login/confirmar → botón Continuar → `verifyOtp`
+→ /contrasena → elige contraseña → adentro. La lista muestra el email de cada
+uno y "Invitación sin aceptar" con Reenviar (Supabase sólo reenvía si la
+cuenta no se confirmó).
+
+- **El link no se canjea al abrirlo**, se canjea con el botón: los filtros de
+  correo de algunas empresas abren los links para revisarlos y gastaban el
+  token, que es de un solo uso.
+- **/contrasena** sirve para los tres caminos (invitación, "¿Olvidaste tu
+  contraseña?" en /login/recuperar, y "Cambiar contraseña" en Mi perfil).
+  Mínimo 10 caracteres (`app/contrasena/reglas.ts`). Al guardarla cierra las
+  **otras** sesiones de la cuenta.
+- Recuperar contesta lo mismo exista o no el email (no se revela quién tiene
+  cuenta).
+- **La clave de servicio saltea el RLS**: sólo se usa para `auth.admin`, y
+  cada action chequea contra la base que quien pide es admin antes de crear el
+  cliente. Va en `SUPABASE_SERVICE_ROLE_KEY`, sin `NEXT_PUBLIC_`, en
+  .env.local y en Vercel. Sin ella /usuarios anda igual, sin invitar.
+- **Migración `20261216120000_sin_asignar_no_lee_nada`**: policy RESTRICTIVE
+  `<tabla>_solo_asignados` en todas las tablas con RLS menos perfiles. Una
+  cuenta sin asignar (desarrollador sin empresa) no lee ni los catálogos, que
+  antes eran `using (true)`. Es la segunda llave por si el registro público se
+  vuelve a prender. **Ojo: una tabla nueva no la hereda**; si es un catálogo
+  con `using (true)`, agregarle la suya.
+- **Encabezados de seguridad** en next.config.ts: frame-ancestors self
+  (/ver usa un iframe propio), nosniff, Referrer-Policy, HSTS,
+  Permissions-Policy. Sin CSP entera: los estilos en línea de toda la app la
+  romperían.
+
+**Lo que se configura en el panel de Supabase** (no está en el repo). Hoy hacen
+falta el 1 y el 2; del 3 al 6 son sólo para activar la invitación:
+1. Authentication → Sign In / Providers → **apagar "Allow new users to sign
+   up"**. Al 16/12 estaba prendido: cualquiera podía crearse una cuenta con la
+   clave pública.
+2. Authentication → Policies (o Providers → Email) → contraseña mínima **10**.
+3. Authentication → URL Configuration → Site URL
+   `https://gestion-desarrollo.vercel.app`. Los links de los mails salen de ahí.
+4. Authentication → Emails → SMTP Settings → **un servidor propio**. El de
+   Supabase sólo le manda a los miembros del equipo del proyecto y unos pocos
+   por hora: sin esto las invitaciones no llegan.
+5. Authentication → Emails → Templates: en **Invite user** y en **Reset
+   Password**, el link tiene que ir a /login/confirmar con `token_hash`:
+   - Invite: `{{ .SiteURL }}/login/confirmar?token_hash={{ .TokenHash }}&type=invite`
+   - Reset: `{{ .SiteURL }}/login/confirmar?token_hash={{ .TokenHash }}&type=recovery`
+   Con el `{{ .ConfirmationURL }}` de fábrica la sesión vuelve en el fragmento
+   (#) de la URL, que el servidor no ve.
+6. Project Settings → API Keys → copiar la **service_role** (o una secret key)
+   a `SUPABASE_SERVICE_ROLE_KEY` en .env.local y en Vercel (Settings →
+   Environment Variables), y redeploy.
+
 ### Reparto entre socias
 Cada obra tiene N empresas socias con un porcentaje (suman 100). Los gastos se
 cargan por el 100% indicando quién pagó; el reparto sale del porcentaje. El
@@ -4785,12 +4862,18 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (15/12/2026)**: Drive ordenado como el Archivo, por rubro y por
+**Lo último (16/12/2026)**: ingreso más seguro. Usuarios creados a mano en el
+panel de Supabase (la invitación por email quedó hecha y dormida), cambiar
+contraseña en Mi perfil, encabezados de seguridad. Está en "Ingreso y
+usuarios". **Migración nueva** (`sin_asignar_no_lee_nada`) y **apagar el
+registro público** en el panel.
+
+**Antes (15/12/2026)**: Drive ordenado como el Archivo, por rubro y por
 mes. Lo nuevo se sube ya en su carpeta, lo editado se muda solo y lo viejo se
 ordenó con `/obras/<obra>/drive/ordenar`. Está en "Drive ordenado por rubro y
 por mes". Sin migraciones.
 
-**Antes (13/12/2026)**: **superficies de venta en las plantas** (modo
+**Antes todavía (13/12/2026)**: **superficies de venta en las plantas** (modo
 Venta): cubierta, semicubierta y descubierta, cada una a su porcentaje; dan los
 m² de venta y de obra de la obra y reemplazan los cargados a mano, avisando.
 Se ven en el 3D. Está en "Superficies de venta marcadas en las plantas".
