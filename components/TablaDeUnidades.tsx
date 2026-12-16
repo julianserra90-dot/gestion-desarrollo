@@ -250,7 +250,8 @@ export default function TablaDeUnidades({
           {!comprador || comprador.sinCompromiso ? (
             <span style={apagado}>—</span>
           ) : comprador.restaUsd > 0 ? (
-            formatUSD(comprador.restaUsd)
+            // La deuda, en el rojo de "Vendida", para verla de un vistazo.
+            <span style={{ color: COLOR_DE_ESTADO.Vendida, fontWeight: 600 }}>{formatUSD(comprador.restaUsd)}</span>
           ) : (
             <span style={{ color: ui.VERDE, fontWeight: 600 }}>Pagado</span>
           )}
