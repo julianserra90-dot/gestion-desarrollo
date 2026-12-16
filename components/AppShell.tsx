@@ -18,12 +18,14 @@ export default function AppShell({
    */
   pantallaCompleta?: boolean;
 }) {
-  const borde = pantallaCompleta ? 16 : 40;
+  // La mesa técnica (el 2D y el 3D) va de borde a borde, como un programa de
+  // dibujo: sus barras son el marco (lib/mesa-tecnica.ts).
+  const borde = pantallaCompleta ? 0 : 40;
   return (
     <main
       style={{
         minHeight: "100vh",
-        background: "#ffffff",
+        background: pantallaCompleta ? "#F3F4F6" : "#ffffff",
         color: "#111111",
         fontFamily: "Arial, Helvetica, sans-serif",
       }}

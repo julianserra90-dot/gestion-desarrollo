@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import DefinicionDePisos from "@/components/DefinicionDePisos";
 import * as ui from "@/components/ui";
 import type { Piso } from "@/lib/pisos";
@@ -21,6 +21,7 @@ export default function BotonDefinirPisos({
   guardar,
   faltan,
   enBarra = false,
+  aspecto,
 }: {
   pisos: Piso[];
   plantas: { id: string; nombre: string }[];
@@ -28,13 +29,14 @@ export default function BotonDefinirPisos({
   faltan?: { cuantos: number; porque: string };
   /** En una barra de 38 px, a la altura del volver y de las pastillas. */
   enBarra?: boolean;
+  /** Otro aspecto, para la mesa técnica del 3D (lib/mesa-tecnica.ts). */
+  aspecto?: CSSProperties;
 }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const conFaltas = faltan !== undefined && faltan.cuantos > 0;
   const estilo = {
-    ...ui.secondaryButton,
-    ...(enBarra ? barra : {}),
+    ...(aspecto ?? { ...ui.secondaryButton, ...(enBarra ? barra : {}) }),
     ...(conFaltas ? { position: "relative" as const } : {}),
   };
 

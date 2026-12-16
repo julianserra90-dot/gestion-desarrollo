@@ -11,6 +11,7 @@ import IconoHerramienta from "@/components/IconoHerramienta";
 import TipoDeMuroEditor, { ListaDeCapas } from "@/components/TipoDeMuroEditor";
 import Volver from "@/components/Volver";
 import { type CapaDeVista, useCapasDeVista } from "@/lib/capas-de-vista";
+import * as mesa from "@/lib/mesa-tecnica";
 import {
   AlturaDeCapa,
   BotonIcono,
@@ -482,6 +483,56 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "guia", nombre: "Punto guía" },
   ],
 };
+
+/**
+ * Cómo se agrupan en la caja de herramientas, en este orden: cada una con su
+ * nombre a la vista, en grupos, como en un programa de dibujo (la mesa
+ * técnica, lib/mesa-tecnica.ts). Son las mismas de `HERRAMIENTAS`; una que no
+ * esté en ningún grupo va al final igual.
+ */
+const GRUPOS_DE_HERRAMIENTAS: Record<Modo, { nombre: string; valores: Herramienta[] }[]> = {
+  arquitectura: [
+    { nombre: "Elegir", valores: ["seleccionar", "mover"] },
+    { nombre: "Dibujar", valores: ["muro", "ambiente", "capa", "cajon", "banquina", "abertura"] },
+    { nombre: "Modificar", valores: ["copiar", "cortar", "esquina"] },
+    { nombre: "Medir y ubicar", valores: ["escala", "guia", "medir"] },
+  ],
+  estructura: [
+    { nombre: "Elegir", valores: ["seleccionar", "mover"] },
+    { nombre: "Dibujar", valores: ["columna", "viga", "tabique", "losa"] },
+    { nombre: "Modificar", valores: ["esquina"] },
+    { nombre: "Medir y ubicar", valores: ["medir", "guia"] },
+  ],
+  electricidad: [
+    { nombre: "Elegir", valores: ["seleccionar", "mover"] },
+    { nombre: "Instalar", valores: ["boca", "centro", "debiles", "tablero"] },
+    { nombre: "Medir y ubicar", valores: ["medir"] },
+  ],
+  venta: [
+    { nombre: "Elegir", valores: ["seleccionar", "mover"] },
+    { nombre: "Venta", valores: ["superficie", "cochera", "repetir"] },
+    { nombre: "Medir y ubicar", valores: ["medir", "guia"] },
+  ],
+};
+
+/** El punto de color de cada disciplina, en la barra de información. */
+const COLOR_DE_MODO: Record<Modo, string> = {
+  arquitectura: "#3C434D",
+  estructura: "#C2410C",
+  electricidad: "#B45309",
+  venta: "#2563EB",
+};
+
+/** Las herramientas de un modo en sus grupos; las sueltas, en uno más. */
+function herramientasEnGrupos(modo: Modo) {
+  const todas = HERRAMIENTAS[modo];
+  const grupos = GRUPOS_DE_HERRAMIENTAS[modo].map((g) => ({
+    nombre: g.nombre,
+    herramientas: g.valores.flatMap((v) => todas.filter((h) => h.valor === v)),
+  }));
+  const sueltas = todas.filter((h) => !GRUPOS_DE_HERRAMIENTAS[modo].some((g) => g.valores.includes(h.valor)));
+  return sueltas.length > 0 ? [...grupos, { nombre: "Otras", herramientas: sueltas }] : grupos;
+}
 
 /** Una capa de terminación que se puede elegir: una tarea del catálogo del
  *  cómputo que se mide en m². */
@@ -5421,125 +5472,230 @@ export default function EditorPlanta({
     <div style={marco}>
       {dialogoDeConfirmacion}
 
-      {/* Arriba, lo que es de la planta entera: adónde se vuelve, qué se
-          dibuja —arquitectura o estructura— y guardar. */}
-      <div style={barra}>
-        <div style={ladoDeBarra}>
-          <Volver href={`/obras/${slug}/plantas`} enBarra>
-            Plantas
-          </Volver>
-          {/* Sin escala no hay estructura: una sección en metros no tiene
-              tamaño en el plano. */}
-          <div style={selectorDeModo}>
-            {MODOS.map((m) => (
+      {/* La barra de título (mesa técnica): adónde se vuelve, qué planta es,
+          el 2D y el 3D como pestañas de documento, y lo de la planta entera. */}
+      <div style={mesa.barraDeTitulo}>
+        <Volver href={`/obras/${slug}/plantas`} aspecto={mesa.volverDeMesa}>
+          Plantas
+        </Volver>
+        <span style={{ ...mesa.rutaDeMesa, flex: "0 1 auto", color: mesa.MESA.tinta, fontWeight: 600 }}>
+          {nombre || "Planta sin nombre"}
+        </span>
+        <nav style={mesa.pestanasDeVista} aria-label="Vistas">
+          <span style={mesa.pestanaDeVistaActiva} aria-current="page">
+            <IconoHerramienta nombre="ambiente" size={14} />
+            2D
+          </span>
+          {/* El edificio armado con lo guardado: por eso es un enlace a otra
+              pantalla y no una vista de lo que se está dibujando. En el 3D,
+              la pestaña 2D vuelve a esta planta. */}
+          <Link
+            href={`/obras/${slug}/plantas/3d?desde=${planta.id}`}
+            title={sucio ? "El 3D muestra lo guardado: guardá antes para ver estos cambios" : "Ver en 3D"}
+            style={mesa.pestanaDeVista}
+          >
+            <IconoEdificio />
+            3D
+          </Link>
+        </nav>
+
+        <div style={mesa.empuje} />
+
+        {hayCapasDeAntes && (
+          <button
+            type="button"
+            onClick={() => void pasarCapasDeLaObra()}
+            disabled={sucio || pasandoCapas}
+            title={sucio ? "Guardá antes de pasarlas" : undefined}
+            style={mesa.botonDeMesa}
+          >
+            {pasandoCapas ? "Pasando..." : "Pasar capas al dibujo"}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={deshacer}
+          disabled={pasado.length === 0 && enCurso.length === 0}
+          title="Deshacer (Ctrl+Z)"
+          aria-label="Deshacer"
+          style={pasado.length === 0 && enCurso.length === 0 ? mesa.iconoDeMesaQuieto : mesa.iconoDeMesa}
+        >
+          <IconoHerramienta nombre="deshacer" size={17} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setVista(null)}
+          title="Encuadrar el plano"
+          aria-label="Encuadrar el plano"
+          style={mesa.iconoDeMesa}
+        >
+          <IconoHerramienta nombre="encuadrar" size={17} />
+        </button>
+        <button
+          type="button"
+          onClick={guardarTodo}
+          disabled={guardando || !sucio}
+          style={guardando || !sucio ? mesa.botonPrincipalDeMesaQuieto : mesa.botonPrincipalDeMesa}
+        >
+          {guardando ? "Guardando..." : sucio ? "Guardar" : "Guardado"}
+        </button>
+      </div>
+
+      {/* La barra de información: qué se dibuja, a qué nivel, y lo que ayuda
+          a marcar y lo que se ve. */}
+      <div style={mesa.barraDeInfo}>
+        {/* Sin escala no hay estructura: una sección en metros no tiene
+            tamaño en el plano. */}
+        <div style={mesa.segmentado} role="group" aria-label="Disciplina">
+          {MODOS.map((m) => {
+            const sinEscala = m.valor !== "arquitectura" && mpp === null;
+            return (
               <button
                 key={m.valor}
                 type="button"
                 onClick={() => elegirModo(m.valor)}
-                disabled={m.valor !== "arquitectura" && mpp === null}
-                title={
-                  m.valor !== "arquitectura" && mpp === null ? "Marcá la escala primero" : undefined
-                }
-                style={modo === m.valor ? botonDeModoActivo : botonDeModo}
+                disabled={sinEscala}
+                aria-pressed={modo === m.valor}
+                title={sinEscala ? "Marcá la escala primero" : undefined}
+                style={{
+                  ...(modo === m.valor ? mesa.segmentoActivo : mesa.segmento),
+                  ...(sinEscala ? { opacity: 0.45, cursor: "default" } : null),
+                }}
               >
+                <span
+                  aria-hidden="true"
+                  style={{ width: "7px", height: "7px", borderRadius: "2px", background: COLOR_DE_MODO[m.valor] }}
+                />
                 {m.nombre}
               </button>
-            ))}
-          </div>
-          {/* A qué nivel del edificio está la planta. Va acá, al lado del
-              modo, porque es lo que ubica todo lo que se dibuja, y abre la
-              definición de pisos de la obra. Sin definir se ve en el color de
-              lo que falta: sin niveles no se puede armar el 3D. */}
-          <button
-            type="button"
-            onClick={() => setDefiniendoPisos(true)}
-            title="Definición de pisos: el nivel de cada piso de la obra"
-            style={pisosDeLaPlanta.length === 0 ? botonDeNivelesPendiente : botonDeNiveles}
-          >
-            {pisosDeLaPlanta.length === 0
-              ? "NPT sin definir"
-              : `NPT ${formatNiveles(pisosDeLaPlanta.map((p) => p.cota))}${
-                  pisosDeLaPlanta.length > 1 ? ` · ${pisosDeLaPlanta.length} pisos` : ""
-                }`}
-          </button>
-          <span style={nombreEnBarra}>{nombre || "Planta sin nombre"}</span>
+            );
+          })}
         </div>
+        <div style={mesa.divisor} />
+        {/* A qué nivel del edificio está la planta: es lo que ubica todo lo
+            que se dibuja, y abre la definición de pisos de la obra. Sin
+            definir se ve en el color de lo que falta: sin niveles no se puede
+            armar el 3D. */}
+        <button
+          type="button"
+          onClick={() => setDefiniendoPisos(true)}
+          title="Definición de pisos: el nivel de cada piso de la obra"
+          style={{
+            ...(pisosDeLaPlanta.length === 0 ? mesa.botonDeMesaPendiente : mesa.botonDeMesa),
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {pisosDeLaPlanta.length === 0
+            ? "NPT sin definir"
+            : `NPT ${formatNiveles(pisosDeLaPlanta.map((p) => p.cota))}${
+                pisosDeLaPlanta.length > 1 ? ` · ${pisosDeLaPlanta.length} pisos` : ""
+              }`}
+        </button>
 
-        <div style={ladoDeBarra}>
-          {hayCapasDeAntes && (
-            <button
-              type="button"
-              onClick={() => void pasarCapasDeLaObra()}
-              disabled={sucio || pasandoCapas}
-              title={sucio ? "Guardá antes de pasarlas" : undefined}
-              style={botonDeNiveles}
-            >
-              {pasandoCapas ? "Pasando..." : "Pasar capas al dibujo"}
-            </button>
+        <div style={mesa.empuje} />
+
+        {/* Las ayudas para marcar: son del trazo, no de lo que se selecciona. */}
+        {(marcando || herramienta === "seleccionar") && (
+          <>
+            {dibujando && (
+              <label style={mesa.casillaDeMesa}>
+                <input
+                  type="checkbox"
+                  checked={ortogonal}
+                  onChange={(e) => setOrtogonal(e.target.checked)}
+                  style={casillaAzul}
+                />
+                A escuadra
+              </label>
+            )}
+            <label style={mesa.casillaDeMesa} title="Alinear con otras esquinas">
+              <input
+                type="checkbox"
+                checked={conGuias}
+                onChange={(e) => setConGuias(e.target.checked)}
+                style={casillaAzul}
+              />
+              Guías
+            </label>
+          </>
+        )}
+        {dibujo.auxiliares.length > 0 && (
+          <button
+            type="button"
+            onClick={() => cambiar({ escala, dibujo: { ...dibujo, auxiliares: [] } })}
+            title="Borrar todas las líneas auxiliares de esta planta"
+            style={{ ...mesa.botonDeMesa, color: AUXILIAR }}
+          >
+            Borrar auxiliares · {dibujo.auxiliares.length}
+          </button>
+        )}
+        <div style={{ position: "relative" }}>
+          <button
+            type="button"
+            onClick={() => setCapasAbiertas(!capasAbiertas)}
+            aria-expanded={capasAbiertas}
+            style={mesa.botonDeMesa}
+          >
+            <IconoHerramienta nombre="capa" size={14} />
+            Capas
+            {ocultas > 0 && <span style={{ color: mesa.MESA.acento }}>· {ocultas}</span>}
+          </button>
+          {capasAbiertas && (
+            <div style={menuDeCapas}>
+              {CAPAS_DE_VISTA.map((c) => (
+                <label key={c.valor} style={ayuda}>
+                  <input
+                    type="checkbox"
+                    checked={ve(c.valor)}
+                    onChange={(e) => ponerCapaDeVista(c.valor, e.target.checked)}
+                    style={casillaAzul}
+                  />
+                  {c.nombre}
+                </label>
+              ))}
+            </div>
           )}
-          <button
-            type="button"
-            onClick={deshacer}
-            disabled={pasado.length === 0 && enCurso.length === 0}
-            title="Deshacer (Ctrl+Z)"
-            aria-label="Deshacer"
-            style={
-              pasado.length === 0 && enCurso.length === 0 ? botonDeBarraQuieto : botonDeBarra
-            }
-          >
-            <IconoHerramienta nombre="deshacer" size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setVista(null)}
-            title="Encuadrar el plano"
-            aria-label="Encuadrar el plano"
-            style={botonDeBarra}
-          >
-            <IconoHerramienta nombre="encuadrar" size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={guardarTodo}
-            disabled={guardando || !sucio}
-            style={guardando || !sucio ? botonGuardarQuieto : botonGuardar}
-          >
-            {guardando ? "Guardando..." : sucio ? "Guardar" : "Guardado"}
-          </button>
         </div>
       </div>
 
       {error && <p style={errorBox}>{error}</p>}
 
       <div style={cuerpo}>
-        {/* A la izquierda, las herramientas del modo en que se está. Sólo el
-            ícono: el nombre sale al apoyar el puntero, y qué hace cada una lo
-            dice la pista de abajo del plano. */}
-        <div style={herramientas} role="toolbar" aria-label="Herramientas">
-          {HERRAMIENTAS[modo].map((h) => (
-            <button
-              key={h.valor}
-              type="button"
-              title={h.nombre}
-              aria-label={h.nombre}
-              aria-pressed={herramienta === h.valor}
-              onClick={() => elegirHerramienta(h.valor)}
-              style={herramienta === h.valor ? botonDeIconoActivo : botonDeIcono}
-            >
-              <IconoHerramienta nombre={h.valor} />
-            </button>
+        {/* A la izquierda, la caja de herramientas del modo en que se está:
+            cada una con su nombre, en grupos. Qué hace la elegida lo dice la
+            barra de estado, abajo. */}
+        <div style={herramientas} role="toolbar" aria-label="Herramientas" aria-orientation="vertical">
+          {herramientasEnGrupos(modo).map((g) => (
+            <div key={g.nombre} style={{ display: "flex", flexDirection: "column", gap: "1px" }}>
+              <p style={mesa.grupoDeHerramientas}>{g.nombre}</p>
+              {g.herramientas.map((h) => (
+                <button
+                  key={h.valor}
+                  type="button"
+                  aria-pressed={herramienta === h.valor}
+                  onClick={() => elegirHerramienta(h.valor)}
+                  style={herramienta === h.valor ? mesa.herramientaDeMesaActiva : mesa.herramientaDeMesa}
+                >
+                  <IconoHerramienta nombre={h.valor} size={16} />
+                  {h.nombre}
+                </button>
+              ))}
+            </div>
           ))}
           {/* El bote de pintura: se pinta en el 3D, tocando las paredes, los
               cielorrasos y los cajones. Va a lo guardado, como el 3D. */}
           {modo === "arquitectura" && (
-            <Link
-              href={`/obras/${slug}/plantas/3d?desde=${planta.id}&modo=pintar`}
-              title={sucio ? "Pintar en 3D: guardá antes, el 3D muestra lo guardado" : "Pintar en 3D"}
-              aria-label="Pintar en 3D"
-              style={botonDeIcono}
-            >
-              <IconoHerramienta nombre="pintura" />
-            </Link>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1px" }}>
+              <p style={mesa.grupoDeHerramientas}>En el 3D</p>
+              <Link
+                href={`/obras/${slug}/plantas/3d?desde=${planta.id}&modo=pintar`}
+                title={sucio ? "Pintar en 3D: guardá antes, el 3D muestra lo guardado" : undefined}
+                style={mesa.herramientaDeMesa}
+              >
+                <IconoHerramienta nombre="pintura" size={16} />
+                Pintar en 3D
+              </Link>
+            </div>
           )}
         </div>
 
@@ -6538,30 +6694,45 @@ export default function EditorPlanta({
                         agarrar(e, { tipo: "superficieEntera", id: s.id, inicio: aPlano(e) });
                       }}
                     />
-                    <text
-                      x={centro.x}
-                      y={centro.y}
-                      textAnchor="middle"
-                      fontSize={12 * u}
-                      fontWeight={600}
-                      fill="#111111"
-                      stroke="#ffffff"
-                      strokeWidth={3 * u}
-                      paintOrder="stroke"
-                      style={{ pointerEvents: "none" }}
-                    >
-                      {/* "Cochera 3", y no "Cochera 3 · Cochera". */}
-                      {s.unidad.trim() && s.nombre && claveDeUnidad(s.unidad).startsWith(claveDeUnidad(s.nombre))
-                        ? s.unidad.trim()
-                        : s.unidad.trim()
-                          ? `${s.unidad.trim()} · ${s.nombre || NOMBRE_DE_TIPO[s.tipo]}`
-                          : s.nombre || NOMBRE_DE_TIPO[s.tipo]}
-                      {medida && (
-                        <tspan x={centro.x} dy={14 * u} fontWeight={400}>
-                          {`${formatM2(medida.area)} · ${formatPorcentaje(medida.porcentaje)}`}
-                        </tspan>
-                      )}
-                    </text>
+                    {(() => {
+                      // El rótulo cabe en su superficie: no pisa a la de al lado.
+                      const r = rotuloDeSuperficie(
+                        s,
+                        medida ? { area: formatM2(medida.area), porcentaje: formatPorcentaje(medida.porcentaje) } : null,
+                        u
+                      );
+                      return (
+                        <text
+                          x={centro.x}
+                          // El renglón o los dos, centrados en la superficie.
+                          y={
+                            centro.y +
+                            (r.lineas.length > 1
+                              ? r.lineas[0].tamano * 0.8 - (r.lineas[0].tamano + 3 + r.lineas[1].tamano) / 2
+                              : r.lineas[0].tamano * 0.35) *
+                              u
+                          }
+                          textAnchor="middle"
+                          fill={elegida ? mesa.MESA.acentoOscuro : mesa.MESA.tinta}
+                          stroke="#ffffff"
+                          strokeWidth={3 * u}
+                          paintOrder="stroke"
+                          style={{ pointerEvents: "none", fontVariantNumeric: "tabular-nums" }}
+                        >
+                          {r.lineas.map((l, i) => (
+                            <tspan
+                              key={i}
+                              x={centro.x}
+                              dy={i === 0 ? 0 : (l.tamano + 3) * u}
+                              fontSize={l.tamano * u}
+                              fontWeight={l.fuerte ? 600 : 400}
+                            >
+                              {l.texto}
+                            </tspan>
+                          ))}
+                        </text>
+                      );
+                    })()}
                   </g>
                 );
               })}
@@ -7406,95 +7577,10 @@ export default function EditorPlanta({
             </div>
           ))}
 
-          {/* Las ayudas para marcar, encima del plano: son del trazo, no de
-              lo que se selecciona. */}
-          <div style={ayudas}>
-            {(marcando || herramienta === "seleccionar") && (
-              <>
-              {dibujando && (
-                <label style={ayuda}>
-                  <input
-                    type="checkbox"
-                    checked={ortogonal}
-                    onChange={(e) => setOrtogonal(e.target.checked)}
-                  />
-                  A escuadra
-                </label>
-              )}
-              <label style={ayuda} title="Alinear con otras esquinas">
-                <input
-                  type="checkbox"
-                  checked={conGuias}
-                  onChange={(e) => setConGuias(e.target.checked)}
-                />
-                Guías
-              </label>
-              </>
-            )}
-            {dibujo.auxiliares.length > 0 && (
-              <button
-                type="button"
-                onClick={() => cambiar({ escala, dibujo: { ...dibujo, auxiliares: [] } })}
-                title="Borrar todas las líneas auxiliares de esta planta"
-                style={{ ...botonDeCapas, color: AUXILIAR }}
-              >
-                Borrar auxiliares · {dibujo.auxiliares.length}
-              </button>
-            )}
-            <div style={{ position: "relative" }}>
-              <button
-                type="button"
-                onClick={() => setCapasAbiertas(!capasAbiertas)}
-                aria-expanded={capasAbiertas}
-                style={botonDeCapas}
-              >
-                <IconoHerramienta nombre="capa" size={14} />
-                Capas
-                {ocultas > 0 && <span style={{ color: ACENTO }}>· {ocultas}</span>}
-              </button>
-              {capasAbiertas && (
-                <div style={menuDeCapas}>
-                  {CAPAS_DE_VISTA.map((c) => (
-                    <label key={c.valor} style={ayuda}>
-                      <input
-                        type="checkbox"
-                        checked={ve(c.valor)}
-                        onChange={(e) => ponerCapaDeVista(c.valor, e.target.checked)}
-                      />
-                      {c.nombre}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <p style={pista}>
-            {pistaDe(
-              herramienta,
-              modo,
-              herramienta === "capa" ? puntosDeCapa.length : enCurso.length,
-              reglaMarcada !== null,
-              herramienta === "repetir" ? !!moldeDeSuperficie.copia : copiado !== null,
-              capaAMano
-            )}
-          </p>
-
-          {/* El edificio armado con lo guardado: por eso es un enlace a otra
-              pantalla y no una vista de lo que se está dibujando. En el 3D,
-              en el mismo lugar, el 2D vuelve a esta planta. */}
-          <Link
-            href={`/obras/${slug}/plantas/3d?desde=${planta.id}`}
-            title={sucio ? "El 3D muestra lo guardado: guardá antes para ver estos cambios" : "Ver en 3D"}
-            // Al margen de las otras cosas que flotan sobre el plano.
-            style={{ ...ui.botonDeVista, right: "10px", bottom: "10px" }}
-          >
-            3D
-          </Link>
         </div>
 
         <aside style={panel}>
-          <div style={solapas} role="tablist">
+          <div style={mesa.solapasDeMesa} role="tablist">
             {SOLAPAS.map((s) => (
               <button
                 key={s.valor}
@@ -7502,7 +7588,7 @@ export default function EditorPlanta({
                 role="tab"
                 aria-selected={solapa === s.valor}
                 onClick={() => setSolapa(s.valor)}
-                style={solapa === s.valor ? solapaActiva : solapaQuieta}
+                style={solapa === s.valor ? mesa.solapaDeMesaActiva : mesa.solapaDeMesa}
               >
                 {s.nombre}
               </button>
@@ -10499,6 +10585,25 @@ export default function EditorPlanta({
         </aside>
       </div>
 
+      {/* La barra de estado: la herramienta elegida y qué hace, siempre en el
+          mismo lugar, sin tapar el plano. */}
+      <div style={mesa.barraDeEstado}>
+        <span style={herramientaEnEstado}>
+          <IconoHerramienta nombre={herramienta} size={13} />
+          {HERRAMIENTAS[modo].find((h) => h.valor === herramienta)?.nombre ?? ""}
+        </span>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+          {pistaDe(
+            herramienta,
+            modo,
+            herramienta === "capa" ? puntosDeCapa.length : enCurso.length,
+            reglaMarcada !== null,
+            herramienta === "repetir" ? !!moldeDeSuperficie.copia : copiado !== null,
+            capaAMano
+          )}
+        </span>
+      </div>
+
       {definiendoPisos && (
         <DefinicionDePisos
           pisos={pisosDeObra}
@@ -12658,57 +12763,79 @@ const COLORES = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2
 const PASTELES = ["#dbe6f8", "#d7efe3", "#f8e8d2", "#e6defa", "#f9dde9", "#d5eef2"];
 
 /**
- * La mesa de trabajo: la barra arriba y, debajo, las herramientas, el plano y
- * el panel. **Mide el alto de la ventana** (menos el margen de `AppShell` en
- * pantalla completa): todo se ve a la vez y la página no se corre. Lo único
- * que puede tener barra propia es el contenido del panel, cuando una ficha es
- * más larga que la ventana.
+ * La mesa de trabajo (lib/mesa-tecnica.ts): las barras de título y de
+ * información arriba; debajo, las herramientas, el plano y el panel; y la
+ * barra de estado al pie. **Mide el alto de la ventana**: todo se ve a la vez
+ * y la página no se corre. Lo único que puede tener barra propia es el
+ * contenido del panel, cuando una ficha es más larga que la ventana.
  */
-const marco = {
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: "12px",
-  height: "calc(100vh - 32px)",
-  minHeight: "520px",
-  minWidth: 0,
-};
+const marco = mesa.marcoDeMesa;
 
-const barra = {
+/** Las casillas de la mesa, en el azul de lo activo. */
+const casillaAzul = { margin: 0, accentColor: mesa.MESA.acento };
+
+/** La herramienta elegida, al principio de la barra de estado. */
+const herramientaEnEstado = {
   flex: "0 0 auto",
-  display: "flex",
-  justifyContent: "space-between",
+  display: "inline-flex",
   alignItems: "center",
-  gap: "12px",
-  minWidth: 0,
+  gap: "6px",
+  fontWeight: 600,
+  color: mesa.MESA.acentoOscuro,
 };
 
-const ladoDeBarra = {
-  display: "flex",
-  alignItems: "center",
-  gap: "10px",
-  minWidth: 0,
-};
+/**
+ * El rótulo de una superficie de venta, del tamaño de la superficie: la unidad
+ * arriba y, abajo, qué es y lo que mide; en una franja baja (un balcón), todo
+ * en un renglón. La letra se achica hasta caber en el ancho, y si igual no
+ * cabe se deja lo que mide: antes los rótulos de dos balcones vecinos se
+ * pisaban. El 100 % no se escribe: es lo de siempre, y el panel lo dice.
+ *
+ * Los tamaños van en píxeles de pantalla: el que dibuja los multiplica por `u`.
+ */
+function rotuloDeSuperficie(
+  s: Superficie,
+  medida: { area: string; porcentaje: string } | null,
+  u: number
+): { lineas: { texto: string; tamano: number; fuerte: boolean }[] } {
+  const xs = s.puntos.map((p) => p.x);
+  const ys = s.puntos.map((p) => p.y);
+  const ancho = (Math.max(...xs) - Math.min(...xs)) / u;
+  const alto = (Math.max(...ys) - Math.min(...ys)) / u;
+  const unidad = s.unidad.trim();
+  const que = s.nombre || NOMBRE_DE_TIPO[s.tipo];
+  // "Cochera 3", y no "Cochera 3 · Cochera".
+  const repetido = unidad !== "" && s.nombre !== "" && claveDeUnidad(unidad).startsWith(claveDeUnidad(s.nombre));
+  const titulo = unidad || que;
+  const subtitulo = unidad && !repetido ? que : "";
+  const mide = medida ? [medida.area, medida.porcentaje.startsWith("100 ") ? "" : medida.porcentaje].filter(Boolean).join(" · ") : "";
+  /** La letra más grande, hasta `tope`, con la que el texto entra en el ancho. */
+  const cabe = (texto: string, tope: number) => Math.min(tope, (ancho * 0.9) / Math.max(1, texto.length * 0.56));
+  const MINIMA = 7.5;
 
-/** Los niveles de la planta: una pastilla, al lado del modo. */
-const botonDeNiveles = {
-  flex: "0 0 auto",
-  background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
-  borderRadius: "999px",
-  padding: "8px 12px",
-  fontSize: "13px",
-  fontVariantNumeric: "tabular-nums" as const,
-  whiteSpace: "nowrap" as const,
-  cursor: "pointer",
-};
+  if (alto >= 34 && ancho >= 56) {
+    let abajo = [subtitulo, mide].filter(Boolean).join(" · ");
+    if (cabe(abajo, 10.5) < MINIMA) abajo = mide;
+    const lineas = [{ texto: titulo, tamano: Math.max(MINIMA, cabe(titulo, 12)), fuerte: true }];
+    if (abajo) lineas.push({ texto: abajo, tamano: Math.max(MINIMA, cabe(abajo, 10.5)), fuerte: false });
+    return { lineas };
+  }
+  // Una franja: un solo renglón, de lo más completo a lo más corto que entre.
+  const opciones = [[titulo, subtitulo, mide], [titulo, mide], [mide || titulo]].map((o) => o.filter(Boolean).join(" · "));
+  const tope = Math.min(10.5, Math.max(MINIMA, alto * 0.75));
+  const texto = opciones.find((o) => cabe(o, tope) >= MINIMA) ?? opciones[opciones.length - 1];
+  return { lineas: [{ texto, tamano: Math.max(6, cabe(texto, tope)), fuerte: true }] };
+}
 
-/** Sin definir: en el color de lo que falta hacer. */
-const botonDeNivelesPendiente = {
-  ...botonDeNiveles,
-  color: ACENTO,
-  border: `1px solid ${ACENTO}`,
-};
+/** El 3D en la pestaña de las vistas: el mismo cubo que en la barra lateral. */
+function IconoEdificio() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 1.8 14 5v6l-6 3.2L2 11V5z" />
+      <path d="M2 5l6 3.2L14 5M8 8.2v6" />
+    </svg>
+  );
+}
 
 /** Un campo que muestra un dato que sale de otro lado y no se escribe. */
 const campoQuieto = {
@@ -12717,72 +12844,24 @@ const campoQuieto = {
   color: "#777777",
 };
 
-/** El nombre de la planta, al lado del modo: dice en qué plano se está sin
- *  ocupar un renglón. Si no entra, se corta él y no los botones. */
-const nombreEnBarra = {
-  minWidth: 0,
-  overflow: "hidden" as const,
-  textOverflow: "ellipsis" as const,
-  whiteSpace: "nowrap" as const,
-  fontSize: "15px",
-  fontWeight: 600,
-  color: "#111111",
-};
-
 const cuerpo = {
   flex: "1 1 auto",
   minHeight: 0,
   display: "grid",
   // El panel tiene ancho fijo y el plano se queda con lo que sobra: en una
   // ventana angosta se achica el plano, no se corta el panel.
-  gridTemplateColumns: "auto minmax(0, 1fr) 320px",
-  gap: "12px",
+  gridTemplateColumns: "168px minmax(0, 1fr) 320px",
+  gap: 0,
 };
 
-/** La tira de herramientas, a la izquierda del plano. */
+/** La caja de herramientas, a la izquierda del plano: una paleta fija. */
 const herramientas = {
-  alignSelf: "start",
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: "4px",
-  padding: "6px",
-  background: "#ffffff",
-  border: ui.BORDE,
-  borderRadius: "14px",
-  boxShadow: ui.SOMBRA,
-};
-
-const botonDeIcono = {
-  display: "grid",
-  placeItems: "center",
-  width: "36px",
-  height: "36px",
-  padding: 0,
-  background: "none",
-  color: "#444444",
-  border: "none",
-  borderRadius: "10px",
-  cursor: "pointer",
-};
-
-const botonDeIconoActivo = {
-  ...botonDeIcono,
-  background: "#111111",
-  color: "#ffffff",
-};
-
-/** Deshacer y Encuadrar: íconos sueltos, del alto de Guardar. */
-const botonDeBarra = {
-  ...botonDeIcono,
-  border: "1px solid #dcdcdc",
-  borderRadius: "999px",
-  background: "#ffffff",
-};
-
-const botonDeBarraQuieto = {
-  ...botonDeBarra,
-  color: "#c4c4c4",
-  cursor: "default",
+  ...mesa.paleta,
+  padding: "0 8px 8px",
+  gap: "2px",
+  borderRight: `1px solid ${mesa.MESA.linea}`,
+  // Con muchas herramientas en una ventana baja, se corre ella y no la página.
+  overflowY: "auto" as const,
 };
 
 const botonHerramienta = {
@@ -12793,44 +12872,6 @@ const botonHerramienta = {
   padding: "8px 14px",
   fontSize: "13px",
   cursor: "pointer",
-};
-
-const botonHerramientaActivo = {
-  ...botonHerramienta,
-  background: "#111111",
-  color: "#ffffff",
-  border: "1px solid #111111",
-};
-
-const botonGuardar = {
-  ...botonHerramientaActivo,
-  fontWeight: 600,
-};
-
-/** Arquitectura o Estructura: dos mitades de un mismo botón, antes de las
- *  herramientas, porque es lo que decide cuáles hay. */
-const selectorDeModo = {
-  flex: "0 0 auto",
-  display: "flex",
-  border: `1px solid ${HORMIGON}`,
-  borderRadius: "999px",
-  overflow: "hidden" as const,
-};
-
-const botonDeModo = {
-  background: "#ffffff",
-  color: HORMIGON,
-  border: "none",
-  padding: "8px 14px",
-  fontSize: "13px",
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
-const botonDeModoActivo = {
-  ...botonDeModo,
-  background: HORMIGON,
-  color: "#ffffff",
 };
 
 /** El dibujo de la columna a la izquierda y sus tres medidas a la derecha. */
@@ -12885,45 +12926,13 @@ const LUGAR_DE_ANCLA: Record<Ancla, { left: string; top: string }> = {
   id: { left: "100%", top: "100%" },
 };
 
-const botonGuardarQuieto = {
-  ...botonHerramienta,
-  color: "#999999",
-  cursor: "default",
-};
-
 const cajaLienzo = {
   position: "relative" as const,
   minWidth: 0,
   minHeight: 0,
-  border: ui.BORDE,
-  borderRadius: "14px",
-  background: "#f4f4f4",
+  background: mesa.MESA.mesa,
   overflow: "hidden" as const,
   outline: "none",
-};
-
-/** Lo que flota sobre el plano: una pastilla blanca, que se lee encima de
- *  cualquier dibujo. */
-const flotante = {
-  position: "absolute" as const,
-  background: "rgba(255, 255, 255, 0.94)",
-  border: ui.BORDE,
-  borderRadius: "10px",
-  boxShadow: ui.SOMBRA,
-};
-
-/** Qué hace la herramienta elegida. No recibe el puntero: debajo hay plano. */
-const pista = {
-  ...flotante,
-  left: "10px",
-  bottom: "10px",
-  maxWidth: "calc(100% - 100px)",
-  margin: 0,
-  padding: "6px 10px",
-  fontSize: "12px",
-  lineHeight: 1.4,
-  color: "#555555",
-  pointerEvents: "none" as const,
 };
 
 /** La manija de un borde del plano de donde se sacan las líneas auxiliares. */
@@ -12938,15 +12947,6 @@ const manijaDeAuxiliar = {
   boxShadow: "0 1px 2px rgba(0, 0, 0, 0.08)",
   touchAction: "none" as const,
   zIndex: 1,
-};
-
-const ayudas = {
-  ...flotante,
-  top: "10px",
-  right: "10px",
-  display: "flex",
-  gap: "12px",
-  padding: "6px 10px",
 };
 
 /** Los marcos que se ofrecen: los de los tabiques de todos los días. */
@@ -13003,79 +13003,35 @@ function SelectorDeMarco({
 /** En la lista de tipologías, la opción de crear una: no choca con un nombre. */
 const NUEVO_TIPO = "\u0000nuevo";
 
-const botonDeCapas = {
-  display: "flex",
-  alignItems: "center",
-  gap: "5px",
-  border: "none",
-  background: "none",
-  padding: 0,
-  fontSize: "12px",
-  fontFamily: "inherit",
-  color: "#333333",
-  cursor: "pointer",
-};
-
+/** Lo que se ve del plano: se abre debajo del botón Capas, sobre el plano. */
 const menuDeCapas = {
   position: "absolute" as const,
-  top: "26px",
-  right: "-10px",
+  top: "34px",
+  right: 0,
   display: "grid",
-  gap: "7px",
+  gap: "8px",
   padding: "10px 12px",
   background: "#ffffff",
-  border: "1px solid #e5e5e5",
-  borderRadius: "10px",
-  boxShadow: "0 6px 18px rgba(0, 0, 0, 0.08)",
+  border: `1px solid ${mesa.MESA.linea}`,
+  borderRadius: "6px",
+  boxShadow: "0 8px 20px rgba(28, 32, 38, 0.12)",
   whiteSpace: "nowrap" as const,
-  zIndex: 5,
+  zIndex: 30,
 };
 
 const ayuda = {
   display: "flex",
   alignItems: "center",
-  gap: "6px",
+  gap: "8px",
   fontSize: "12px",
-  color: "#333333",
+  color: mesa.MESA.tinta3,
   cursor: "pointer",
 };
 
+/** El panel de la derecha: una paleta fija, como la caja de herramientas. */
 const panel = {
-  display: "flex",
-  flexDirection: "column" as const,
-  minWidth: 0,
-  minHeight: 0,
-  background: "#ffffff",
-  border: ui.BORDE,
-  borderRadius: "14px",
-  boxShadow: ui.SOMBRA,
-  overflow: "hidden" as const,
-};
-
-const solapas = {
-  flex: "0 0 auto",
-  display: "flex",
-  gap: "4px",
-  padding: "8px",
-  borderBottom: "1px solid #eeeeee",
-};
-
-const solapaQuieta = {
-  flex: "1 1 0",
-  background: "none",
-  color: "#666666",
-  border: "none",
-  borderRadius: "999px",
-  padding: "7px 6px",
-  fontSize: "13px",
-  cursor: "pointer",
-};
-
-const solapaActiva = {
-  ...solapaQuieta,
-  background: "#111111",
-  color: "#ffffff",
-  fontWeight: 600,
+  ...mesa.paleta,
+  borderLeft: `1px solid ${mesa.MESA.linea}`,
 };
 
 /** Lo de una solapa. Es lo único del editor que puede correrse: una ficha con
@@ -13333,7 +13289,7 @@ const textoEnPastilla = {
   height: "28px",
   border: "none",
   borderRadius: "6px",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   padding: "0 8px",
   fontSize: "13px",
   fontFamily: "inherit",
@@ -13446,7 +13402,7 @@ const fichaDeCapa = {
   alignItems: "center",
   gap: "6px",
   maxWidth: "100%",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   borderRadius: "6px",
   padding: "3px 4px 3px 8px",
   fontSize: "12px",

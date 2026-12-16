@@ -4,6 +4,7 @@ import Edificio3D, { type PisoEn3D, type TareaDeAvance } from "@/components/Edif
 import ObraSidebar from "@/components/ObraSidebar";
 import Volver from "@/components/Volver";
 import * as ui from "@/components/ui";
+import * as mesa from "@/lib/mesa-tecnica";
 import { getObraPorSlug } from "@/lib/obras";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { type Modelo, modeloDePlanta } from "@/lib/planta-3d";
@@ -228,7 +229,7 @@ export default async function Edificio3DPage({
   const definirPisos = (
     <BotonDefinirPisos
       key="definir-pisos"
-      enBarra
+      aspecto={mesa.botonDeMesa}
       faltan={{
         cuantos: sinPlanta + sinDibujo,
         porque: `${porque}: no ${sinPlanta + sinDibujo === 1 ? "aparece" : "aparecen"} en el 3D.`,
@@ -241,10 +242,10 @@ export default async function Edificio3DPage({
 
   const cabecera = (
     <div key="cabecera" style={lado}>
-      <Volver key="volver" href={vuelta.href} enBarra>
+      <Volver key="volver" href={vuelta.href} aspecto={mesa.volverDeMesa}>
         {vuelta.nombre}
       </Volver>
-      <h2 key="titulo" style={titulo}>{obra.nombre} en 3D</h2>
+      <h2 key="titulo" style={titulo}>{obra.nombre}</h2>
       {/* Con más de una planta, cómo se alinean: el punto guía se marca en el
           editor, y una que no lo tiene deja a todas apiladas por su esquina. */}
       {delEdificio.length > 1 && !porGuia && (
@@ -262,7 +263,7 @@ export default async function Edificio3DPage({
   return (
     <AppShell
       pantallaCompleta
-      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" />}
+      sidebar={<ObraSidebar obraSlug={obra.slug} activeSection="plantas" oscura />}
     >
       <div style={marco}>
         {/* Con el edificio a la vista, la barra es la del visor: volver y el
@@ -299,7 +300,7 @@ export default async function Edificio3DPage({
             }
           />
         ) : (
-          <p style={ui.vacio}>
+          <p style={{ ...ui.vacio, margin: "24px" }}>
             {pisosDeObra.length === 0
               ? "Todavía no hay pisos definidos en esta obra: definilos para decir a qué nivel va cada planta."
               : "Ningún piso tiene todavía una planta dibujada y con escala."}
@@ -310,21 +311,16 @@ export default async function Edificio3DPage({
   );
 }
 
-/** Como el editor: ocupa la ventana, y lo que se corre es el modelo. */
+/** Como el editor: la mesa técnica, que ocupa la ventana (lib/mesa-tecnica.ts). */
 const marco = {
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: "12px",
-  height: "calc(100vh - 32px)",
+  ...mesa.marcoDeMesa,
   minHeight: "480px",
 };
 
+/** Sin edificio que mostrar: la barra de título sola, con los pisos a la derecha. */
 const barra = {
-  flex: "0 0 auto",
-  display: "flex",
+  ...mesa.barraDeTitulo,
   justifyContent: "space-between",
-  alignItems: "center",
-  gap: "12px",
 };
 
 const lado = {
@@ -335,13 +331,9 @@ const lado = {
 };
 
 const titulo = {
-  minWidth: 0,
-  overflow: "hidden" as const,
-  textOverflow: "ellipsis" as const,
-  whiteSpace: "nowrap" as const,
-  fontSize: "18px",
+  ...mesa.rutaDeMesa,
+  color: mesa.MESA.tinta,
   fontWeight: 600,
-  margin: 0,
 };
 
 const avisoDeGuia = {

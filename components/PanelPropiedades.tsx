@@ -182,7 +182,7 @@ export function Fila({
 
 /** Un valor que se lee y no se edita, en su pastilla. */
 export function Pastilla({ children, apagada = false }: { children: React.ReactNode; apagada?: boolean }) {
-  return <span style={{ ...pastilla, color: apagada ? "#999999" : "#222222" }}>{children}</span>;
+  return <span style={{ ...pastilla, color: apagada ? "#5B6470" : "#1C2026" }}>{children}</span>;
 }
 
 /** Opciones que se eligen con un ícono o una figura. */
@@ -291,7 +291,7 @@ export function CampoNumero({
         }}
         style={entradaEnPastilla}
       />
-      <span style={{ color: "#999999" }}>{unidad}</span>
+      <span style={{ color: "#5B6470" }}>{unidad}</span>
     </label>
   );
 }
@@ -518,12 +518,12 @@ export function Pila({
           onClick={() => alElegir(c.id)}
           style={{
             ...filaDePila,
-            background: c.id === elegida ? "#f1f0ec" : "transparent",
-            outline: encima === c.id && arrastrada !== c.id ? "1px dashed #999999" : "none",
+            background: c.id === elegida ? "#F3F4F6" : "transparent",
+            outline: encima === c.id && arrastrada !== c.id ? "1px dashed #5B6470" : "none",
             opacity: arrastrada === c.id ? 0.5 : 1,
           }}
         >
-          <span style={{ color: "#aaaaaa", display: "flex", cursor: "grab" }}>
+          <span style={{ color: "#8B939E", display: "flex", cursor: "grab" }}>
             <Icono nombre="grip" size={14} />
           </span>
           <span style={{ width: 10, height: 10, borderRadius: 2, background: c.color }} />
@@ -712,14 +712,14 @@ export function CorteDeMuro({
                   <line key={yy} x1={f.x} x2={f.x + f.ancho} y1={yy} y2={yy} stroke="#ffffff" strokeOpacity={0.35} />
                 ))}
               {f.espesor > 0 && f.ancho >= 12 && (
-                <text x={f.x + f.ancho / 2} y={50} textAnchor="middle" fontSize={10} fill="#777777">
+                <text x={f.x + f.ancho / 2} y={50} textAnchor="middle" fontSize={10} fill="#5B6470">
                   {cm(f.espesor)}
                 </text>
               )}
             </g>
           );
         })}
-        <text x={x + 8} y={23} fontSize={12} fill="#222222">
+        <text x={x + 8} y={23} fontSize={12} fill="#1C2026">
           {cm(total)} cm
         </text>
       </svg>
@@ -763,7 +763,7 @@ const capaMarcada = {
   gap: "8px",
   alignItems: "center",
   fontSize: "13px",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   borderRadius: "6px",
   padding: "2px 4px 2px 8px",
 };
@@ -784,7 +784,7 @@ const ladoDeCorte = {
   padding: "2px 0",
   fontSize: "12px",
   fontFamily: "inherit",
-  color: "#777777",
+  color: "#5B6470",
   cursor: "pointer",
 };
 
@@ -818,7 +818,7 @@ const tituloDeEncabezado = {
 const detalleDeEncabezado = {
   margin: 0,
   fontSize: "12px",
-  color: "#999999",
+  color: "#5B6470",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap" as const,
@@ -838,7 +838,7 @@ const botonIcono = {
   cursor: "pointer",
 };
 
-const seccion = { borderTop: "1px solid #eeeeee" };
+const seccion = { borderTop: "1px solid #E3E6EA" };
 
 const cabezaDeSeccion = {
   display: "flex",
@@ -850,11 +850,11 @@ const cabezaDeSeccion = {
   border: "none",
   fontSize: "13px",
   fontWeight: 600,
-  color: "#222222",
+  color: "#1C2026",
   cursor: "pointer",
 };
 
-const cuentaDeSeccion = { color: "#aaaaaa", fontWeight: 400 };
+const cuentaDeSeccion = { color: "#8B939E", fontWeight: 400 };
 
 const cuerpoDeSeccion = { display: "grid", gap: "4px", paddingBottom: "12px" };
 
@@ -866,14 +866,14 @@ const fila = {
   minHeight: "30px",
 };
 
-const nombreDeFila = { fontSize: "13px", color: "#777777" };
+const nombreDeFila = { fontSize: "13px", color: "#5B6470" };
 
 const pastilla = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
   gap: "6px",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   borderRadius: "6px",
   padding: "0 8px",
   height: "28px",
@@ -898,7 +898,7 @@ const selectorEnPastilla = {
   ...pastilla,
   border: "none",
   fontFamily: "inherit",
-  color: "#222222",
+  color: "#1C2026",
   cursor: "pointer",
   textOverflow: "ellipsis",
 };
@@ -906,7 +906,7 @@ const selectorEnPastilla = {
 const segmentado = {
   display: "inline-flex",
   gap: "2px",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   borderRadius: "6px",
   padding: "2px",
 };
@@ -924,26 +924,26 @@ const segmento = {
   cursor: "pointer",
 };
 
-const segmentoElegido = { ...segmento, background: "#ffffff", borderColor: "#cccccc" };
+const segmentoElegido = { ...segmento, background: "#ffffff", borderColor: "#D9DDE3" };
 
 const medidas = {
   display: "grid",
   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
   gap: "6px",
   paddingTop: "10px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
 };
 
 const cajaDeMedida = {
   display: "grid",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   borderRadius: "6px",
   padding: "6px 8px",
 };
 
 const valorDeMedida = { fontSize: "13px", fontWeight: 600 };
 
-const nombreDeMedida = { fontSize: "11px", color: "#999999" };
+const nombreDeMedida = { fontSize: "11px", color: "#5B6470" };
 
 const columnaDeAltura = { display: "grid", gap: "4px" };
 
@@ -954,7 +954,7 @@ const filaDeAltura = {
   alignItems: "center",
 };
 
-const rotuloChico = { fontSize: "12px", color: "#999999" };
+const rotuloChico = { fontSize: "12px", color: "#5B6470" };
 
 const filaDePila = {
   display: "grid",

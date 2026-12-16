@@ -5386,3 +5386,14 @@ Pedido: en 3 de Febrero son 3 casas en dúplex, así que planta baja y planta al
 "+ Nueva" en `ElegirUnidad` ya no propone "A" cuando las unidades van con número. Con Unidad 1 a 3 propone "Unidad 4" (usa `siguienteUnidad`).
 
 Pendiente de mirar: con la **Definición de pisos** cargada, `unidadesDelPlano` agrupa por piso y nombre, así que la Unidad 1 de PB y la de PA salen como dos unidades funcionales. Sin pisos se suman.
+
+## Mesa técnica: 2D y 3D con estilo profesional (15/12/2026)
+
+El editor de plantas y el visor 3D pasan a una sola identidad, tomando a Archicad como referencia. El cambio es sólo visual: ninguna función cambió.
+
+- Estilos comunes en `lib/mesa-tecnica.ts` (colores `MESA`, barras, paletas, botones). Un solo acento, azul #2563EB, para lo activo. El naranja de manijas e imanes del dibujo (`ACENTO`) quedó igual.
+- Arriba, una barra de título con volver, la planta y las pestañas 2D / 3D como documentos. Debajo, una barra con los modos en un control segmentado y las ayudas que antes flotaban sobre el plano: escuadra, guías, auxiliares y capas.
+- 2D: herramientas agrupadas y con nombre (Elegir, Dibujar, Modificar, Medir y ubicar). La pista de la herramienta pasa a una barra de estado al pie. Los rótulos de las superficies de venta se ajustan al tamaño de la figura y ya no se pisan.
+- 3D: la regla y su lectura van en la barra de estado, el botón "2D" flotante es ahora una pestaña, y los menús y el panel quedan planos sobre fondo #E4E7EB.
+- `ObraSidebar` tiene la variante `oscura`, que se usa sólo en estas dos pantallas. `Volver` y `BotonDefinirPisos` aceptan `aspecto` para tomar el estilo de la mesa.
+- Pendiente: llevar esta identidad al resto de la app.

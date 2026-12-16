@@ -9,6 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import ElegirFechas from "@/components/ElegirFechas";
 import * as ui from "@/components/ui";
 import { type CapaDeVista, useCapasDeVista } from "@/lib/capas-de-vista";
+import * as mesa from "@/lib/mesa-tecnica";
 import { cantidadEnUnidad } from "@/lib/avance-del-plano";
 import { formatMetros, formatNivel } from "@/lib/format";
 import type { Campo, CaraEn3D, ClaseDeSolido, Modelo, Solido } from "@/lib/planta-3d";
@@ -373,7 +374,7 @@ export default function Edificio3D({
     if (!contenedor) return;
 
     const escena = new THREE.Scene();
-    escena.background = new THREE.Color("#f4f4f4");
+    escena.background = new THREE.Color(mesa.MESA.mesa);
 
     const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
     const render = new THREE.WebGLRenderer({ antialias: true });
@@ -1550,10 +1551,33 @@ export default function Edificio3D({
       {/* Una sola barra, como en un programa de 3D: a la izquierda dónde se
           está, a la derecha para qué se mira y los pisos de la obra. Lo que
           cambia qué se ve flota sobre el modelo. */}
-      <div style={barra}>
+      {/* La barra de título (mesa técnica, lib/mesa-tecnica.ts): dónde se
+          está, y el 2D y el 3D como pestañas de documento. */}
+      <div style={mesa.barraDeTitulo}>
         <div style={grupo}>{cabecera}</div>
+        <nav style={mesa.pestanasDeVista} aria-label="Vistas">
+          {/* De vuelta a la planta de la que se vino. */}
+          {plantaDeOrigen && (
+            <Link href={plantaDeOrigen.href} title={`Volver a ${plantaDeOrigen.nombre}`} style={mesa.pestanaDeVista}>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M2.5 2.5h11v11h-11zM2.5 7.5h6v6M8.5 2.5v3" />
+              </svg>
+              {plantaDeOrigen.nombre} · 2D
+            </Link>
+          )}
+          <span style={mesa.pestanaDeVistaActiva} aria-current="page">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 1.8 14 5v6l-6 3.2L2 11V5z" />
+              <path d="M2 5l6 3.2L14 5M8 8.2v6" />
+            </svg>
+            Edificio · 3D
+          </span>
+        </nav>
+      </div>
+      {/* La barra de información: para qué se mira, y los pisos de la obra. */}
+      <div style={mesa.barraDeInfo}>
         <div style={grupo}>
-          <div style={selectorDeModo} role="group" aria-label="Para qué se mira">
+          <div style={mesa.segmentado} role="group" aria-label="Para qué se mira">
             {VISTAS.filter((v) => v.valor !== "pintar" || (pintar && pinturas.length > 0)).map((v) => (
               <button
                 key={v.valor}
@@ -1573,60 +1597,20 @@ export default function Edificio3D({
                   setVista(v.valor);
                   setElegido(null);
                 }}
-                style={vista === v.valor ? botonDeModoActivo : botonDeModo}
+                style={vista === v.valor ? mesa.segmentoActivo : mesa.segmento}
               >
                 {v.nombre}
               </button>
             ))}
           </div>
-          {acciones}
         </div>
+        <div style={mesa.empuje} />
+        {acciones}
       </div>
 
       <div style={cuerpo}>
         <div style={visorConControles}>
           <div ref={caja} style={vista === "pintar" || midiendo ? { ...lienzo, cursor: "crosshair" } : lienzo} />
-
-          {/* La regla: abajo a la izquierda, con lo que mide al lado. */}
-          <div style={barraDeRegla}>
-            <button
-              type="button"
-              aria-pressed={midiendo}
-              onClick={() => {
-                setMidiendo(!midiendo);
-                setMedida(null);
-                setElegido(null);
-              }}
-              title={midiendo ? "Dejar de medir" : "Medir entre dos puntos"}
-              style={midiendo ? botonDeReglaPuesto : botonDeRegla}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
-                <path d="M6.5 8v3M10.2 8v4M13.8 8v3M17.5 8v4" />
-              </svg>
-              Medir
-            </button>
-            {midiendo && (
-              <div style={lecturaDeRegla}>
-                {!medida ? (
-                  "Tocá el primer punto: se pega a las esquinas."
-                ) : !medida.b ? (
-                  "Tocá el segundo punto."
-                ) : (
-                  <>
-                    <strong style={{ color: ACENTO }}>{formatMetros(medida.a.distanceTo(medida.b))}</strong>
-                    <span>
-                      En planta{" "}
-                      {formatMetros(Math.hypot(medida.b.x - medida.a.x, medida.b.z - medida.a.z))}
-                    </span>
-                    <span>En altura {formatMetros(Math.abs(medida.b.y - medida.a.y))}</span>
-                    <span style={{ color: "#888888" }}>Otro toque empieza otra medida.</span>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* A la izquierda, qué se ve: las capas en Ver, y el rubro —en
               Avance, con su tarea—. */}
           {/* En Pintar, a la izquierda sólo las capas: para apagar el
@@ -1878,12 +1862,6 @@ export default function Edificio3D({
             </div>
           </Menu>
 
-          {/* En el mismo lugar que el 3D de la planta: de vuelta a ella. */}
-          {plantaDeOrigen && (
-            <Link href={plantaDeOrigen.href} title={`Volver a ${plantaDeOrigen.nombre}`} style={ui.botonDeVista}>
-              2D
-            </Link>
-          )}
         </div>
 
         <aside style={panel}>
@@ -2064,6 +2042,47 @@ export default function Edificio3D({
             <p style={vacio}>Tocá un muro, una abertura, un piso o una pieza de la estructura para ver qué es.</p>
           )}
         </aside>
+      </div>
+
+      {/* La barra de estado: la regla y lo que mide, siempre en el mismo
+          lugar, sin tapar el modelo. */}
+      <div style={mesa.barraDeEstado}>
+        <button
+          type="button"
+          aria-pressed={midiendo}
+          onClick={() => {
+            setMidiendo(!midiendo);
+            setMedida(null);
+            setElegido(null);
+          }}
+          title={midiendo ? "Dejar de medir" : "Medir entre dos puntos"}
+          style={midiendo ? botonDeReglaPuesto : botonDeRegla}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+            <path d="M6.5 8v3M10.2 8v4M13.8 8v3M17.5 8v4" />
+          </svg>
+          Medir
+        </button>
+        {midiendo && (
+          <div style={lecturaDeRegla}>
+            {!medida ? (
+              "Tocá el primer punto: se pega a las esquinas."
+            ) : !medida.b ? (
+              "Tocá el segundo punto."
+            ) : (
+              <>
+                <strong style={{ color: ACENTO }}>{formatMetros(medida.a.distanceTo(medida.b))}</strong>
+                <span>
+                  En planta{" "}
+                  {formatMetros(Math.hypot(medida.b.x - medida.a.x, medida.b.z - medida.a.z))}
+                </span>
+                <span>En altura {formatMetros(Math.abs(medida.b.y - medida.a.y))}</span>
+                <span style={{ color: mesa.MESA.tinta2 }}>Otro toque empieza otra medida.</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2591,20 +2610,12 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   ventaDescubierta: { color: "#ca8a04", opacidad: 0.55 },
 };
 
+/** La mesa técnica (lib/mesa-tecnica.ts): barras arriba, el modelo y el panel, y la barra de estado. */
 const marco = {
   display: "flex",
   flexDirection: "column" as const,
-  gap: "10px",
   flex: "1 1 auto",
   minHeight: 0,
-};
-
-const barra = {
-  flex: "0 0 auto",
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: "12px",
 };
 
 const grupo = {
@@ -2619,31 +2630,29 @@ const visorConControles = {
   position: "relative" as const,
   minWidth: 0,
   minHeight: 0,
-  border: ui.BORDE,
-  borderRadius: "14px",
   overflow: "hidden" as const,
-  background: "#f4f4f4",
+  background: mesa.MESA.mesa,
 };
 
 /**
- * Los paneles que flotan sobre el modelo, como las barras de herramientas de
- * un programa de 3D: blancos, con sombra, en las esquinas de arriba.
+ * Las paletas que flotan sobre el modelo, como en un programa de 3D: blancas,
+ * de borde fino y esquinas chicas, en las esquinas de arriba.
  */
 const flotante = {
   position: "absolute" as const,
-  top: "12px",
+  top: "10px",
   display: "flex",
   flexDirection: "column" as const,
-  gap: "14px",
-  maxHeight: "calc(100% - 24px)",
+  gap: "10px",
+  maxHeight: "calc(100% - 20px)",
   overflowY: "auto" as const,
   overflowX: "hidden" as const,
   boxSizing: "border-box" as const,
-  padding: "4px",
-  background: "rgba(255, 255, 255, 0.94)",
-  border: ui.BORDE,
-  borderRadius: "12px",
-  boxShadow: ui.SOMBRA,
+  padding: "2px",
+  background: "#FFFFFF",
+  border: `1px solid ${mesa.MESA.linea}`,
+  borderRadius: "6px",
+  boxShadow: "0 6px 18px rgba(28, 32, 38, 0.10)",
 };
 
 /** El botón de un menú: lo que se ve con el menú cerrado. */
@@ -2653,30 +2662,30 @@ const cabezaDeMenu = {
   gap: "8px",
   width: "100%",
   minWidth: 0,
-  padding: "8px 10px",
-  background: "transparent",
+  height: "32px",
+  padding: "0 10px",
+  background: mesa.MESA.encabezado,
   border: "none",
-  borderRadius: "8px",
-  color: "#111111",
+  borderRadius: "4px",
+  color: mesa.MESA.tinta,
   fontFamily: "inherit",
   textAlign: "left" as const,
   cursor: "pointer",
 };
 const tituloDeMenu = {
   flex: "0 0 auto",
-  fontSize: "11px",
+  fontSize: "12px",
   fontWeight: 600,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase" as const,
-  color: "#8a8a8a",
+  color: mesa.MESA.tinta,
 };
 const resumenDeMenu = {
   minWidth: 0,
   overflow: "hidden" as const,
   textOverflow: "ellipsis" as const,
   whiteSpace: "nowrap" as const,
-  fontSize: "13px",
+  fontSize: "12px",
   fontWeight: 500,
+  color: mesa.MESA.tinta2,
 };
 const cuerpoDeMenu = {
   display: "flex",
@@ -2703,60 +2712,46 @@ const filaDeCapa = {
   alignItems: "center",
   gap: "10px",
   width: "100%",
-  padding: "7px 8px",
+  height: "28px",
+  boxSizing: "border-box" as const,
+  padding: "0 8px",
   background: "transparent",
   border: "none",
-  borderRadius: "8px",
-  color: "#111111",
-  fontSize: "13px",
+  borderRadius: "4px",
+  color: mesa.MESA.tinta,
+  fontSize: "12.5px",
   fontFamily: "inherit",
   textAlign: "left" as const,
   cursor: "pointer",
 };
-const filaDeCapaApagada = { ...filaDeCapa, color: "#a5a5a5" };
+const filaDeCapaApagada = { ...filaDeCapa, color: "#8B939E" };
 
-/** La regla, flotando abajo a la izquierda del modelo, y lo que mide al lado. */
-const barraDeRegla = {
-  position: "absolute" as const,
-  left: "12px",
-  bottom: "12px",
-  display: "flex",
-  alignItems: "flex-end",
-  gap: "8px",
-  maxWidth: "calc(100% - 120px)",
-};
-
+/** La regla, en la barra de estado. */
 const botonDeRegla = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  height: "38px",
-  padding: "0 14px",
-  background: "rgba(255, 255, 255, 0.94)",
-  color: "#111111",
-  border: ui.BORDE,
-  borderRadius: "999px",
-  boxShadow: ui.SOMBRA,
-  fontSize: "13px",
-  fontFamily: "inherit",
-  cursor: "pointer",
+  ...mesa.botonDeMesa,
+  height: "22px",
+  padding: "0 8px",
+  borderRadius: "4px",
   flex: "0 0 auto",
 };
 
-const botonDeReglaPuesto = { ...botonDeRegla, background: "#111111", color: "#ffffff", border: "1px solid #111111" };
+const botonDeReglaPuesto = {
+  ...botonDeRegla,
+  background: mesa.MESA.acentoSuave,
+  color: mesa.MESA.acentoOscuro,
+  border: `1px solid ${mesa.MESA.acento}`,
+  fontWeight: 600,
+};
 
+/** Lo que mide, al lado de la regla, en el mismo renglón. */
 const lecturaDeRegla = {
   display: "flex",
-  flexWrap: "wrap" as const,
   alignItems: "baseline",
-  gap: "4px 14px",
-  padding: "9px 14px",
-  background: "rgba(255, 255, 255, 0.94)",
-  border: ui.BORDE,
-  borderRadius: "12px",
-  boxShadow: ui.SOMBRA,
-  fontSize: "13px",
-  color: "#333333",
+  gap: "14px",
+  minWidth: 0,
+  overflow: "hidden" as const,
+  fontSize: "12px",
+  color: mesa.MESA.tinta3,
 };
 
 /** El rótulo de una sección del menú, que la pliega y la despliega. */
@@ -2819,7 +2814,7 @@ const botonSolo = {
   color: "#c2c2c2",
   cursor: "pointer",
 };
-const botonSoloPuesto = { ...botonSolo, background: "#111111", color: "#ffffff" };
+const botonSoloPuesto = { ...botonSolo, background: mesa.MESA.acentoSuave, color: mesa.MESA.acentoOscuro };
 
 /** Un piso: su nombre y su nivel, en dos columnas alineadas. */
 const filaDePiso = {
@@ -2828,8 +2823,8 @@ const filaDePiso = {
 };
 const filaDePisoPuesta = {
   ...filaDePiso,
-  background: "#111111",
-  color: "#ffffff",
+  background: mesa.MESA.acentoSuave,
+  color: mesa.MESA.acentoOscuro,
   fontWeight: 600,
 };
 /** El color de una pintura, al lado de su nombre en la lista. */
@@ -2854,32 +2849,6 @@ const nivelDePiso = {
   fontVariantNumeric: "tabular-nums" as const,
 };
 
-const selectorDeModo = {
-  display: "flex",
-  height: "38px",
-  boxSizing: "border-box" as const,
-  border: "1px solid #111111",
-  borderRadius: "999px",
-  overflow: "hidden" as const,
-};
-
-const botonDeModo = {
-  background: "#ffffff",
-  color: "#111111",
-  border: "none",
-  padding: "0 16px",
-  fontSize: "14px",
-  fontFamily: "inherit",
-  cursor: "pointer",
-};
-
-const botonDeModoActivo = {
-  ...botonDeModo,
-  background: "#111111",
-  color: "#ffffff",
-  fontWeight: 600,
-};
-
 const selector = {
   ...ui.input,
   padding: "7px 10px",
@@ -2890,8 +2859,8 @@ const cuerpo = {
   flex: "1 1 auto",
   minHeight: 0,
   display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 280px",
-  gap: "12px",
+  gridTemplateColumns: "minmax(0, 1fr) 320px",
+  gap: 0,
 };
 
 const lienzo = {
@@ -2908,16 +2877,12 @@ const panel = {
   overflowY: "auto" as const,
   padding: "16px",
   background: "#ffffff",
-  border: ui.BORDE,
-  borderRadius: "14px",
-  boxShadow: ui.SOMBRA,
+  borderLeft: `1px solid ${mesa.MESA.linea}`,
 };
 
 const sobretitulo = {
-  fontSize: "11px",
-  textTransform: "uppercase" as const,
-  letterSpacing: "0.08em",
-  color: "#777777",
+  fontSize: "12px",
+  color: mesa.MESA.tinta2,
   margin: 0,
 };
 

@@ -27,14 +27,17 @@ export default function Volver({
   href,
   children,
   enBarra = false,
+  aspecto,
 }: {
   href?: string;
   children?: ReactNode;
   enBarra?: boolean;
+  /** Otro aspecto, para la mesa técnica del 2D y el 3D (lib/mesa-tecnica.ts). */
+  aspecto?: CSSProperties;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const estilo: CSSProperties = enBarra ? ui.volver : { ...ui.volver, marginBottom: "16px" };
+  const estilo: CSSProperties = aspecto ?? (enBarra ? ui.volver : { ...ui.volver, marginBottom: "16px" });
 
   if (href) {
     return (

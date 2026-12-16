@@ -114,9 +114,9 @@ const pastilla = {
   height: "28px",
   border: "none",
   borderRadius: "6px",
-  background: "#f1f0ec",
+  background: "#F3F4F6",
   padding: "0 8px",
   fontSize: "13px",
   fontFamily: "inherit",
-  color: "#222222",
+  color: "#1C2026",
 };

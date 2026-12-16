@@ -51,12 +51,16 @@ const ICONO_GRUPO: Record<string, NombreIcono> = {
 export default function ObraSidebar({
   obraSlug,
   activeSection,
+  oscura = false,
 }: {
   obraSlug: string;
   activeSection: string;
+  /** El riel oscuro de la mesa técnica (el 2D y el 3D, lib/mesa-tecnica.ts). */
+  oscura?: boolean;
 }) {
   const [abierta, setAbierta] = useState(false);
   const href = (path: string) => `/obras/${obraSlug}${path}`;
+  const e = oscura ? ESTILOS_OSCUROS : ESTILOS_CLAROS;
 
   const grupo =
     SECCIONES.find(
@@ -70,7 +74,7 @@ export default function ObraSidebar({
       data-no-imprimir
       className="barra-lateral"
       data-abierta={abierta || undefined}
-      style={abierta ? { ...rail, width: ANCHO_ABIERTO } : rail}
+      style={abierta ? { ...e.rail, width: ANCHO_ABIERTO } : e.rail}
       onMouseEnter={() => setAbierta(true)}
       onMouseLeave={() => setAbierta(false)}
       onClick={(e) => {
@@ -78,19 +82,19 @@ export default function ObraSidebar({
         if ((e.target as HTMLElement).closest("a")) setAbierta(false);
       }}
     >
-      <Link href="/" style={filaChrome} title="Volver a obras">
+      <Link href="/" style={e.filaChrome} title="Volver a obras">
         <IconoObra nombre="grid" />
         {abierta && <span>Volver a obras</span>}
       </Link>
 
-      <div style={separador} />
+      <div style={e.separador} />
 
       <div style={grupoSwitch}>
         {SECCIONES.map((s) => (
           <Link
             key={s.key}
             href={href(s.path)}
-            style={grupo.key === s.key ? filaGrupoActiva : filaGrupo}
+            style={grupo.key === s.key ? e.filaGrupoActiva : e.filaGrupo}
             title={s.label}
           >
             <IconoObra nombre={ICONO_GRUPO[s.key]} />
@@ -99,14 +103,14 @@ export default function ObraSidebar({
         ))}
       </div>
 
-      <div style={separador} />
+      <div style={e.separador} />
 
       <nav style={itemsNav}>
         {grupo.hijas?.map((h) => (
           <Link
             key={h.key}
             href={href(h.path)}
-            style={activeSection === h.key ? filaActiva : fila}
+            style={activeSection === h.key ? e.filaActiva : e.fila}
             title={h.label}
           >
             <IconoObra nombre={ICONOS[h.key]} />
@@ -119,23 +123,23 @@ export default function ObraSidebar({
           lugar —abajo de todo—, igual que en la barra de la lista de obras,
           así se encuentra sin buscarlo. Las secciones de arriba se desplazan
           si no entran; estos dos no. */}
-      <div style={separador} />
+      <div style={e.separador} />
 
       {/* El resumen de la obra en una hoja, para guardar en PDF. Va con los
           fijos de abajo y no entre las secciones: es de toda la obra, no de
           Economía ni de Obra. */}
-      <Link href={href("/resumen")} style={filaChrome} title="Resumen PDF">
+      <Link href={href("/resumen")} style={e.filaChrome} title="Resumen PDF">
         <IconoObra nombre="resumen" />
         {abierta && <span>Resumen PDF</span>}
       </Link>
 
-      <Link href={href("/editar")} style={filaChrome} title="Editar obra">
+      <Link href={href("/editar")} style={e.filaChrome} title="Editar obra">
         <IconoObra nombre="engranaje" />
         {abierta && <span>Editar obra</span>}
       </Link>
 
       <form action={cerrarSesion}>
-        <button type="submit" style={filaBoton} title="Salir">
+        <button type="submit" style={e.filaBoton} title="Salir">
           <IconoObra nombre="salir" />
           {abierta && <span>Salir</span>}
         </button>
@@ -230,4 +234,21 @@ const filaActiva = {
   color: "#111111",
   fontWeight: 600,
   background: "#f5f5f5",
+};
+
+const ESTILOS_CLAROS = { rail, filaChrome, filaBoton, separador, filaGrupo, filaGrupoActiva, fila, filaActiva };
+
+/**
+ * El riel oscuro de la mesa técnica: la marca del 2D y el 3D. Mismo armado
+ * que el claro; lo elegido, en el azul de la mesa (lib/mesa-tecnica.ts).
+ */
+const ESTILOS_OSCUROS: typeof ESTILOS_CLAROS = {
+  rail: { ...rail, background: "#1C2026", borderRight: "1px solid #1C2026", boxShadow: "4px 0 24px rgba(17, 17, 17, 0.18)" },
+  filaChrome: { ...filaChrome, color: "#8B939E" },
+  filaBoton: { ...filaBoton, color: "#8B939E" },
+  separador: { ...separador, background: "#3C434D" },
+  filaGrupo: { ...filaGrupo, color: "#AEB5BF" },
+  filaGrupoActiva: { ...filaGrupoActiva, color: "#FFFFFF" },
+  fila: { ...fila, color: "#AEB5BF" },
+  filaActiva: { ...filaActiva, color: "#FFFFFF", background: "#2563EB" },
 };
