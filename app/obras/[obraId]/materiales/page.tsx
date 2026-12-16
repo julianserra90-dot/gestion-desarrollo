@@ -232,10 +232,6 @@ export default async function MaterialesPage({
 
       <MaterialesNav slug={obra.slug} activa="resumen" />
 
-      <div style={ui.toolbar}>
-        <h3 style={ui.sectionTitle}>Lo que se usó, por rubro</h3>
-      </div>
-
       {consumo.length === 0 ? (
         <section style={ui.panel}>
           <p style={ui.vacio}>
@@ -440,8 +436,11 @@ const resumen = {
 
 // El contenido va en un span aparte: darle display al summary borra el
 // triangulito nativo, que es la señal de que el bloque se abre.
+// El rubro a la izquierda y sus cifras a la derecha, en todos a la misma
+// altura (pedido del usuario, 16/12/2026).
 const contenidoResumen = {
   display: "inline-flex",
+  justifyContent: "space-between",
   alignItems: "baseline",
   gap: "14px",
   width: "calc(100% - 28px)",

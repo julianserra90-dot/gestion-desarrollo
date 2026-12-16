@@ -22,44 +22,44 @@ function volverA(ruta: string, mensaje: string): never {
 const entregas = (slug: string) => `/obras/${slug}/materiales/entregas`;
 
 /**
- * "Llegó todo": un remito de hoy, en la obra, con todo lo que le faltaba
- * llegar a la compra. Para lo que llegó en parte o a un depósito está el
- * remito completo. Un acopio no: su remito lleva el precio de lo que sale.
+ * Lo que se tildó como llegado en una compra (`LlegadaDeCompra`): un remito
+ * en la obra, con la fecha elegida y lo tildado; lo demás sigue pendiente.
+ * En un acopio el remito va sin precio y toma el del acopio.
  */
-export async function recibirTodo(formData: FormData) {
+export async function recibirMarcado(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const gastoId = String(formData.get("gasto_id") ?? "");
+  const fecha = String(formData.get("fecha") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) volverA(entregas(slug), "Poné la fecha en que llegó.");
 
   const supabase = await createClient();
-  const { data: gasto } = await supabase
-    .from("gastos")
-    .select("obra_id, es_acopio")
-    .eq("id", gastoId)
-    .maybeSingle();
+  const { data: gasto } = await supabase.from("gastos").select("obra_id").eq("id", gastoId).maybeSingle();
   if (!gasto) volverA(entregas(slug), "No se encontró la compra.");
-  if (gasto.es_acopio) volverA(entregas(slug), "Lo que sale de un acopio se carga con su remito.");
 
   const { compra } = await getEntregasDeCompra(gasto.obra_id, gastoId);
-  const faltan = (compra?.materiales ?? []).filter((m) => m.pendiente > 0);
-  if (faltan.length === 0) redirect(entregas(slug));
+  const items: { material_id: string; cantidad: number; orden: number }[] = [];
+  for (const m of compra?.materiales ?? []) {
+    if (formData.get(`llego_${m.materialId}`) === null) continue;
+    const cantidad = Number(String(formData.get(`cantidad_${m.materialId}`) ?? "").replace(",", "."));
+    if (!(cantidad > 0)) volverA(entregas(slug), `Poné cuánto llegó de ${m.material}.`);
+    if (cantidad > m.pendiente + 0.0005) {
+      volverA(entregas(slug), `De ${m.material} faltaban ${m.pendiente}: no puede llegar más.`);
+    }
+    items.push({ material_id: m.materialId, cantidad, orden: items.length });
+  }
+  if (items.length === 0) volverA(entregas(slug), "Tildá lo que llegó.");
 
-  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
   const { data: remito, error } = await supabase
     .from("acopio_retiros")
-    .insert({ gasto_id: gastoId, fecha: hoy, deposito_id: null })
+    .insert({ gasto_id: gastoId, fecha, deposito_id: null })
     .select("id")
     .maybeSingle();
   if (error) volverA(entregas(slug), error.message);
   if (!remito) volverA(entregas(slug), sinPermisoPara("cargar remitos"));
 
-  const { error: errorItems } = await supabase.from("acopio_retiro_items").insert(
-    faltan.map((m, i) => ({
-      retiro_id: remito.id,
-      material_id: m.materialId,
-      cantidad: m.pendiente,
-      orden: i,
-    }))
-  );
+  const { error: errorItems } = await supabase
+    .from("acopio_retiro_items")
+    .insert(items.map((i) => ({ ...i, retiro_id: remito.id })));
   if (errorItems) {
     await supabase.from("acopio_retiros").delete().eq("id", remito.id);
     volverA(entregas(slug), errorItems.message);

@@ -2973,12 +2973,17 @@ a la obra (los artefactos sanitarios, por ejemplo). Migración
   pendiente = comprado − remitos (nunca menos de cero; en un acopio sin detalle
   no hay pendiente), en depósito = remitos ahí − traslados desde ahí, en obra =
   remitos a la obra + traslados. Lectura en `lib/entregas.ts`.
-- **Dónde se marca lo que llegó**: Materiales → Entregas → *Pendiente de
-  entrega*, una tarjeta por compra con "Llegó todo" (`recibirTodo`: remito de
-  hoy, en la obra, con todo lo que faltaba; no en un acopio, que lleva precio)
-  y "Cargar remito" (parcial, a un depósito, con número y foto). El pendiente
-  en rojo del Resumen lleva ahí. Las tablas de columnas fijas llevan la clase
-  `tabla-fija` (celular.css las deja como tabla en la tablet).
+- **Dónde se marca lo que llegó**: Materiales → **Estado de entregas** →
+  *Pendiente de entrega*, una tarjeta por compra (`LlegadaDeCompra`): se
+  tilda lo que llegó (al tildar, *Llegó* trae lo que faltaba y se puede bajar),
+  se elige la fecha y "Guardar lo que llegó" (`recibirMarcado`) arma un remito
+  en la obra con eso; lo no tildado sigue pendiente. En un acopio el remito va
+  sin precio y toma el del acopio. "Cargar remito" queda para número, foto o
+  depósito. El pendiente en rojo del Resumen lleva ahí. Las tablas de columnas
+  fijas llevan la clase `tabla-fija` (celular.css las deja como tabla).
+- **Resumen**: sin título de sección; cada rubro con su nombre a la izquierda
+  y las cifras a la derecha; cada material se abre para ver sus compras
+  (`MaterialDesplegable`), con columnas de ancho fijo iguales en todos.
 - **Dónde se ve**: la ficha del gasto tiene *Entregas* (comprado, en obra, en
   depósito, pendiente, y cada remito o traslado con su foto); Materiales tiene
   la solapa **Entregas** (pendiente de entrega con "Cargar remito", en

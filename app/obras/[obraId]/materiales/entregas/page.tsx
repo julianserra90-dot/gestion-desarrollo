@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import LlegadaDeCompra from "@/components/LlegadaDeCompra";
 import MaterialesNav from "@/components/MaterialesNav";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
@@ -9,7 +10,7 @@ import { formatCantidad } from "@/lib/entregas-calculo";
 import { formatDate } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
-import { crearDeposito, eliminarDeposito, eliminarTraslado, recibirTodo } from "./actions";
+import { crearDeposito, eliminarDeposito, eliminarTraslado } from "./actions";
 
 /**
  * Cada compra hasta la obra: lo que falta llegar (con el botón para cargar su
@@ -47,6 +48,7 @@ export default async function EntregasPage({
   const pendientes = todo.compras
     .filter((c) => c.pendiente)
     .map((c) => ({ ...c, materiales: c.materiales.filter((m) => m.pendiente > 0) }));
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
   const enDepositos = todo.depositos
     .map((d) => ({ ...d, guardado: guardadoEn(todo, d.id) }))
     .filter((d) => d.guardado.length > 0);
@@ -66,9 +68,8 @@ export default async function EntregasPage({
 
       {/* Lo que falta llegar, compra por compra: es donde se marca lo que
           llegó, sin buscar material por material (pedido del usuario,
-          16/12/2026). "Llegó todo" lo da por entregado hoy en la obra;
-          "Cargar remito", para lo que llegó en parte, a un depósito o con su
-          número y foto. */}
+          16/12/2026). Se tilda lo que llegó y lo demás sigue pendiente;
+          "Cargar remito", para cargarlo con número y foto o en un depósito. */}
       <h3 style={ui.sectionTitle}>Pendiente de entrega</h3>
       {pendientes.length === 0 ? (
         <section style={ui.panel}>
@@ -77,50 +78,16 @@ export default async function EntregasPage({
       ) : (
         <div style={lista}>
           {pendientes.map((c) => (
-            <section key={c.gastoId} style={ui.panel}>
-              <div style={cabecera}>
-                <Link href={`${gastos}/${c.gastoId}`} style={tituloCompra}>
-                  {formatDate(c.fecha)} · {c.proveedor ?? c.concepto ?? "Compra"} · {c.comprobante}
-                </Link>
-                <div style={botones}>
-                  <Link href={`${gastos}/${c.gastoId}/remitos/nuevo`} style={ui.secondaryButton}>
-                    Cargar remito
-                  </Link>
-                  {!c.esAcopio && (
-                    <form action={recibirTodo}>
-                      <input type="hidden" name="slug" value={obra.slug} />
-                      <input type="hidden" name="gasto_id" value={c.gastoId} />
-                      <button type="submit" style={ui.button}>
-                        Llegó todo
-                      </button>
-                    </form>
-                  )}
-                </div>
-              </div>
-              <table className="tabla-fija" style={tablaFija}>
-                <colgroup>
-                  <col />
-                  <col style={{ width: "120px" }} />
-                  <col style={{ width: "96px" }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th style={ui.th}>Material</th>
-                    <th style={ui.thRight}>Falta</th>
-                    <th style={ui.th}>Unidad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.materiales.map((m) => (
-                    <tr key={m.materialId}>
-                      <td style={ui.td}>{m.material}</td>
-                      <td style={{ ...ui.tdRight, color: ui.ROJO }}>{formatCantidad(m.pendiente)}</td>
-                      <td style={ui.td}>{m.unidad}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+            <LlegadaDeCompra
+              key={c.gastoId}
+              slug={obra.slug}
+              gastoId={c.gastoId}
+              titulo={`${formatDate(c.fecha)} · ${c.proveedor ?? c.concepto ?? "Compra"} · ${c.comprobante}`}
+              hrefCompra={`${gastos}/${c.gastoId}`}
+              hrefRemito={`${gastos}/${c.gastoId}/remitos/nuevo`}
+              hoy={hoy}
+              materiales={c.materiales}
+            />
           ))}
         </div>
       )}
@@ -290,24 +257,6 @@ const cabecera = {
   alignItems: "center",
   gap: "16px",
   marginBottom: "12px",
-};
-
-const tituloCompra = {
-  fontSize: "16px",
-  color: "#1C2026",
-  textDecoration: "underline",
-};
-
-const botones = {
-  display: "flex",
-  gap: "8px",
-  flexShrink: 0,
-};
-
-// Columnas de ancho fijo: las de todas las compras, una debajo de la otra.
-const tablaFija = {
-  ...ui.table,
-  tableLayout: "fixed" as const,
 };
 
 const tituloDeposito = {

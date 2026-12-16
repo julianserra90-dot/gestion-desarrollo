@@ -36,7 +36,7 @@ export default function MaterialesNav({
         href={`/obras/${slug}/materiales/entregas`}
         style={activa === "entregas" ? itemActivo : item}
       >
-        Entregas
+        Estado de entregas
       </Link>
       <Link
         href={`/obras/${slug}/materiales/catalogo`}
