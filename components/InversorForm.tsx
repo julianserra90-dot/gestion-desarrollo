@@ -7,7 +7,7 @@ import { useState } from "react";
 import * as ui from "@/components/ui";
 import { formatM2, formatMoney, formatUSD } from "@/lib/format";
 import { errorDelTramo, totalesDelPlan, type Tramo } from "@/lib/plan-de-pago";
-import type { UnidadParaElegir } from "@/lib/unidades-funcionales";
+import { FORMAS_DE_PRECIO, type FormaDePrecio, type UnidadParaElegir } from "@/lib/unidades-funcionales";
 
 const TIPOS = ["Inversor", "Comprador"];
 
@@ -50,9 +50,25 @@ export default function InversorForm({
   const totalesPlan = totalesDelPlan(tramos);
   const conPlan = tramos.length > 0;
   const [elegidas, setElegidas] = useState(() => new Set(unidades.filter((u) => u.suya).map((u) => u.clave)));
-  // Sin un monto en dólares cargado, el compromiso es lo que valen sus
-  // unidades: se va sumando al marcarlas, hasta que se escriba otro.
-  const [usdSolo, setUsdSolo] = useState(!inversor || inversor.comprometido_usd === 0);
+  // Cómo se vende cada unidad y, pactada, por cuánto (pedido del usuario,
+  // 15/12/2026: "los valores de las unidades pueden variar").
+  const [precios, setPrecios] = useState<Record<string, { forma: FormaDePrecio; pactado: string }>>(() =>
+    Object.fromEntries(
+      unidades.map((u) => [u.clave, { forma: u.forma, pactado: u.pactado === null ? "" : String(u.pactado) }])
+    )
+  );
+  const valorDe = (u: UnidadParaElegir) => {
+    const p = precios[u.clave];
+    if (p.forma === "Pactado") return Number(p.pactado) || 0;
+    return (p.forma === "Al costo" ? u.alCosto : u.porM2) ?? 0;
+  };
+  const valorDeSusUnidades =
+    Math.round(unidades.filter((u) => elegidas.has(u.clave)).reduce((t, u) => t + valorDe(u), 0) * 100) / 100;
+  // Sin un monto en dólares cargado —o con uno igual a lo que valen sus
+  // unidades—, el compromiso es la suma de sus unidades y la sigue.
+  const [usdSolo, setUsdSolo] = useState(
+    !inversor || inversor.comprometido_usd === 0 || Math.abs(inversor.comprometido_usd - valorDeSusUnidades) < 0.5
+  );
   const [tipo, setTipo] = useState(inversor?.tipo ?? "Inversor");
   const [ars, setArs] = useState(
     inversor ? String(inversor.comprometido_ars) : ""
@@ -66,20 +82,21 @@ export default function InversorForm({
     if (nuevas.has(clave)) nuevas.delete(clave);
     else nuevas.add(clave);
     setElegidas(nuevas);
-    if (usdSolo && !conPlan) {
-      const total = unidades.filter((u) => nuevas.has(u.clave)).reduce((t, u) => t + (u.precio ?? 0), 0);
-      setUsd(total > 0 ? String(Math.round(total * 100) / 100) : "");
-    }
   };
+  const cambiarPrecio = (clave: string, parte: Partial<{ forma: FormaDePrecio; pactado: string }>) =>
+    setPrecios((p) => ({ ...p, [clave]: { ...p[clave], ...parte } }));
 
   // Con plan, lo comprometido es lo que suma el plan, a valores de la firma.
   const arsMostrado = conPlan ? String(totalesPlan.ars) : ars;
-  const usdMostrado = conPlan ? String(totalesPlan.usd) : usd;
+  const usdMostrado = conPlan
+    ? String(totalesPlan.usd)
+    : usdSolo
+      ? valorDeSusUnidades > 0
+        ? String(valorDeSusUnidades)
+        : ""
+      : usd;
   const comprometidoArs = Number(arsMostrado) || 0;
   const comprometidoUsd = Number(usdMostrado) || 0;
-  const valorDeSusUnidades = unidades
-    .filter((u) => elegidas.has(u.clave))
-    .reduce((t, u) => t + (u.precio ?? 0), 0);
 
   // Poner de más no deja una deuda negativa: queda saldado.
   const restaArs = Math.max(0, comprometidoArs - aportado.ars);
@@ -151,49 +168,85 @@ export default function InversorForm({
                 {/* Va siempre, aunque no se marque ninguna: dice que la lista
                     se mostró, y que desmarcar todas es sacárselas. */}
                 <input type="hidden" name="con_unidades" value="1" />
-                {[...elegidas].map((clave) => (
-                  <input key={clave} type="hidden" name="unidades" value={clave} />
-                ))}
-                {/* Un desplegable y las elegidas al lado, para sacarlas con la
-                    cruz (pedido del usuario, 14/12/2026: "más prolijo"). */}
-                <div style={listaDeUnidades}>
-                  {unidades
-                    .filter((u) => elegidas.has(u.clave))
-                    .map((u) => (
-                      <span key={u.clave} style={unidadElegida}>
-                        <strong>{u.rotulo}</strong>
-                        <span style={{ opacity: 0.7 }}>{formatM2(u.venta)}</span>
-                        <button
-                          type="button"
-                          onClick={() => marcar(u.clave)}
-                          aria-label={`Sacar ${u.rotulo}`}
-                          style={sacarUnidad}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  {unidades.some((u) => !elegidas.has(u.clave)) && (
-                    <select
-                      value=""
-                      onChange={(e) => e.target.value && marcar(e.target.value)}
-                      aria-label="Agregar unidad"
-                      style={{ ...ui.input, width: "auto", minWidth: "220px" }}
-                    >
-                      <option value="">Agregar unidad…</option>
-                      {unidades
-                        .filter((u) => !elegidas.has(u.clave))
-                        .map((u) => (
-                          <option key={u.clave} value={u.clave}>
-                            {u.rotulo} · {formatM2(u.venta)}
-                          </option>
-                        ))}
-                    </select>
-                  )}
+                <div style={{ display: "none" }}>
+                  {[...elegidas].map((clave) => (
+                    <span key={clave}>
+                      <input type="hidden" name="unidades" value={clave} />
+                      <input type="hidden" name={`forma:${clave}`} value={precios[clave]?.forma ?? "Por m²"} />
+                      <input type="hidden" name={`precio:${clave}`} value={precios[clave]?.pactado ?? ""} />
+                    </span>
+                  ))}
                 </div>
+                {/* Cada unidad con cómo se vende y su valor (pedido del
+                    usuario, 15/12/2026): por m², pactada o al costo. */}
+                {unidades.some((u) => elegidas.has(u.clave)) && (
+                  <div style={tablaDeUnidades}>
+                    {unidades
+                      .filter((u) => elegidas.has(u.clave))
+                      .map((u) => {
+                        const p = precios[u.clave];
+                        const valor = p.forma === "Al costo" ? u.alCosto : u.porM2;
+                        return (
+                          <div key={u.clave} style={filaDeUnidad}>
+                            <strong style={{ fontSize: "14px" }}>{u.rotulo}</strong>
+                            <span style={m2DeUnidad}>{formatM2(u.venta)}</span>
+                            <select
+                              value={p.forma}
+                              onChange={(e) => {
+                                const forma = e.target.value as FormaDePrecio;
+                                // Al pasar a pactada arranca del valor que tenía.
+                                const desde = forma === "Pactado" && !p.pactado ? valorDe(u) : null;
+                                cambiarPrecio(u.clave, desde ? { forma, pactado: String(desde) } : { forma });
+                              }}
+                              aria-label={`Cómo se vende ${u.rotulo}`}
+                              style={{ ...ui.input, padding: "8px 10px" }}
+                            >
+                              {FORMAS_DE_PRECIO.map((f) => (
+                                <option key={f}>{f}</option>
+                              ))}
+                            </select>
+                            {p.forma === "Pactado" ? (
+                              <InputMonto
+                                value={p.pactado}
+                                onChange={(v) => cambiarPrecio(u.clave, { pactado: v })}
+                                ariaLabel={`Valor pactado de ${u.rotulo}`}
+                                style={{ ...ui.input, padding: "8px 10px", textAlign: "right" }}
+                              />
+                            ) : (
+                              <span style={valorFijo}>{valor === null ? "—" : formatUSD(valor)}</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => marcar(u.clave)}
+                              aria-label={`Sacar ${u.rotulo}`}
+                              style={sacarUnidad}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+                {unidades.some((u) => !elegidas.has(u.clave)) && (
+                  <select
+                    value=""
+                    onChange={(e) => e.target.value && marcar(e.target.value)}
+                    aria-label="Agregar unidad"
+                    style={{ ...ui.input, width: "auto", minWidth: "220px", justifySelf: "start" }}
+                  >
+                    <option value="">Agregar unidad…</option>
+                    {unidades
+                      .filter((u) => !elegidas.has(u.clave))
+                      .map((u) => (
+                        <option key={u.clave} value={u.clave}>
+                          {u.rotulo} · {formatM2(u.venta)}
+                        </option>
+                      ))}
+                  </select>
+                )}
               </div>
             )}
-
             {plan.disponible && (
               <div style={fieldAncho}>
                 <span style={labelCampo}>
@@ -242,6 +295,11 @@ export default function InversorForm({
                 }}
                 style={conPlan ? soloLectura : ui.input}
               />
+              {!conPlan && !usdSolo && valorDeSusUnidades > 0 && Math.abs(comprometidoUsd - valorDeSusUnidades) >= 0.5 && (
+                <button type="button" onClick={() => setUsdSolo(true)} style={tomarSuma}>
+                  Tomar el valor de sus unidades · {formatUSD(valorDeSusUnidades)}
+                </button>
+              )}
               <span style={ayudaCampo}>
                 Los dos lados no se mezclan: aportar pesos no baja lo que se
                 debe en dólares.
@@ -355,35 +413,48 @@ const fieldAncho = {
 
 const soloLectura = { ...ui.input, background: "#f6f6f4", color: "#4A525D" };
 
-const listaDeUnidades = {
-  display: "flex",
-  flexWrap: "wrap" as const,
-  alignItems: "center",
-  gap: "8px",
+const tablaDeUnidades = {
+  display: "grid",
+  border: "1px solid #D9DDE3",
+  borderRadius: "8px",
+  overflow: "hidden",
 };
 
-const unidadElegida = {
-  display: "inline-flex",
+const filaDeUnidad = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) 90px 140px 160px 32px",
   alignItems: "center",
-  gap: "8px",
-  height: "44px",
-  boxSizing: "border-box" as const,
-  padding: "0 6px 0 14px",
-  borderRadius: "8px",
-  background: "#1C2026",
-  color: "#ffffff",
-  fontSize: "14px",
+  gap: "12px",
+  padding: "8px 8px 8px 14px",
+  borderTop: "1px solid #E3E6EA",
+  marginTop: "-1px",
 };
+
+const m2DeUnidad = { fontSize: "13px", color: "#5B6470", textAlign: "right" as const };
+
+const valorFijo = { fontSize: "14px", textAlign: "right" as const, paddingRight: "11px" };
 
 const sacarUnidad = {
-  width: "26px",
-  height: "26px",
+  width: "28px",
+  height: "28px",
   border: "none",
   borderRadius: "6px",
   background: "transparent",
-  color: "#ffffff",
+  color: "#5B6470",
   fontSize: "18px",
   lineHeight: 1,
+  cursor: "pointer",
+};
+
+const tomarSuma = {
+  justifySelf: "start",
+  background: "none",
+  border: "none",
+  padding: 0,
+  fontSize: "13px",
+  fontFamily: "inherit",
+  color: "#1D4ED8",
+  textDecoration: "underline",
   cursor: "pointer",
 };
 

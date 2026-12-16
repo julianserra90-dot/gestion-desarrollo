@@ -71,7 +71,9 @@ function traducirError(mensaje: string, nombre: string) {
  * desmarcaron dejan de serlo (pedido del usuario, 14/12/2026: elegir la
  * unidad desde la ficha). Como en la tabla de Unidades, una disponible que
  * gana dueño queda vendida; una vendida que lo pierde vuelve a disponible.
- * Devuelve el error, o null.
+ * Cada una suya guarda también cómo se vende —por m², pactada o al costo— y,
+ * pactada, por cuánto (pedido del usuario, 15/12/2026). Devuelve el error, o
+ * null.
  */
 async function vincularUnidades(formData: FormData, slug: string, inversorId: string) {
   // Sin la lista en el formulario no se toca nada: no es "ninguna".
@@ -84,12 +86,38 @@ async function vincularUnidades(formData: FormData, slug: string, inversorId: st
   for (const f of enElPlano) {
     const eraSuya = f.datos.compradorId === inversorId;
     const esSuya = marcadas.has(f.clave);
-    if (eraSuya === esSuya) continue;
     const rotulo = f.delPlano?.rotulo ?? f.datos.nombre;
-    if (esSuya && f.datos.compradorId) return `${rotulo} ya es de otra ficha.`;
+    if (esSuya && !eraSuya && f.datos.compradorId) return `${rotulo} ya es de otra ficha.`;
+
+    // Cómo se vende: lo que vino en el formulario, o lo que ya tenía.
+    let precio = { precioUsd: f.datos.precioUsd, alCosto: f.datos.alCosto ?? false };
+    const forma = formData.get(`forma:${f.clave}`);
+    if (esSuya && forma !== null) {
+      if (forma === "Al costo") precio = { precioUsd: null, alCosto: true };
+      else if (forma === "Pactado") {
+        const valor = Number(String(formData.get(`precio:${f.clave}`) ?? ""));
+        if (!Number.isFinite(valor) || valor <= 0) return `Poné el valor pactado de ${rotulo}.`;
+        precio = { precioUsd: valor, alCosto: false };
+      } else precio = { precioUsd: null, alCosto: false };
+    }
+    // Una que deja de ser suya ya no es al costo: eso era de esta compra.
+    if (!esSuya) precio = { ...precio, alCosto: false };
+
+    const mismoPrecio = precio.precioUsd === f.datos.precioUsd && precio.alCosto === (f.datos.alCosto ?? false);
+    if (eraSuya === esSuya && mismoPrecio) continue;
     const datos = esSuya
-      ? { ...f.datos, compradorId: inversorId, estado: f.datos.estado === "Disponible" ? ("Vendida" as const) : f.datos.estado }
-      : { ...f.datos, compradorId: null, estado: f.datos.estado === "Vendida" ? ("Disponible" as const) : f.datos.estado };
+      ? {
+          ...f.datos,
+          ...precio,
+          compradorId: inversorId,
+          estado: !eraSuya && f.datos.estado === "Disponible" ? ("Vendida" as const) : f.datos.estado,
+        }
+      : {
+          ...f.datos,
+          ...precio,
+          compradorId: null,
+          estado: f.datos.estado === "Vendida" ? ("Disponible" as const) : f.datos.estado,
+        };
     const r = await guardarUnidad(obra.id, datos);
     if (r.error) return `${rotulo}: ${r.error}`;
   }

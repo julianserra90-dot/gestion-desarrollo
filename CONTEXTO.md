@@ -5416,3 +5416,21 @@ La ficha de cada inversor o comprador suma una sección **Documentos**, entre "S
 - Quitar un documento borra la fila y el archivo de Drive, con confirmación. Si se borra la ficha entera, sus filas se van con ella (cascade), pero los archivos quedan en Drive.
 - Acciones: `subirDocumentoDelInversor` y `quitarDocumentoDelInversor`, en `app/obras/[obraId]/inversores/actions.ts`. Componente: `components/DocumentosDelInversor.tsx`.
 - **Nombre libre (15/12/2026, migración `20261216120000_documentos_con_nombre_libre.sql`):** `tipo` deja de ser una lista cerrada y pasa a ser el nombre del documento. El usuario lo pidió para cargar, por ejemplo, el documento de identidad. No hay renglones fijos: aparecen sólo los documentos cargados, pero las columnas (Documento, Archivos) se ven siempre, con un renglón de guiones si no hay nada. "Otro" desaparece. Al tocar un archivo se abre un **visor encima de la ficha**: un PDF en un iframe de `/archivos/<id>` o una imagen, con el tipo, el nombre, Descargar, anterior y siguiente («1 de 3», con las flechas del teclado) y la cruz o Esc para cerrar. Ya no navega a `/ver`. El botón **Cargar archivo**, junto al título, abre un renglón con una lista (`DOCUMENTOS_SUGERIDOS`, más los nombres ya usados en la ficha) y la opción "Otro nombre…", que muestra un campo para escribirlo. Después se elige el archivo. Cada nombre nuevo queda como un renglón más, con su propio Subir. Un nombre escrito con otras mayúsculas o espacios se suma al documento que ya existe.
+
+## Valor de cada unidad en la ficha: por m², pactado o al costo (15/12/2026)
+
+El usuario lo pidió así: "toma el valor según los m² pero los valores de las unidades pueden variar… podría estar la posibilidad que ese comprador adquiera una unidad al costo". Eligió un valor por unidad y, al costo, el costo estimado prorrateado.
+
+- **Formas** (`FORMAS_DE_PRECIO` en `lib/unidades-funcionales.ts`):
+  - Por m²: `precio_usd` null, m² de venta × valor de venta del m² de la obra.
+  - Pactado: `precio_usd` cargado.
+  - Al costo: columna nueva `unidades.al_costo` (migración `20261216130000_unidades_al_costo.sql`).
+  - El valor de una unidad sale siempre de `precioDeUnidad(datos, medida, valorM2, costoM2Venta)`, que usan la ficha, el resumen, Unidades, Ventas 3D y Beneficio.
+- **Al costo**: (terreno + m² de construcción × costo del m² de la obra) ÷ m² de venta de la obra, por los m² de venta de la unidad. Lo calcula `getCostoDelM2DeVenta(obra)` en `lib/beneficio-de-la-obra.ts`, con las mismas superficies y el mismo terreno que Beneficio (función `getSuperficiesYTerreno`). No se guarda: se mueve solo.
+- **Editar ficha**:
+  - Cada unidad elegida es un renglón con sus m², la forma y el valor (editable si es pactada).
+  - El comprometido en dólares sigue la suma de las unidades mientras no se escriba otro. Si difiere, aparece "Tomar el valor de sus unidades".
+  - Al guardar, `vincularUnidades` graba la forma y el valor en cada unidad (`forma:<clave>`, `precio:<clave>`). Una unidad que deja de ser del comprador pierde lo de al costo.
+- **Ficha**: "Sus unidades" muestra Forma y Valor.
+- **Unidades**: una al costo muestra su valor de costo con la marca "al costo"; escribirle un precio la pasa a pactada.
+- **Sin la migración**: `guardarUnidad` guarda igual lo que no es al costo, y para al costo avisa que falta correrla.

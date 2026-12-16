@@ -32,8 +32,8 @@ export type UnidadEn3D = {
   estado: EstadoDeUnidad;
   medida: MedidaDeUnidad;
   precio: number | null;
-  /** Si el precio es el de sus m² por el valor del m², no uno cargado. */
-  precioCalculado: boolean;
+  /** Cómo se define su precio: por sus m², pactado o al costo. */
+  forma: "Por m²" | "Pactado" | "Al costo";
   comprador: { id: string; nombre: string; aportadoUsd: number; restaUsd: number; sinCompromiso: boolean } | null;
 };
 
@@ -307,7 +307,7 @@ export default function Ventas3D({
               )}
               <Dato que="De venta" valor={formatM2(unidad.medida.venta)} fuerte />
               <Dato
-                que={unidad.precioCalculado ? "Precio · por m²" : "Precio"}
+                que={unidad.forma === "Pactado" ? "Precio" : `Precio · ${unidad.forma.toLowerCase()}`}
                 valor={unidad.precio === null ? "—" : formatUSD(unidad.precio)}
                 fuerte
               />

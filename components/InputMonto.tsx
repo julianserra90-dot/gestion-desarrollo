@@ -76,6 +76,7 @@ export default function InputMonto({
   readOnly,
   disabled,
   autoFocus,
+  ariaLabel,
 }: {
   /** Nombre del campo oculto que viaja al servidor. Sin nombre no viaja. */
   name?: string;
@@ -90,6 +91,8 @@ export default function InputMonto({
   readOnly?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** Para nombrar el campo cuando no tiene una etiqueta a la vista. */
+  ariaLabel?: string;
 }) {
   const [texto, setTexto] = useState(() => formatearMonto(value ?? defaultValue));
   const campo = useRef<HTMLInputElement>(null);
@@ -160,6 +163,7 @@ export default function InputMonto({
         readOnly={readOnly}
         disabled={disabled}
         autoFocus={autoFocus}
+        aria-label={ariaLabel}
       />
     </>
   );

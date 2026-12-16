@@ -4,10 +4,11 @@ import ObraSidebar from "@/components/ObraSidebar";
 import TablaDeUnidades from "@/components/TablaDeUnidades";
 import Ventas3D from "@/components/Ventas3D";
 import * as ui from "@/components/ui";
+import { getCostoDelM2DeVenta } from "@/lib/beneficio-de-la-obra";
 import { formatM2, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { getEdificioDeVenta, getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
-import { pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
+import { formaDePrecio, pisoCorto, precioDeUnidad } from "@/lib/unidades-funcionales";
 import { borrarUnidad, guardarUnidad, subirImagenDeUnidad } from "./actions";
 
 /**
@@ -31,11 +32,15 @@ export default async function UnidadesPage({
   const obra = await getObraPorSlug(obraId);
   if (!obra) return <AppShell>Obra no encontrada</AppShell>;
 
-  const { enElPlano, fueraDelPlano, compradores, pisos, plantas } = await getUnidadesDeLaObra(obra);
+  const [{ enElPlano, fueraDelPlano, compradores, pisos, plantas }, costoM2Venta] = await Promise.all([
+    getUnidadesDeLaObra(obra),
+    getCostoDelM2DeVenta(obra),
+  ]);
   const edificio = await getEdificioDeVenta(obra, plantas, pisos);
   const valorM2 = obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd);
 
-  const precioDe = (f: (typeof enElPlano)[number]) => f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2);
+  const precioDe = (f: (typeof enElPlano)[number]) =>
+    precioDeUnidad(f.datos, f.delPlano?.medida ?? null, valorM2, costoM2Venta);
   const vendidas = enElPlano.filter((f) => f.datos.estado === "Vendida");
   const aVender = enElPlano.filter((f) => f.datos.estado === "Disponible" || f.datos.estado === "Reservada");
   const suma = (lista: typeof enElPlano) => lista.reduce((t, f) => t + (precioDe(f) ?? 0), 0);
@@ -113,7 +118,7 @@ export default async function UnidadesPage({
                 estado: f.datos.estado,
                 medida: u.medida,
                 precio: precioDe(f),
-                precioCalculado: f.datos.precioUsd === null,
+                forma: formaDePrecio(f.datos),
                 comprador: comprador && {
                   id: comprador.id,
                   nombre: comprador.nombreCompleto,
@@ -131,6 +136,7 @@ export default async function UnidadesPage({
         obraId={obra.id}
         obraSlug={obra.slug}
         valorM2={valorM2}
+        costoM2Venta={costoM2Venta}
         filas={enElPlano.map((f) => ({ clave: f.clave, rotulo: f.delPlano!.rotulo, medida: f.delPlano!.medida, datos: f.datos }))}
         fuera={fueraDelPlano.map((f) => ({
           clave: f.clave,

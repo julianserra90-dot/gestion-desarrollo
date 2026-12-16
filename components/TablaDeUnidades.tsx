@@ -9,6 +9,7 @@ import { formatM2, formatUSD } from "@/lib/format";
 import {
   COLOR_DE_ESTADO,
   ESTADOS_DE_UNIDAD,
+  precioAlCosto,
   precioCalculado,
   TIPOS_DE_UNIDAD,
   type DatosDeUnidad,
@@ -45,6 +46,7 @@ export default function TablaDeUnidades({
   obraId,
   obraSlug,
   valorM2,
+  costoM2Venta,
   filas,
   fuera,
   compradores,
@@ -55,6 +57,8 @@ export default function TablaDeUnidades({
   obraId: string;
   obraSlug: string;
   valorM2: number | null;
+  /** Lo que cuesta cada m² de venta: el valor de las unidades al costo. */
+  costoM2Venta: number | null;
   filas: FilaDeLaTabla[];
   fuera: FilaDeLaTabla[];
   compradores: Comprador[];
@@ -123,7 +127,10 @@ export default function TablaDeUnidades({
       return resto;
     });
     const precioUsd = texto.trim() === "" ? null : Number(texto);
-    if (precioUsd !== datosDe(f).precioUsd) cambiar(f, { precioUsd });
+    const d = datosDe(f);
+    // Un precio escrito en una unidad al costo la pasa a pactada.
+    if (d.alCosto && precioUsd !== null) cambiar(f, { precioUsd, alCosto: false });
+    else if (precioUsd !== d.precioUsd) cambiar(f, { precioUsd });
   };
 
   const quitar = (f: FilaDeLaTabla) => {
@@ -139,7 +146,7 @@ export default function TablaDeUnidades({
 
   const renglon = (f: FilaDeLaTabla) => {
     const d = datosDe(f);
-    const calculado = precioCalculado(f.medida, valorM2);
+    const calculado = d.alCosto ? precioAlCosto(f.medida, costoM2Venta) : precioCalculado(f.medida, valorM2);
     const comprador = compradores.find((c) => c.id === d.compradorId) ?? null;
     return (
       <tr key={f.clave}>
@@ -197,6 +204,7 @@ export default function TablaDeUnidades({
             placeholder={calculado === null ? "—" : new Intl.NumberFormat("es-AR").format(calculado)}
             style={{ ...campo, width: "120px", textAlign: "right" }}
           />
+          {d.alCosto && <span style={alCostoMarca}>al costo</span>}
         </td>
         <td style={celdaCampo}>
           <span style={{ ...punto, background: COLOR_DE_ESTADO[d.estado] }} />
@@ -367,3 +375,11 @@ const botonBorrar = {
 };
 
 const textoError = { color: ui.ROJO, fontSize: "14px", margin: "0 0 12px" };
+
+const alCostoMarca = {
+  display: "block",
+  marginTop: "2px",
+  fontSize: "11px",
+  color: "#5B6470",
+  textAlign: "right" as const,
+};

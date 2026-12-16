@@ -1,11 +1,12 @@
 // SÓLO SERVIDOR.
+import { getCostoDelM2DeVenta } from "@/lib/beneficio-de-la-obra";
 import { getIndicesCac } from "@/lib/computo";
 import { getInversor, getPlanDePago } from "@/lib/inversores";
 import type { getObraPorSlug } from "@/lib/obras";
 import { cuentaCorriente, type CuentaCorriente } from "@/lib/plan-de-pago";
 import { createClient } from "@/lib/supabase/server";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
-import { pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
+import { pisoCorto, precioDeUnidad } from "@/lib/unidades-funcionales";
 
 type Obra = NonNullable<Awaited<ReturnType<typeof getObraPorSlug>>>;
 
@@ -39,10 +40,11 @@ export async function getResumenDeFicha(obra: Obra, inversorId: string) {
   if (!inversor) return null;
 
   const supabase = await createClient();
-  const [plan, indices, unidades, { data: aportes }] = await Promise.all([
+  const [plan, indices, unidades, costoM2Venta, { data: aportes }] = await Promise.all([
     getPlanDePago(inversor.id),
     getIndicesCac(),
     getUnidadesDeLaObra(obra),
+    getCostoDelM2DeVenta(obra),
     supabase
       .from("ingresos")
       .select("fecha, concepto, moneda, monto, monto_usd")
@@ -64,7 +66,7 @@ export async function getResumenDeFicha(obra: Obra, inversorId: string) {
         [pisoCorto(unidades.pisos.find((p) => p.numero === f.datos.piso) ?? null), f.datos.nombre].filter(Boolean).join(" "),
       tipo: f.datos.tipo,
       venta: f.delPlano?.medida.venta ?? null,
-      precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
+      precio: precioDeUnidad(f.datos, f.delPlano?.medida ?? null, valorM2, costoM2Venta),
       imagenDriveId: f.datos.imagenDriveId ?? null,
     })),
     cuenta: plan.tramos.length

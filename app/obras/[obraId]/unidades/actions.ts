@@ -32,20 +32,31 @@ export async function guardarUnidad(
     nombre,
     tipo: datos.tipo,
     estado: datos.estado,
-    precio_usd: datos.precioUsd,
+    // Al costo, el precio no se guarda: sale de la obra.
+    precio_usd: datos.alCosto ? null : datos.precioUsd,
+    al_costo: datos.alCosto ?? false,
     comprador_id: datos.compradorId,
     observaciones: datos.observaciones.trim() || null,
   };
 
   const supabase = await createClient();
-  const { data, error } = datos.id
-    ? await supabase.from("unidades").update(fila).eq("id", datos.id).select("id")
-    : await supabase.from("unidades").insert(fila).select("id");
+  const escribir = (valores: Partial<typeof fila>) =>
+    datos.id
+      ? supabase.from("unidades").update(valores).eq("id", datos.id).select("id")
+      : supabase.from("unidades").insert(valores as typeof fila).select("id");
+  let { data, error } = await escribir(fila);
+  // Sin la migración de las unidades al costo: si no es una, se guarda igual.
+  if (error?.message.includes("al_costo")) {
+    if (datos.alCosto) return { error: "Falta correr la migración de las unidades al costo (npx supabase db push)." };
+    const { al_costo: _sinUsar, ...sinAlCosto } = fila;
+    void _sinUsar;
+    ({ data, error } = await escribir(sinAlCosto));
+  }
   if (error?.message.includes("unidades_sin_repetir")) {
     return { error: "Esa unidad ya estaba cargada: recargá la página." };
   }
   if (error) return { error: error.message };
-  if (noTocoNada(data)) return { error: sinPermisoPara("cargar unidades") };
+  if (!data || noTocoNada(data)) return { error: sinPermisoPara("cargar unidades") };
 
   revalidatePath("/obras", "layout");
   return { id: data[0].id };

@@ -8,7 +8,7 @@ import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { medirSuperficiesDeLaObra } from "@/lib/superficies-de-plantas";
 import { getTotalesUsd } from "@/lib/totales-usd";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
-import { precioCalculado } from "@/lib/unidades-funcionales";
+import { precioDeUnidad } from "@/lib/unidades-funcionales";
 
 type Obra = NonNullable<Awaited<ReturnType<typeof getObraPorSlug>>>;
 
@@ -19,24 +19,17 @@ const positivo = (v: number | string | null | undefined) => {
 const redondo = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Todo lo que necesita Beneficio, junto (pedido del usuario, 14/12/2026: "es
- * fundamental que todo funcione como una unidad"). Cada número viene de su
- * pantalla: las superficies, del plano; el terreno, de Lote; la venta, de
- * Unidades y de las fichas de sus compradores; el costo real, de Gastos y del
- * avance. El plan, de lo cargado en la obra.
+ * Las superficies de la obra y lo que cuesta el terreno, como los usa la
+ * cuenta del plan. Las superficies: del plano si está todo el edificio
+ * marcado; si no, las cargadas a mano, y si tampoco hay, lo que haya del
+ * plano (avisando).
  */
-export async function getBeneficioDeLaObra(obra: Obra) {
-  const [lote, totales, rubros, unidades, medidas, cotizacion] = await Promise.all([
+async function getSuperficiesYTerreno(obra: Obra) {
+  const [lote, medidas] = await Promise.all([
     getLote(obra.id, obra.lote_valor_usd, obra.lote_superficie_m2, obra.lote_vendedor, obra.lote_detalle),
-    getTotalesUsd(obra.id),
-    getAvancePorRubro(obra.id),
-    getUnidadesDeLaObra(obra),
     medirSuperficiesDeLaObra(obra.id, porcentajesDeLaObra(obra)),
-    getCotizacionActual(),
   ]);
 
-  // Las superficies: del plano si está todo el edificio marcado; si no, las
-  // cargadas a mano, y si tampoco hay, lo que haya del plano (avisando).
   const planoCompleto = medidas.porPlanta.length > 0 && medidas.faltan.length === 0;
   const delPlano = medidas.porPlanta.length > 0;
   const supVenta = planoCompleto
@@ -55,6 +48,43 @@ export async function getBeneficioDeLaObra(obra: Obra) {
   // gastos de la operación: la escribanía también se paga.
   const costoTerrenoUsd = (lote.valorUsd ?? lote.pagadoCompraUsd) + lote.asociadosUsd;
 
+  // Lo que cuesta cada m² de venta: el terreno y la construcción estimada
+  // repartidos entre los m² que se venden. Con eso se valúa una unidad al
+  // costo (pedido del usuario, 15/12/2026).
+  const objetivo = positivo(obra.valor_m2_usd);
+  const costoM2VentaUsd =
+    supVenta && supConstruccion && objetivo ? (costoTerrenoUsd + objetivo * supConstruccion) / supVenta : null;
+
+  return { lote, medidas, supVenta, supConstruccion, origenSuperficies, costoTerrenoUsd, costoM2VentaUsd };
+}
+
+/** Lo que cuesta cada m² de venta de la obra, para las unidades al costo. Null si falta algún dato. */
+export async function getCostoDelM2DeVenta(obra: Obra) {
+  return (await getSuperficiesYTerreno(obra)).costoM2VentaUsd;
+}
+
+/**
+ * Todo lo que necesita Beneficio, junto (pedido del usuario, 14/12/2026: "es
+ * fundamental que todo funcione como una unidad"). Cada número viene de su
+ * pantalla: las superficies, del plano; el terreno, de Lote; la venta, de
+ * Unidades y de las fichas de sus compradores; el costo real, de Gastos y del
+ * avance. El plan, de lo cargado en la obra.
+ */
+export async function getBeneficioDeLaObra(obra: Obra) {
+  const [
+    { lote, medidas, supVenta, supConstruccion, origenSuperficies, costoTerrenoUsd, costoM2VentaUsd },
+    totales,
+    rubros,
+    unidades,
+    cotizacion,
+  ] = await Promise.all([
+    getSuperficiesYTerreno(obra),
+    getTotalesUsd(obra.id),
+    getAvancePorRubro(obra.id),
+    getUnidadesDeLaObra(obra),
+    getCotizacionActual(),
+  ]);
+
   const valorM2 = positivo(obra.valor_venta_m2_usd);
   const plan = calcularBeneficio({
     valorVentaM2Usd: valorM2,
@@ -71,7 +101,7 @@ export async function getBeneficioDeLaObra(obra: Obra) {
           unidades.enElPlano.map((f) => ({
             estado: f.datos.estado,
             compradorId: f.datos.compradorId,
-            precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
+            precio: precioDeUnidad(f.datos, f.delPlano?.medida ?? null, valorM2, costoM2VentaUsd),
           })),
           unidades.compradores.map((c) => ({
             id: c.id,

@@ -3,6 +3,7 @@ import InversorForm from "@/components/InversorForm";
 import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
+import { getCostoDelM2DeVenta } from "@/lib/beneficio-de-la-obra";
 import { getInversor, getPlanDePago } from "@/lib/inversores";
 import { getObraPorSlug } from "@/lib/obras";
 import { getUnidadesDeLaObra, unidadesParaElegir } from "@/lib/unidades-de-la-obra";
@@ -35,9 +36,12 @@ export default async function EditarInversorPage({
   }
 
   // Las unidades para elegir: las suyas y las libres.
-  const unidades = await getUnidadesDeLaObra(obra);
+  const [unidades, costoM2Venta, plan] = await Promise.all([
+    getUnidadesDeLaObra(obra),
+    getCostoDelM2DeVenta(obra),
+    getPlanDePago(inversor.id),
+  ]);
   const valorM2 = obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd);
-  const plan = await getPlanDePago(inversor.id);
 
   return (
     <AppShell
@@ -65,7 +69,7 @@ export default async function EditarInversorPage({
           observaciones: inversor.observaciones,
         }}
         aportado={{ ars: inversor.aportadoArs, usd: inversor.aportadoUsd }}
-        unidades={unidadesParaElegir(unidades, inversor.id, valorM2)}
+        unidades={unidadesParaElegir(unidades, inversor.id, valorM2, costoM2Venta)}
         plan={plan}
         textoBoton="Guardar cambios"
       />

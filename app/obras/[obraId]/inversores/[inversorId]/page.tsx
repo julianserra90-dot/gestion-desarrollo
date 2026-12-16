@@ -12,7 +12,8 @@ import { getObraPorSlug } from "@/lib/obras";
 import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
 import { getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
-import { COLOR_DE_ESTADO, pisoCorto, precioCalculado } from "@/lib/unidades-funcionales";
+import { getCostoDelM2DeVenta } from "@/lib/beneficio-de-la-obra";
+import { COLOR_DE_ESTADO, formaDePrecio, pisoCorto, precioDeUnidad } from "@/lib/unidades-funcionales";
 
 /**
  * La ficha de un inversor o comprador, para leer (pedido del usuario,
@@ -44,7 +45,7 @@ export default async function FichaDeInversorPage({
 
   // Las unidades que compró: la otra punta del vínculo con Unidades (pedido
   // del usuario, 13/12/2026: cada unidad vinculada con su comprador).
-  const unidades = await getUnidadesDeLaObra(obra);
+  const [unidades, costoM2Venta] = await Promise.all([getUnidadesDeLaObra(obra), getCostoDelM2DeVenta(obra)]);
   const valorM2 = obra.valor_venta_m2_usd === null ? null : Number(obra.valor_venta_m2_usd);
   const suyas = [...unidades.enElPlano, ...unidades.fueraDelPlano]
     .filter((f) => f.datos.compradorId === inversorId)
@@ -57,7 +58,8 @@ export default async function FichaDeInversorPage({
       tipo: f.datos.tipo,
       estado: f.datos.estado,
       venta: f.delPlano?.medida.venta ?? null,
-      precio: f.datos.precioUsd ?? precioCalculado(f.delPlano?.medida ?? null, valorM2),
+      precio: precioDeUnidad(f.datos, f.delPlano?.medida ?? null, valorM2, costoM2Venta),
+      forma: formaDePrecio(f.datos),
     }));
 
   const [plan, indices] = await Promise.all([getPlanDePago(inversor.id), getIndicesCac()]);
@@ -160,7 +162,8 @@ export default async function FichaDeInversorPage({
                   <th style={ui.th}>Unidad</th>
                   <th style={ui.th}>Tipo</th>
                   <th style={ui.thRight}>De venta</th>
-                  <th style={ui.thRight}>Precio</th>
+                  <th style={ui.th}>Forma</th>
+                  <th style={ui.thRight}>Valor</th>
                   <th style={ui.th}>Estado</th>
                 </tr>
               </thead>
@@ -181,6 +184,7 @@ export default async function FichaDeInversorPage({
                     </td>
                     <td style={ui.td}>{u.tipo}</td>
                     <td style={ui.tdRight}>{u.venta === null ? "—" : formatM2(u.venta)}</td>
+                    <td style={ui.td}>{u.forma}</td>
                     <td style={ui.tdRight}>{u.precio === null ? "—" : formatUSD(u.precio)}</td>
                     <td style={{ ...ui.td, color: COLOR_DE_ESTADO[u.estado], fontWeight: 600 }}>{u.estado}</td>
                   </tr>

@@ -2966,6 +2966,7 @@ export type Database = {
           imagen_mime: string | null
           piso: number | null
           precio_usd: number | null
+          al_costo: boolean
           tipo: string
         }
         Insert: {
@@ -2981,6 +2982,7 @@ export type Database = {
           imagen_mime?: string | null
           piso?: number | null
           precio_usd?: number | null
+          al_costo?: boolean
           tipo?: string
         }
         Update: {
@@ -2996,6 +2998,7 @@ export type Database = {
           imagen_mime?: string | null
           piso?: number | null
           precio_usd?: number | null
+          al_costo?: boolean
           tipo?: string
         }
         Relationships: [

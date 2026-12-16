@@ -9,7 +9,10 @@ import { conSusTipos } from "@/lib/tipos-de-muro";
 import {
   claveDe,
   ESTADOS_DE_UNIDAD,
+  formaDePrecio,
+  precioAlCosto,
   precioCalculado,
+  precioDeUnidad,
   TIPOS_DE_UNIDAD,
   tipoPorNombre,
   unidadesDelPlano,
@@ -45,7 +48,7 @@ export async function getUnidadesDeLaObra(obra: {
   venta_pct_descubierta?: number | null;
 }) {
   const supabase = await createClient();
-  const [plantas, pisos, compradores, { data: filas, error }, { data: imagenes }] = await Promise.all([
+  const [plantas, pisos, compradores, { data: filas, error }, { data: imagenes }, { data: alCosto }] = await Promise.all([
     getPlantas(obra.id),
     getPisos(obra.id),
     getInversores(obra.id),
@@ -55,8 +58,11 @@ export async function getUnidadesDeLaObra(obra: {
       .eq("obra_id", obra.id),
     // Aparte: sin la migración de la imagen, falla sólo esto y no las unidades.
     supabase.from("unidades").select("id, imagen_drive_id").eq("obra_id", obra.id).not("imagen_drive_id", "is", null),
+    // Lo mismo con las vendidas al costo.
+    supabase.from("unidades").select("id").eq("obra_id", obra.id).eq("al_costo", true),
   ]);
   const imagenDe = new Map((imagenes ?? []).map((i) => [i.id, i.imagen_drive_id]));
+  const vendidasAlCosto = new Set((alCosto ?? []).map((u) => u.id));
   if (error) console.error("getUnidadesDeLaObra:", error.message);
 
   const delPlano = unidadesDelPlano(
@@ -80,6 +86,7 @@ export async function getUnidadesDeLaObra(obra: {
         tipo: deLaLista<TipoDeUnidad>(TIPOS_DE_UNIDAD, f.tipo, "Departamento"),
         estado: deLaLista<EstadoDeUnidad>(ESTADOS_DE_UNIDAD, f.estado, "Disponible"),
         precioUsd: f.precio_usd === null ? null : Number(f.precio_usd),
+        alCosto: vendidasAlCosto.has(f.id),
         compradorId: f.comprador_id,
         observaciones: f.observaciones ?? "",
         imagenDriveId: imagenDe.get(f.id) ?? null,
@@ -127,7 +134,8 @@ export async function getUnidadesDeLaObra(obra: {
 export function unidadesParaElegir(
   unidades: Awaited<ReturnType<typeof getUnidadesDeLaObra>>,
   inversorId: string | null,
-  valorM2: number | null
+  valorM2: number | null,
+  costoM2Venta: number | null
 ): UnidadParaElegir[] {
   return unidades.enElPlano.flatMap((f) => {
     const u = f.delPlano;
@@ -140,7 +148,11 @@ export function unidadesParaElegir(
         clave: f.clave,
         rotulo: u.rotulo,
         venta: u.medida.venta,
-        precio: f.datos.precioUsd ?? precioCalculado(u.medida, valorM2),
+        precio: precioDeUnidad(f.datos, u.medida, valorM2, costoM2Venta),
+        forma: formaDePrecio(f.datos),
+        pactado: f.datos.precioUsd,
+        porM2: precioCalculado(u.medida, valorM2),
+        alCosto: precioAlCosto(u.medida, costoM2Venta),
         suya,
       },
     ];

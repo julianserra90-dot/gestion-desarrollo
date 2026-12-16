@@ -196,6 +196,8 @@ export type DatosDeUnidad = {
   estado: EstadoDeUnidad;
   /** Null: el que sale de sus m² de venta por el valor del m² de la obra. */
   precioUsd: number | null;
+  /** Vendida al costo: vale el costo estimado de la obra por sus m² de venta, y precioUsd no se usa. */
+  alCosto?: boolean;
   compradorId: string | null;
   observaciones: string;
   /** La imagen de la unidad en Drive, para el resumen del comprador. No la toca guardarUnidad. */
@@ -211,9 +213,43 @@ export type UnidadParaElegir = {
   rotulo: string;
   venta: number;
   precio: number | null;
+  /** Cómo se vende hoy, y lo que valdría de cada forma: para elegirla en la ficha. */
+  forma: FormaDePrecio;
+  pactado: number | null;
+  porM2: number | null;
+  alCosto: number | null;
   /** Ya es suya. */
   suya: boolean;
 };
+
+/**
+ * Cómo se define el valor de una unidad (pedido del usuario, 15/12/2026: "los
+ * valores de las unidades pueden variar"): por sus m² al valor de la obra,
+ * pactado a mano o al costo.
+ */
+export const FORMAS_DE_PRECIO = ["Por m²", "Pactado", "Al costo"] as const;
+export type FormaDePrecio = (typeof FORMAS_DE_PRECIO)[number];
+
+export function formaDePrecio(datos: Pick<DatosDeUnidad, "precioUsd" | "alCosto">): FormaDePrecio {
+  return datos.alCosto ? "Al costo" : datos.precioUsd !== null ? "Pactado" : "Por m²";
+}
+
+/** Al costo: sus m² de venta por lo que cuesta cada m² de venta de la obra. */
+export function precioAlCosto(medida: MedidaDeUnidad | null, costoM2VentaUsd: number | null): number | null {
+  if (!medida || !costoM2VentaUsd) return null;
+  return Math.round(medida.venta * costoM2VentaUsd);
+}
+
+/** El valor de una unidad, según cómo se vende. */
+export function precioDeUnidad(
+  datos: Pick<DatosDeUnidad, "precioUsd" | "alCosto">,
+  medida: MedidaDeUnidad | null,
+  valorM2Usd: number | null,
+  costoM2VentaUsd: number | null
+): number | null {
+  if (datos.alCosto) return precioAlCosto(medida, costoM2VentaUsd);
+  return datos.precioUsd ?? precioCalculado(medida, valorM2Usd);
+}
 
 /** El precio que sale solo: los m² de venta por el valor del m² de la obra. */
 export function precioCalculado(medida: MedidaDeUnidad | null, valorM2Usd: number | null): number | null {
