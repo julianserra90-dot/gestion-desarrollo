@@ -212,7 +212,7 @@ export default async function EditarGastoPage({
 }
 
 const avisoAnulado = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "16px 20px",
   marginBottom: "24px",
   display: "flex",
@@ -223,7 +223,7 @@ const avisoAnulado = {
 };
 
 const panelRiesgo = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "24px",
   marginTop: "32px",
 };
@@ -235,9 +235,9 @@ const acciones = {
 };
 
 const botonPeligro = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",

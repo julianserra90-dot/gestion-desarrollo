@@ -115,12 +115,12 @@ const filaEtiqueta = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const ayudaCampo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const casilla = {
@@ -128,7 +128,7 @@ const casilla = {
   alignItems: "center",
   gap: "6px",
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 

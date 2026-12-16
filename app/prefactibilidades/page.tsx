@@ -163,7 +163,7 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "32px",
 };
@@ -175,15 +175,15 @@ const acciones = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
 };
 
 const enlaceTerreno = {
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
   textDecoration: "none",
 };

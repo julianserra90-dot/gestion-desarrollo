@@ -140,7 +140,7 @@ const fieldAncho = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const textarea = {
@@ -157,7 +157,7 @@ const acciones = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

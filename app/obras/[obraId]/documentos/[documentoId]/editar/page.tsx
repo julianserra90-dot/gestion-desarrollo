@@ -178,7 +178,7 @@ const accionesArchivo = {
 };
 
 const verLink = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
 };
@@ -187,22 +187,22 @@ const botonQuitar = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
   cursor: "pointer",
 };
 
 const panelRiesgo = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "24px",
   marginTop: "32px",
 };
 
 const botonPeligro = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",

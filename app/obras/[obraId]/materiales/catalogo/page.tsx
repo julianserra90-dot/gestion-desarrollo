@@ -455,7 +455,7 @@ export default async function CatalogoMaterialesPage({
 /** Un material: una línea cerrada, su ficha abierta. */
 const material = {
   border: ui.BORDE,
-  borderRadius: "12px",
+  borderRadius: "8px",
   background: "#ffffff",
 };
 
@@ -470,7 +470,7 @@ const lineaResumen = {
 
 const nombreMaterial = { fontSize: "14px", fontWeight: 600 };
 
-const formasResumen = { fontSize: "13px", color: "#8a8a8a" };
+const formasResumen = { fontSize: "13px", color: "#5B6470" };
 
 const cuerpoMaterial = {
   display: "grid",
@@ -499,7 +499,7 @@ const tituloDeColumna = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#8a8a8a",
+  color: "#5B6470",
 };
 
 const valorFijo = { fontSize: "14px", padding: "0 13px" };
@@ -549,7 +549,7 @@ const campo = {
 
 const etiqueta = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const filas = {
@@ -580,8 +580,8 @@ const okBox = {
 };
 
 const avisoBox = {
-  border: "1px solid #e5e5e5",
-  color: "#555555",
+  border: "1px solid #E3E6EA",
+  color: "#4A525D",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

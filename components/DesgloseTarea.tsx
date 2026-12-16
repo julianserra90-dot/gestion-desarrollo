@@ -789,9 +789,9 @@ const botonTraer = {
 };
 
 const caja = {
-  background: "#fafafa",
-  border: "1px solid #eeeeee",
-  borderRadius: "12px",
+  background: "#F7F8F9",
+  border: "1px solid #E3E6EA",
+  borderRadius: "8px",
   padding: "18px 20px",
   margin: "4px 0 12px",
 };
@@ -827,7 +827,7 @@ const tabla = {
 };
 
 const celda = {
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   padding: "6px 8px",
   fontSize: "14px",
 };
@@ -842,12 +842,12 @@ const celdaNumero = {
   ...celda,
   textAlign: "right" as const,
   whiteSpace: "nowrap" as const,
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const celdaTotal = {
   ...celdaNumero,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -877,7 +877,7 @@ const inputBase = {
 const botonQuitar = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "18px",
   cursor: "pointer",
   padding: "0 6px",
@@ -922,7 +922,7 @@ const casillaModelo = {
   alignItems: "center",
   gap: "8px",
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 
@@ -936,7 +936,7 @@ const marcaCotizado = {
   display: "block",
   fontSize: "10px",
   fontWeight: 600,
-  color: "#888888",
+  color: "#5B6470",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
 };
@@ -956,7 +956,7 @@ const casillaCotizar = {
 
 const notaCotizacion = {
   fontSize: "12px",
-  color: "#888888",
+  color: "#5B6470",
 };
 
 const etiquetaPedido = {
@@ -976,11 +976,11 @@ const eleccion = {
 
 const opcion = {
   background: "#ffffff",
-  border: "1px solid #dddddd",
+  border: "1px solid #D9DDE3",
   borderRadius: "8px",
   padding: "4px 8px",
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
   cursor: "pointer",
   textAlign: "left" as const,
   whiteSpace: "nowrap" as const,
@@ -988,8 +988,8 @@ const opcion = {
 
 const opcionElegida = {
   ...opcion,
-  background: "#111111",
-  borderColor: "#111111",
+  background: "#1C2026",
+  borderColor: "#1C2026",
   color: "#ffffff",
   fontWeight: 600,
 };
@@ -1005,14 +1005,14 @@ const celdaMaterial = {
 
 const botonModo = {
   background: "none",
-  border: "1px solid #dddddd",
+  border: "1px solid #D9DDE3",
   borderRadius: "6px",
   width: "30px",
   height: "30px",
   flexShrink: 0,
   cursor: "pointer",
   fontSize: "14px",
-  color: "#777777",
+  color: "#5B6470",
   lineHeight: 1,
 };
 
@@ -1033,6 +1033,6 @@ const selectUnidadConsumo = {
 
 const notaDerivada = {
   fontSize: "12px",
-  color: "#888888",
+  color: "#5B6470",
   whiteSpace: "nowrap" as const,
 };

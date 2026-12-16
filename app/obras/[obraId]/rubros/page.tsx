@@ -117,7 +117,7 @@ export default async function RubrosPage({
 }
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -135,7 +135,7 @@ const avisoVacio = {
 // Recién creada la obra no es un error que no haya rubros: es el paso que
 // sigue. Por eso el aviso va en negro y no en rojo.
 const avisoNueva = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

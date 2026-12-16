@@ -305,10 +305,10 @@ export default function ObraForm({
 }
 
 const panel = {
-  border: "1px solid rgba(17, 17, 17, 0.06)",
-  borderRadius: "18px",
+  border: "1px solid rgba(28, 32, 38, 0.06)",
+  borderRadius: "8px",
   boxShadow:
-    "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)",
+    "0 1px 2px rgba(28, 32, 38, 0.04), 0 12px 28px -14px rgba(28, 32, 38, 0.16)",
   padding: "26px 28px",
 };
 
@@ -349,36 +349,36 @@ const fieldLarge = {
 
 const ayudaCampo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const label = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const input = {
   width: "100%",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   background: "#ffffff",
   padding: "12px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 // Lo que sale de las plantas se lee, no se escribe: gris, como lo apagado.
 const inputDePlantas = {
   ...input,
-  background: "#f5f5f5",
-  color: "#555555",
+  background: "#F3F4F6",
+  color: "#4A525D",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -392,20 +392,20 @@ const actions = {
 };
 
 const button = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   border: "none",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "14px 22px",
   fontSize: "14px",
   cursor: "pointer",
 };
 
 const secondaryButton = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   padding: "14px 22px",
   fontSize: "14px",
 };

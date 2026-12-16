@@ -79,7 +79,7 @@ export default async function NuevoPagoLotePage({
 }
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

@@ -253,7 +253,7 @@ export default async function CotizarDelComputoPage({
   );
 }
 
-const enlace = { color: "#111", textDecoration: "underline" } as const;
+const enlace = { color: "#1C2026", textDecoration: "underline" } as const;
 
 const tenue = { color: "#6b7280", fontSize: "13px" } as const;
 
@@ -261,7 +261,7 @@ const cajaError = {
   background: "#fee2e2",
   color: "#991b1b",
   padding: "12px 16px",
-  borderRadius: "12px",
+  borderRadius: "8px",
   marginBottom: "16px",
   fontSize: "14px",
 } as const;
@@ -281,7 +281,7 @@ const tarea = {
   gap: "16px",
   padding: "8px 12px",
   background: "#f9fafb",
-  borderRadius: "10px",
+  borderRadius: "6px",
   fontSize: "14px",
 } as const;
 
@@ -295,7 +295,7 @@ const aviso = {
   padding: "14px 16px",
   background: "#fffbeb",
   border: "1px solid #fde68a",
-  borderRadius: "12px",
+  borderRadius: "8px",
   fontSize: "14px",
 } as const;
 

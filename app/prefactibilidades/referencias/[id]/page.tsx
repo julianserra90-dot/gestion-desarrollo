@@ -212,7 +212,7 @@ const fieldLarge = {
 
 const label = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const casilla = {
@@ -220,7 +220,7 @@ const casilla = {
   alignItems: "center",
   gap: "8px",
   fontSize: "14px",
-  color: "#333333",
+  color: "#2E343C",
   cursor: "pointer",
   alignSelf: "end",
 };
@@ -241,7 +241,7 @@ const actions = {
 const zonaBorrar = {
   marginTop: "40px",
   paddingTop: "24px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   display: "flex",
   justifyContent: "flex-end",
 };
@@ -253,14 +253,14 @@ const botonBorrar = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  borderBottom: "1px solid #111111",
+  borderBottom: "1px solid #1C2026",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -269,7 +269,7 @@ const errorBox = {
 const okBox = {
   background: "#e7f5ec",
   color: ui.VERDE,
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "12px 14px",
   marginBottom: "20px",
   fontSize: "14px",

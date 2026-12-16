@@ -597,7 +597,7 @@ const dato = {
 
 const valor = {
   fontSize: "15px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const notaTarjeta = {
@@ -612,9 +612,9 @@ const notaFinal = {
 };
 
 const enlaceDoc = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  borderBottom: "1px solid #111111",
+  borderBottom: "1px solid #1C2026",
 };
 
 const parrafo = {
@@ -624,8 +624,8 @@ const parrafo = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -634,7 +634,7 @@ const errorBox = {
 const zonaBorrar = {
   marginTop: "40px",
   paddingTop: "24px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   display: "flex",
   justifyContent: "flex-end",
 };
@@ -650,7 +650,7 @@ const botonBorrar = {
 const avisoBox = {
   background: "#fdf0dd",
   color: "#8a5a12",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

@@ -233,8 +233,8 @@ const fila = {
 // Un fondo apenas gris alcanza para ver de un vistazo cuáles están elegidos.
 const filaMarcada = {
   ...fila,
-  background: "#fafafa",
-  border: "1px solid #eeeeee",
+  background: "#F7F8F9",
+  border: "1px solid #E3E6EA",
 };
 
 const celdaCheck = {
@@ -245,22 +245,22 @@ const celdaCheck = {
 
 const celdaUso = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   whiteSpace: "nowrap" as const,
 };
 
 const enlaceTareas = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   whiteSpace: "nowrap" as const,
   textDecoration: "none",
 };
 
 const enUso = {
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const contador = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "15px",
 };

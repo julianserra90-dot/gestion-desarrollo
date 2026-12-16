@@ -166,7 +166,7 @@ export default async function GremiosPage({
         </div>
         <div style={ui.statCard}>
           <p style={ui.label}>Resta pagar</p>
-          <p style={{ ...ui.statNumber, color: resta > 0 ? ROJO : "#111111" }}>
+          <p style={{ ...ui.statNumber, color: resta > 0 ? ROJO : "#1C2026" }}>
             {formatMoney(resta)}
           </p>
         </div>
@@ -219,7 +219,7 @@ export default async function GremiosPage({
                       style={{
                         ...celdaNumero,
                         fontWeight: 600,
-                        color: f.aprobado > 0 && restaFila > 0 ? ROJO : "#111111",
+                        color: f.aprobado > 0 && restaFila > 0 ? ROJO : "#1C2026",
                       }}
                     >
                       {f.aprobado > 0 ? formatMoney(restaFila) : <span style={guion}>—</span>}
@@ -366,7 +366,7 @@ async function Agenda({
         <p style={ui.note}>
           Esta obra todavía no tiene ninguno. Agregalo arriba, o sumá uno de
           otra obra desde{" "}
-          <Link href={`/obras/${obra.slug}/presupuestos/contratistas`} style={{ color: "#111111" }}>
+          <Link href={`/obras/${obra.slug}/presupuestos/contratistas`} style={{ color: "#1C2026" }}>
             Contratistas y proveedores
           </Link>
           .
@@ -424,7 +424,7 @@ const filtros = {
 
 const filtroItem = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   textDecoration: "none",
   padding: "6px 14px",
   // Borde en propiedades sueltas y no `border`: el activo cambia sólo el
@@ -432,19 +432,19 @@ const filtroItem = {
   // pasar de un filtro al otro.
   borderWidth: "1px",
   borderStyle: "solid",
-  borderColor: "#dcdcdc",
+  borderColor: "#D9DDE3",
   borderRadius: "999px",
 };
 
 const filtroActivo = {
   ...filtroItem,
   color: "#ffffff",
-  background: "#111111",
-  borderColor: "#111111",
+  background: "#1C2026",
+  borderColor: "#1C2026",
 };
 
 const avisoError = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -452,14 +452,14 @@ const avisoError = {
 
 const avisoOk = {
   ...avisoError,
-  borderColor: "#dcdcdc",
-  color: "#555555",
+  borderColor: "#D9DDE3",
+  color: "#4A525D",
 };
 
 const avisoGris = {
   ...avisoError,
-  borderColor: "#dcdcdc",
-  color: "#777777",
+  borderColor: "#D9DDE3",
+  color: "#5B6470",
 };
 
 const acordeonRubro = {
@@ -474,18 +474,18 @@ const tituloRubro = {
 
 const tituloSinRubro = {
   ...tituloRubro,
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const barraSolapas = {
   display: "flex",
   gap: "24px",
   margin: "0 0 24px",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const solapaItem = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
   fontSize: "14px",
   padding: "0 0 12px",
@@ -495,8 +495,8 @@ const solapaItem = {
 
 const solapaActiva = {
   ...solapaItem,
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
 };
 
 const celda = {
@@ -507,15 +507,15 @@ const celda = {
 const nombreConFicha = {
   color: "inherit",
   textDecoration: "underline",
-  textDecorationColor: "#cccccc",
+  textDecorationColor: "#C4CAD2",
   textUnderlineOffset: "3px",
 };
 
 const celdaRubro = {
   ...celda,
   fontWeight: 600,
-  color: "#111111",
-  borderTop: "1px solid #e5e5e5",
+  color: "#1C2026",
+  borderTop: "1px solid #E3E6EA",
 };
 
 const celdaRubroVacia = {
@@ -529,15 +529,15 @@ const celdaNumero = {
 };
 
 const guion = {
-  color: "#aaaaaa",
+  color: "#8B939E",
 };
 
 const celdaPie = {
   ...celda,
   fontWeight: 600,
-  color: "#111111",
+  color: "#1C2026",
   borderBottom: "none",
-  borderTop: "2px solid #111111",
+  borderTop: "2px solid #1C2026",
 };
 
 const celdaPieNumero = {

@@ -109,7 +109,7 @@ export default async function ProveedorDetalle({
                     <td style={{ ...ui.td, whiteSpace: "nowrap" }}>{formatDate(c.fecha)}</td>
                     <td style={ui.td}>{c.numero ?? "—"}</td>
                     <td style={ui.td}>{c.rubro}</td>
-                    <td style={{ ...ui.td, color: "#666666" }}>{c.tipo}</td>
+                    <td style={{ ...ui.td, color: "#5B6470" }}>{c.tipo}</td>
                     <td style={ui.td}>
                       <span style={{ ...chip, ...colorDeEstado(c.estado) }}>{c.estado}</span>
                     </td>
@@ -180,12 +180,12 @@ export default async function ProveedorDetalle({
 function colorDeEstado(estado: string) {
   if (estado === "Aprobado") return { color: ui.VERDE, borderColor: ui.VERDE };
   if (estado === "Rechazado") return { color: ui.ROJO, borderColor: ui.ROJO };
-  return { color: "#666666", borderColor: "#cccccc" };
+  return { color: "#5B6470", borderColor: "#C4CAD2" };
 }
 
 const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 
-const enlace = { color: "#111111", fontSize: "14px", textDecoration: "underline", textUnderlineOffset: "3px" };
+const enlace = { color: "#1C2026", fontSize: "14px", textDecoration: "underline", textUnderlineOffset: "3px" };
 
 const chip = {
   display: "inline-block",

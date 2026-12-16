@@ -95,33 +95,33 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "32px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
 };
 
 const okBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
 };
 
 const avisoBox = {
-  border: "1px solid #dcdcdc",
-  background: "#fafafa",
+  border: "1px solid #D9DDE3",
+  background: "#F7F8F9",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
   lineHeight: 1.5,
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const form = {
@@ -137,7 +137,7 @@ const field = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const soloLectura = {

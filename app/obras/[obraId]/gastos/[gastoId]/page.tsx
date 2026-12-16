@@ -455,7 +455,7 @@ const dato = {
 
 const valor = {
   fontSize: "15px",
-  color: "#111111",
+  color: "#1C2026",
   lineHeight: 1.5,
 };
 
@@ -467,18 +467,18 @@ const cabeceraAcopio = {
 };
 
 const enlaceFactura = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
 const tdTotal = {
   ...ui.td,
   fontWeight: 600,
-  borderTop: "1px solid #111111",
+  borderTop: "1px solid #1C2026",
 };
 
 const tdTotalRight = {
   ...ui.tdRight,
   fontWeight: 600,
-  borderTop: "1px solid #111111",
+  borderTop: "1px solid #1C2026",
 };

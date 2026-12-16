@@ -158,7 +158,7 @@ export default function CargarAvancePorTarea({
                         </div>
                       )}
                     </td>
-                    <td style={{ ...ui.tdRight, color: nuevoHecho > t.hecho ? "#111111" : "#9a9a9a" }}>
+                    <td style={{ ...ui.tdRight, color: nuevoHecho > t.hecho ? "#1C2026" : "#8B939E" }}>
                       {porciento(parte(nuevoHecho, t.cantidad))}
                     </td>
                   </tr>
@@ -197,7 +197,7 @@ export default function CargarAvancePorTarea({
                             style={{
                               ...celdaDePiso,
                               textAlign: "right",
-                              color: nuevoPiso > hechoPiso ? "#111111" : "#9a9a9a",
+                              color: nuevoPiso > hechoPiso ? "#1C2026" : "#8B939E",
                             }}
                           >
                             {porciento(parte(nuevoPiso, p.cantidad))}
@@ -274,7 +274,7 @@ const celdaDePiso = {
   ...ui.td,
   padding: "8px 12px",
   fontSize: "13px",
-  background: "#fafafa",
+  background: "#F7F8F9",
 };
 
 /** El botón al 3D: negro con letra blanca, como el de la planta. */
@@ -284,7 +284,7 @@ const boton3d = {
   justifyContent: "center",
   width: "34px",
   height: "26px",
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   borderRadius: "7px",
   fontSize: "11px",
@@ -307,7 +307,7 @@ const campoCantidad = {
   textAlign: "right" as const,
 };
 
-const unidad = { width: "24px", fontSize: "12px", color: "#777777", textAlign: "left" as const };
+const unidad = { width: "24px", fontSize: "12px", color: "#5B6470", textAlign: "left" as const };
 
 const pie = {
   display: "flex",
@@ -321,7 +321,7 @@ const campo = { display: "grid", gap: "6px" };
 
 // La fila de los rótulos: del alto del selector de fechas, con el texto al
 // medio, así los campos de abajo quedan alineados.
-const rotulo = { fontSize: "12px", color: "#777777", height: "26px", display: "flex", alignItems: "center" };
+const rotulo = { fontSize: "12px", color: "#5B6470", height: "26px", display: "flex", alignItems: "center" };
 
 const total = { display: "grid", gap: "6px", textAlign: "right" as const, minWidth: "110px" };
 

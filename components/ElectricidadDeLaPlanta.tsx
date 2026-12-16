@@ -434,7 +434,7 @@ export function IconoDeSimbolo({
 }) {
   return (
     <svg width={tamano} height={tamano} viewBox="-14 -14 28 28" aria-hidden style={{ flex: "none" }}>
-      {en === "muro" && <path d="M-14 8L14 8" stroke="#bbbbbb" strokeWidth={3} />}
+      {en === "muro" && <path d="M-14 8L14 8" stroke="#AEB5BF" strokeWidth={3} />}
       <g transform={en === "muro" ? "translate(0 7) scale(1 -1)" : "scale(1 -1)"}>
         <Trazos simbolo={simbolo} en={en} caja="rectangular" color={color} />
       </g>
@@ -1430,7 +1430,7 @@ export function MedidasDeElectricidad({
       </p>
       {piezas.size > 0 && (
         <>
-          <span style={{ ...detalle, marginTop: 4, fontWeight: 600, color: "#555555" }}>Lo que llevan las cajas</span>
+          <span style={{ ...detalle, marginTop: 4, fontWeight: 600, color: "#4A525D" }}>Lo que llevan las cajas</span>
           {Array.from(piezas, ([nombre, n]) => (
             <div key={nombre} style={{ ...renglon, gridTemplateColumns: "minmax(0, 1fr) auto" }}>
               <span>{nombre}</span>
@@ -1447,7 +1447,7 @@ export function MedidasDeElectricidad({
   );
 }
 
-const nota = { margin: 0, fontSize: 12, color: "#777777", lineHeight: 1.45 };
+const nota = { margin: 0, fontSize: 12, color: "#5B6470", lineHeight: 1.45 };
 const enlace = {
   border: "none",
   background: "none",
@@ -1459,12 +1459,12 @@ const enlace = {
 };
 const alturas = { display: "flex", flexWrap: "wrap" as const, gap: 4 };
 const alturaBoton = {
-  border: "1px solid #dddddd",
+  border: "1px solid #D9DDE3",
   background: "#ffffff",
   borderRadius: 999,
   padding: "2px 8px",
   fontSize: 11,
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 const alturaElegida = { ...alturaBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
@@ -1482,17 +1482,17 @@ const simboloBoton = {
   alignItems: "center",
   gap: 2,
   padding: "4px 2px",
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   borderRadius: 6,
   background: "#ffffff",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 const simboloElegido = { ...simboloBoton, border: `1px solid ${ELECTRICIDAD}`, background: "#fff1ec", color: "#9a2a10" };
-const detalle = { display: "block", fontSize: 11, color: "#888888" };
+const detalle = { display: "block", fontSize: 11, color: "#5B6470" };
 /** Arriba del armado: cómo va la caja a la izquierda, el color a la derecha. */
 const filaDeArmado = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 };
-const segmentos = { display: "inline-flex", border: "1px solid #dddddd", borderRadius: 999, overflow: "hidden" };
+const segmentos = { display: "inline-flex", border: "1px solid #D9DDE3", borderRadius: 999, overflow: "hidden" };
 const segmento = {
   display: "inline-flex",
   alignItems: "center",
@@ -1501,7 +1501,7 @@ const segmento = {
   background: "#ffffff",
   padding: "3px 9px",
   fontSize: 11,
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 const segmentoElegido = { ...segmento, background: "#fff1ec", color: "#9a2a10", fontWeight: 600 };
@@ -1515,17 +1515,17 @@ const piezaParaSumar = {
   justifyContent: "space-between",
   alignItems: "center",
   gap: 6,
-  border: "1px solid #dddddd",
+  border: "1px solid #D9DDE3",
   background: "#ffffff",
   borderRadius: 6,
   padding: "4px 8px",
   fontSize: 11,
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
   textAlign: "left" as const,
 };
 /** Cuántos módulos ocupa la pieza, al costado de su nombre. */
-const cuantosModulos = { fontSize: 10, color: "#aaaaaa", fontVariantNumeric: "tabular-nums" as const };
+const cuantosModulos = { fontSize: 10, color: "#8B939E", fontVariantNumeric: "tabular-nums" as const };
 const campoDeCota = {
   width: "100%",
   height: "100%",
@@ -1536,7 +1536,7 @@ const campoDeCota = {
   fontSize: 12,
   textAlign: "center" as const,
   background: "#ffffff",
-  color: "#111111",
+  color: "#1C2026",
   outline: "none",
 };
 const cuanto = { fontVariantNumeric: "tabular-nums" as const, whiteSpace: "nowrap" as const };

@@ -408,7 +408,7 @@ const encabezado = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const renglon = {
@@ -426,7 +426,7 @@ const conUnidad = {
 
 const unidad = {
   fontSize: "13px",
-  color: "#777777",
+  color: "#5B6470",
   whiteSpace: "nowrap" as const,
 };
 
@@ -439,10 +439,10 @@ const subtotalTexto = {
 const pie = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "12px",
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const acciones = {
@@ -467,7 +467,7 @@ const botonIcono = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const botonTacho = {
@@ -481,7 +481,7 @@ const botonEnlace = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "13px",
   cursor: "pointer",
@@ -489,8 +489,8 @@ const botonEnlace = {
 };
 
 const panelAlta = {
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   padding: "16px",
   display: "grid",
   gap: "12px",
@@ -510,7 +510,7 @@ const campoAlta = {
 
 const etiquetaAlta = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const accionesAlta = {
@@ -521,7 +521,7 @@ const accionesAlta = {
 
 const notaAlta = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const errorAlta = {

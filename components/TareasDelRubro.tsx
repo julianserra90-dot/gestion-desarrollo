@@ -273,7 +273,7 @@ export default function TareasDelRubro({
             aria-expanded={abiertas.has(t.id)}
             aria-label={`Subtareas de ${t.nombre}`}
             title="Subtareas"
-            style={{ ...lugarDeFlecha, ...flecha, color: hijas > 0 ? "#111111" : "#bbbbbb" }}
+            style={{ ...lugarDeFlecha, ...flecha, color: hijas > 0 ? "#1C2026" : "#AEB5BF" }}
           >
             {abiertas.has(t.id) ? "▾" : "▸"}
           </button>
@@ -573,12 +573,12 @@ const fila = {
   padding: "8px 8px",
   borderRadius: "8px",
   fontSize: "14px",
-  borderBottom: "1px solid #f4f4f4",
+  borderBottom: "1px solid #F3F4F6",
 };
 
 const filaEnObra = {
   ...fila,
-  background: "#fafafa",
+  background: "#F7F8F9",
 };
 
 const nombreTarea = {
@@ -591,7 +591,7 @@ const nombreTarea = {
 
 const marcaObra = {
   fontSize: "11px",
-  color: "#888888",
+  color: "#5B6470",
 };
 
 /** Lo de la izquierda de cada fila: la flecha de la madre, el ↳ de la hija. */
@@ -599,7 +599,7 @@ const lugarDeFlecha = {
   width: "18px",
   flex: "0 0 18px",
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "12px",
 };
 
@@ -658,7 +658,7 @@ const lugarDeOrden = { flex: "0 0 40px", display: "flex", justifyContent: "cente
 const flechaDeOrden = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "10px",
   lineHeight: 1,
   cursor: "pointer",
@@ -670,7 +670,7 @@ const flechaDeOrden = {
 const agregarSubtarea = { padding: "6px 8px 10px 64px" };
 
 const unidad = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "12px",
   width: "40px",
   textAlign: "right" as const,
@@ -694,7 +694,7 @@ const botonSinComposicion = {
 const botonLapiz = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "14px",
   cursor: "pointer",
   padding: "0 4px",
@@ -703,7 +703,7 @@ const botonLapiz = {
 const subrubro = {
   fontSize: "10px",
   fontWeight: 600,
-  color: "#888888",
+  color: "#5B6470",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   margin: "16px 0 4px 8px",
@@ -716,9 +716,9 @@ const filaEdicion = {
   gap: "8px",
   padding: "8px",
   margin: "2px 0",
-  background: "#fafafa",
-  border: "1px solid #eeeeee",
-  borderRadius: "10px",
+  background: "#F7F8F9",
+  border: "1px solid #E3E6EA",
+  borderRadius: "6px",
 };
 
 const formNueva = {
@@ -745,7 +745,7 @@ const enlace = {
   background: "none",
   border: "none",
   padding: "0 6px",
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "12px",
   cursor: "pointer",
@@ -759,7 +759,7 @@ const enlaceBorrar = {
 const textoAviso = {
   color: "#8a5a00",
   background: "#fff4d6",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "10px 14px",
   fontSize: "13px",
   margin: "0 0 16px",

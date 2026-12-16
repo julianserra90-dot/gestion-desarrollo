@@ -176,7 +176,7 @@ export default function CronogramaDePago({
 /** Pagada en verde; a medias o vencida, en rojo si ya venció; a vencer, gris. */
 function EstadoDeLaCuota({ estado, vencio }: { estado: EstadoDeCuota; vencio: boolean }) {
   const color =
-    estado === "Pagada" ? ui.VERDE : estado === "Vencida" || (estado === "Parcial" && vencio) ? ui.ROJO : "#999999";
+    estado === "Pagada" ? ui.VERDE : estado === "Vencida" || (estado === "Parcial" && vencio) ? ui.ROJO : "#8B939E";
   return <span style={{ ...chip, color, borderColor: color }}>{estado}</span>;
 }
 
@@ -187,7 +187,7 @@ function Rueda({ hechas, de }: { hechas: number; de: number }) {
   const parte = de > 0 ? hechas / de : 0;
   return (
     <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx={32} cy={32} r={r} fill="none" stroke="#eeeeee" strokeWidth={8} />
+      <circle cx={32} cy={32} r={r} fill="none" stroke="#E3E6EA" strokeWidth={8} />
       <circle
         cx={32}
         cy={32}
@@ -203,15 +203,15 @@ function Rueda({ hechas, de }: { hechas: number; de: number }) {
 }
 
 
-const apagado = { color: "#888888", fontSize: "13px" };
+const apagado = { color: "#5B6470", fontSize: "13px" };
 
 const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 
 const tabla = { ...ui.table, width: "100%", tableLayout: "fixed" as const };
 
-const verMas = { cursor: "pointer", fontSize: "14px", color: "#555555", padding: "10px 0" };
+const verMas = { cursor: "pointer", fontSize: "14px", color: "#4A525D", padding: "10px 0" };
 
-const sinDato = { color: "#bbbbbb" };
+const sinDato = { color: "#AEB5BF" };
 
 const chip = {
   display: "inline-block",

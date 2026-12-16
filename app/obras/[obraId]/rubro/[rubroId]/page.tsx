@@ -238,7 +238,7 @@ const tituloBloque = {
 };
 
 const sinDato = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "14px",
 };
 
@@ -260,10 +260,10 @@ const datoLabel = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };

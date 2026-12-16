@@ -105,7 +105,7 @@ export default function TablaIngresosConvertidos({
 const tagMoneda = {
   display: "block",
   fontSize: "11px",
-  color: "#999999",
+  color: "#8B939E",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   marginTop: "2px",
@@ -114,6 +114,6 @@ const tagMoneda = {
 const celdaVacia = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   padding: "24px 12px",
 };

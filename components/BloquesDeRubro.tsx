@@ -104,7 +104,7 @@ const selector = {
   ...ui.input,
   width: "210px",
   padding: "7px 10px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 
@@ -112,7 +112,7 @@ const quitar = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "13px",
   textDecoration: "underline",
   cursor: "pointer",

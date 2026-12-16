@@ -104,7 +104,7 @@ const popover = {
   left: "8px",
   zIndex: 20,
   background: "#ffffff",
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   padding: "10px 12px",
   minWidth: "210px",
   maxHeight: "300px",
@@ -122,18 +122,18 @@ const accionesPopover = {
   gap: "8px",
   paddingBottom: "8px",
   marginBottom: "4px",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const separadorPopover = {
-  color: "#cccccc",
+  color: "#C4CAD2",
 };
 
 const enlacePopover = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "13px",
   cursor: "pointer",
@@ -145,7 +145,7 @@ const opcionFiltro = {
   gap: "8px",
   padding: "5px 0",
   fontSize: "13px",
-  color: "#333333",
+  color: "#2E343C",
   cursor: "pointer",
   whiteSpace: "nowrap" as const,
 };

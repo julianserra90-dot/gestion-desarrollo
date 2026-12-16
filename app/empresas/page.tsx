@@ -169,13 +169,13 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "32px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -197,7 +197,7 @@ const lista = {
 const fila = {
   display: "grid",
   gap: "10px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "16px",
 };
 
@@ -211,7 +211,7 @@ const infoUso = {
   display: "flex",
   flexWrap: "wrap" as const,
   gap: "16px",
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
 };
 

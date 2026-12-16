@@ -71,7 +71,7 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "32px",
 };
@@ -80,7 +80,7 @@ const eyebrow = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -92,15 +92,15 @@ const title = {
 };
 
 const subtitle = {
-  color: "#666666",
+  color: "#5B6470",
   margin: 0,
 };
 
 const panel = {
-  border: "1px solid rgba(17, 17, 17, 0.06)",
-  borderRadius: "18px",
+  border: "1px solid rgba(28, 32, 38, 0.06)",
+  borderRadius: "8px",
   boxShadow:
-    "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)",
+    "0 1px 2px rgba(28, 32, 38, 0.04), 0 12px 28px -14px rgba(28, 32, 38, 0.16)",
   padding: "26px 28px",
   marginTop: "32px",
 };
@@ -113,7 +113,7 @@ const sectionTitle = {
 };
 
 const text = {
-  color: "#666666",
+  color: "#5B6470",
   fontSize: "14px",
   margin: "0 0 16px",
 };
@@ -127,20 +127,20 @@ const inlineForm = {
 const input = {
   flex: 1,
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   background: "#ffffff",
   padding: "12px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const secondaryButton = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  color: "#1C2026",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",

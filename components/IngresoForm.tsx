@@ -495,7 +495,7 @@ export default function IngresoForm({
                   <strong>{esUsd ? formatUSD(s.monto) : formatMoney(s.monto)}</strong>
                 </div>
               ))}
-              <p style={{ margin: "10px 0 0", color: "#666666" }}>
+              <p style={{ margin: "10px 0 0", color: "#5B6470" }}>
                 Se carga un ingreso por empresa y cada uno suma a lo que ya puso.
               </p>
             </div>
@@ -563,7 +563,7 @@ const fieldAncho = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const gridSocias = {
@@ -577,7 +577,7 @@ const casilla = {
   alignItems: "center",
   gap: "8px",
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 
@@ -589,7 +589,7 @@ const filaSocia = {
 
 const ayudaCampo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const textarea = {
@@ -606,7 +606,7 @@ const acciones = {
 };
 
 const resumen = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "24px",
   position: "sticky" as const,
   top: "24px",
@@ -622,14 +622,14 @@ const filaDesglose = {
   display: "flex",
   justifyContent: "space-between",
   fontSize: "14px",
-  color: "#666666",
+  color: "#5B6470",
   paddingTop: "8px",
 };
 
 const filaTotal = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "14px",
   marginTop: "10px",
 };
@@ -638,14 +638,14 @@ const comprobanteActual = {
   display: "flex",
   alignItems: "center",
   gap: "12px",
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   padding: "10px 12px",
   fontSize: "14px",
   flexWrap: "wrap" as const,
 };
 
 const enlaceChico = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "14px",
 };
 
@@ -654,12 +654,12 @@ const quitarLabel = {
   alignItems: "center",
   gap: "6px",
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 
 const caja = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "16px",
   marginTop: "20px",
 };
@@ -668,22 +668,22 @@ const tituloCaja = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
-  color: "#555555",
+  color: "#4A525D",
   margin: "0 0 10px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
 };
 
 const avisoPrevisto = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
   lineHeight: 1.6,
 };

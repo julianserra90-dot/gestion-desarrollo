@@ -353,7 +353,7 @@ const fieldAncho = {
   gridColumn: "1 / -1",
 };
 
-const soloLectura = { ...ui.input, background: "#f6f6f4", color: "#555555" };
+const soloLectura = { ...ui.input, background: "#f6f6f4", color: "#4A525D" };
 
 const listaDeUnidades = {
   display: "flex",
@@ -370,7 +370,7 @@ const unidadElegida = {
   boxSizing: "border-box" as const,
   padding: "0 6px 0 14px",
   borderRadius: "8px",
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   fontSize: "14px",
 };
@@ -389,16 +389,16 @@ const sacarUnidad = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const ayudaCampo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const opcional = {
-  color: "#aaaaaa",
+  color: "#8B939E",
 };
 
 const textarea = {
@@ -415,7 +415,7 @@ const acciones = {
 };
 
 const resumen = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "24px",
   position: "sticky" as const,
   top: "24px",
@@ -431,20 +431,20 @@ const filaDesglose = {
   display: "flex",
   justifyContent: "space-between",
   fontSize: "14px",
-  color: "#666666",
+  color: "#5B6470",
   paddingTop: "8px",
 };
 
 const filaTotal = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "14px",
   marginTop: "10px",
 };
 
 const caja = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "16px",
   marginTop: "20px",
 };
@@ -453,12 +453,12 @@ const tituloCaja = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
-  color: "#555555",
+  color: "#4A525D",
   margin: "0 0 10px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

@@ -276,7 +276,7 @@ export default async function MaterialesPage({
                           {fila.costo > 0 ? (
                             formatMoney(fila.costo)
                           ) : (
-                            <span style={{ color: "#bbbbbb" }}>—</span>
+                            <span style={{ color: "#AEB5BF" }}>—</span>
                           )}
                         </td>
                       </tr>
@@ -381,7 +381,7 @@ const tituloRubro = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
@@ -393,14 +393,14 @@ const acopioFila = {
   flexWrap: "wrap" as const,
   marginTop: "12px",
   padding: "10px 14px",
-  border: "1px solid #eeeeee",
-  borderRadius: "10px",
+  border: "1px solid #E3E6EA",
+  borderRadius: "6px",
   fontSize: "14px",
 };
 
 const acopioNumeros = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const tagAcopio = {
@@ -415,17 +415,17 @@ const tagAcopio = {
 // Las compras van más chicas y en gris, debajo de su material: son el
 // desglose del renglón de arriba, no renglones de la misma jerarquía.
 const filaCompra = {
-  background: "#fafafa",
+  background: "#F7F8F9",
 };
 
 const celdaCompra = {
   padding: "6px 14px 6px 28px",
   fontSize: "13px",
-  color: "#777777",
-  borderBottom: "1px solid #f0f0f0",
+  color: "#5B6470",
+  borderBottom: "1px solid #EDEFF2",
 };
 
 const enlaceCompra = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "underline",
 };

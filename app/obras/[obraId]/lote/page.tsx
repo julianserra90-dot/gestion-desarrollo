@@ -313,7 +313,7 @@ const accionesEncabezado = {
 const cardEnlace = {
   ...ui.statCard,
   display: "block",
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
 };
 
@@ -327,8 +327,8 @@ const filaResumen = {
   justifyContent: "space-between",
   gap: "16px",
   padding: "10px 0",
-  color: "#444444",
-  borderTop: "1px solid #eeeeee",
+  color: "#3C434D",
+  borderTop: "1px solid #E3E6EA",
 };
 
 const thDer = {
@@ -350,7 +350,7 @@ function estiloSaldo(saldo: number) {
 
 const liquidacionBox = {
   background: "#f7f7f8",
-  borderRadius: "14px",
+  borderRadius: "8px",
   padding: "20px 22px",
   marginTop: "24px",
 };
@@ -360,19 +360,19 @@ const liquidacionTitulo = {
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
   fontWeight: 600,
-  color: "#8a8a8a",
+  color: "#5B6470",
   margin: "0 0 12px",
 };
 
 const enlaceEditar = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

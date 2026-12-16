@@ -215,7 +215,7 @@ const hoja = {
   margin: "0 auto",
   padding: "28px 24px 48px",
   background: "#ffffff",
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "12px",
 };
 
@@ -231,7 +231,7 @@ const encabezado = {
   justifyContent: "space-between",
   alignItems: "flex-end",
   gap: "16px",
-  borderBottom: "2px solid #111111",
+  borderBottom: "2px solid #1C2026",
   paddingBottom: "12px",
   marginBottom: "20px",
 };
@@ -240,13 +240,13 @@ const sobretitulo = {
   fontSize: "11px",
   letterSpacing: "0.12em",
   textTransform: "uppercase" as const,
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
 const titulo = { fontSize: "24px", fontWeight: 700, margin: "4px 0 2px" };
 
-const datos = { fontSize: "13px", color: "#555555", margin: 0 };
+const datos = { fontSize: "13px", color: "#4A525D", margin: 0 };
 
 const seccion = { marginBottom: "22px" };
 
@@ -255,10 +255,10 @@ const tituloDeRubro = {
   fontWeight: 700,
   margin: "0 0 6px",
   paddingBottom: "4px",
-  borderBottom: "1px solid #dddddd",
+  borderBottom: "1px solid #D9DDE3",
 };
 
-const numero = { color: "#777777", marginRight: "4px" };
+const numero = { color: "#5B6470", marginRight: "4px" };
 
 /**
  * Los anchos de las columnas, los mismos en todas las tablas de la hoja: los
@@ -278,9 +278,9 @@ const th = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.04em",
-  color: "#666666",
+  color: "#5B6470",
   padding: RELLENO,
-  borderBottom: "1px solid #cccccc",
+  borderBottom: "1px solid #C4CAD2",
   textAlign: "center" as const,
   whiteSpace: "nowrap" as const,
 };
@@ -289,16 +289,16 @@ const thTexto = { ...th, textAlign: "left" as const };
 
 const thNum = { ...th, textAlign: "right" as const };
 
-const td = { padding: RELLENO, borderBottom: "1px solid #eeeeee", verticalAlign: "top" as const };
+const td = { padding: RELLENO, borderBottom: "1px solid #E3E6EA", verticalAlign: "top" as const };
 
-const tdCentro = { ...td, textAlign: "center" as const, color: "#555555" };
+const tdCentro = { ...td, textAlign: "center" as const, color: "#4A525D" };
 
 const tdNum = { ...td, textAlign: "right" as const, whiteSpace: "nowrap" as const };
 
 const subtotal = {
   padding: RELLENO,
   fontWeight: 700,
-  borderTop: "1px solid #999999",
+  borderTop: "1px solid #8B939E",
   background: "#f6f6f6",
 };
 
@@ -306,5 +306,5 @@ const totalGeneral = {
   padding: "9px 8px",
   fontWeight: 700,
   fontSize: "14px",
-  borderTop: "2px solid #111111",
+  borderTop: "2px solid #1C2026",
 };

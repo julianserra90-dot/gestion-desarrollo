@@ -19,7 +19,7 @@ export default function PlantaTipo({ dibujo }: { dibujo: Dibujo }) {
       <svg viewBox={`0 0 ${ANCHO} ${alto}`} style={lienzo}>
         <defs>
           <pattern id="patio" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="#bbbbbb" strokeWidth="1" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#AEB5BF" strokeWidth="1" />
           </pattern>
         </defs>
 
@@ -29,8 +29,8 @@ export default function PlantaTipo({ dibujo }: { dibujo: Dibujo }) {
           y={Y(dibujo.profundidad)}
           width={dibujo.ancho * escala}
           height={dibujo.profundidad * escala}
-          fill="#fafafa"
-          stroke="#111111"
+          fill="#F7F8F9"
+          stroke="#1C2026"
           strokeWidth={2}
         />
 
@@ -42,12 +42,12 @@ export default function PlantaTipo({ dibujo }: { dibujo: Dibujo }) {
               width={a.ancho * escala}
               height={a.alto * escala}
               fill={relleno(a.tipo)}
-              stroke="#555555"
+              stroke="#4A525D"
               strokeWidth={0.8}
             />
             {a.tipo === "escalera" && <Escalera a={a} X={X} Y={Y} escala={escala} />}
             {a.tipo === "ascensor" && (
-              <g stroke="#777777" strokeWidth={0.8}>
+              <g stroke="#5B6470" strokeWidth={0.8}>
                 <line x1={X(a.x)} y1={Y(a.y)} x2={X(a.x + a.ancho)} y2={Y(a.y + a.alto)} />
                 <line x1={X(a.x)} y1={Y(a.y + a.alto)} x2={X(a.x + a.ancho)} y2={Y(a.y)} />
               </g>
@@ -97,7 +97,7 @@ export default function PlantaTipo({ dibujo }: { dibujo: Dibujo }) {
               <path
                 d={`M${x1} ${y} L${x1} ${y + dir * r} A${r} ${r} 0 0 ${dir > 0 ? 0 : 1} ${x1 + r} ${y}`}
                 fill="none"
-                stroke="#555555"
+                stroke="#4A525D"
                 strokeWidth={0.7}
               />
             </g>
@@ -113,7 +113,7 @@ export default function PlantaTipo({ dibujo }: { dibujo: Dibujo }) {
             width={u.ancho * escala}
             height={u.alto * escala}
             fill="none"
-            stroke="#111111"
+            stroke="#1C2026"
             strokeWidth={1.6}
           />
         ))}
@@ -157,9 +157,9 @@ function Escalera({ a, X, Y, escala }: { a: Ambiente; X: (x: number) => number; 
     lineas.push(<line key={`b${i}`} x1={X(a.x + a.ancho / 2)} y1={y} x2={X(a.x + a.ancho)} y2={y} />);
   }
   return (
-    <g stroke="#999999" strokeWidth={0.6}>
+    <g stroke="#8B939E" strokeWidth={0.6}>
       {lineas}
-      <line x1={X(a.x + a.ancho / 2)} y1={Y(a.y)} x2={X(a.x + a.ancho / 2)} y2={Y(a.y + a.alto)} stroke="#555555" />
+      <line x1={X(a.x + a.ancho / 2)} y1={Y(a.y)} x2={X(a.x + a.ancho / 2)} y2={Y(a.y + a.alto)} stroke="#4A525D" />
       <text x={X(a.x + a.ancho / 2)} y={Y(a.y + a.alto / 2)} textAnchor="middle" style={{ ...textoMedida, fontSize: "9px" }} stroke="none">
         {escala > 0 ? "escalera" : ""}
       </text>
@@ -171,7 +171,7 @@ function VentanaDe({ a, X, Y, escala }: { a: Ambiente; X: (x: number) => number;
   // Un trazo grueso sobre el lado que ventila, con un margen para no tapar
   // la medianera.
   const m = Math.min(0.4 * escala, (a.ancho * escala) / 5);
-  const props = { stroke: "#111111", strokeWidth: 4, strokeLinecap: "round" as const };
+  const props = { stroke: "#1C2026", strokeWidth: 4, strokeLinecap: "round" as const };
   switch (a.ventana) {
     case "abajo":
       return <line x1={X(a.x) + m} y1={Y(a.y)} x2={X(a.x + a.ancho) - m} y2={Y(a.y)} {...props} />;
@@ -191,13 +191,13 @@ function relleno(tipo: TipoAmbiente) {
     case "estar":
       return "#ffffff";
     case "dormitorio":
-      return "#f4f4f4";
+      return "#F3F4F6";
     case "cocina":
     case "bano":
       return "#e9e9e9";
     case "paso":
     case "palier":
-      return "#f0f0f0";
+      return "#EDEFF2";
     case "escalera":
     case "ascensor":
       return "#e2e2e2";
@@ -231,20 +231,20 @@ const lienzo = {
 
 const textoNombre = {
   fontSize: "10px",
-  fill: "#111111",
+  fill: "#1C2026",
   fontFamily: "Arial, Helvetica, sans-serif",
   fontWeight: 600,
 };
 
 const textoMedida = {
   fontSize: "9px",
-  fill: "#666666",
+  fill: "#5B6470",
   fontFamily: "Arial, Helvetica, sans-serif",
 };
 
 const textoCalle = {
   fontSize: "11px",
-  fill: "#999999",
+  fill: "#8B939E",
   fontFamily: "Arial, Helvetica, sans-serif",
   letterSpacing: "0.08em",
   textTransform: "uppercase" as const,

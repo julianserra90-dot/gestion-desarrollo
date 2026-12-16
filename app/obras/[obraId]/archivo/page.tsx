@@ -175,9 +175,9 @@ const migas = {
   fontSize: "14px",
 };
 
-const miga = { color: "#777777", textDecoration: "none" };
-const migaActual = { ...miga, color: "#111111", fontWeight: 600 };
-const separador = { color: "#bbbbbb" };
+const miga = { color: "#5B6470", textDecoration: "none" };
+const migaActual = { ...miga, color: "#1C2026", fontWeight: 600 };
+const separador = { color: "#AEB5BF" };
 
 /** Todas las tarjetas del mismo tamaño, en columnas que llenan el ancho. */
 const mosaico = {
@@ -195,10 +195,10 @@ const tarjeta = {
   height: "150px",
   padding: "16px 12px",
   border: ui.BORDE,
-  borderRadius: "14px",
+  borderRadius: "8px",
   background: "#ffffff",
   boxShadow: ui.SOMBRA,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
   textAlign: "center" as const,
 };
@@ -215,4 +215,4 @@ const nombreDeTarjeta = {
   overflowWrap: "anywhere" as const,
 };
 
-const detalle = { fontSize: "12px", color: "#8a8a8a" };
+const detalle = { fontSize: "12px", color: "#5B6470" };

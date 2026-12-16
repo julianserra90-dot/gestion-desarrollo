@@ -238,7 +238,7 @@ const filaLeyenda = {
 const filaParte = {
   ...filaLeyenda,
   fontSize: "13px",
-  color: "#777777",
+  color: "#5B6470",
   marginTop: "8px",
 };
 
@@ -250,19 +250,19 @@ const swatch = {
 };
 
 const pct = {
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const etiqueta = {
   display: "inline-flex",
   alignItems: "center",
   gap: "8px",
-  color: "#333333",
+  color: "#2E343C",
   whiteSpace: "nowrap" as const,
 };
 
 const enlace = {
-  color: "#333333",
+  color: "#2E343C",
   textDecoration: "underline",
 };
 
@@ -272,15 +272,15 @@ const mas = {
   justifyContent: "center",
   width: "18px",
   height: "18px",
-  border: "1px solid #dddddd",
+  border: "1px solid #D9DDE3",
   borderRadius: "3px",
-  color: "#888888",
+  color: "#5B6470",
   fontSize: "13px",
   lineHeight: 1,
 };
 
 const monto = {
-  color: "#111111",
+  color: "#1C2026",
   whiteSpace: "nowrap" as const,
   textAlign: "right" as const,
 };
@@ -289,15 +289,15 @@ const parteEtiqueta = {
   display: "inline-flex",
   alignItems: "center",
   gap: "10px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const parteMonto = {
   ...monto,
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const vacio = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
 };

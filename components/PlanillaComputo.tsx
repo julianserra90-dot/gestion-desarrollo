@@ -884,23 +884,23 @@ const thDer = {
 // debajo que lo ata a ellas.
 const thGrupo = {
   ...thCentro,
-  borderBottom: "1px solid #dddddd",
+  borderBottom: "1px solid #D9DDE3",
   paddingBottom: "6px",
 };
 
 const thSub = {
   ...thIzq,
   fontSize: "10px",
-  color: "#555555",
+  color: "#4A525D",
   textAlign: "center" as const,
   paddingTop: "6px",
 };
 
 const celda = {
-  borderBottom: "1px solid #f2f2f2",
+  borderBottom: "1px solid #EDEFF2",
   padding: "6px 8px",
   fontSize: "14px",
-  color: "#333333",
+  color: "#2E343C",
 };
 
 const celdaCotizar = {
@@ -915,7 +915,7 @@ const celdaNombre = {
 
 const celdaUnidad = {
   ...celda,
-  color: "#888888",
+  color: "#5B6470",
   whiteSpace: "nowrap" as const,
   textAlign: "center" as const,
 };
@@ -930,19 +930,19 @@ const celdaUnit = {
   ...celda,
   textAlign: "center" as const,
   whiteSpace: "nowrap" as const,
-  color: "#888888",
+  color: "#5B6470",
 };
 
 const celdaNumero = {
   ...celda,
   textAlign: "right" as const,
   whiteSpace: "nowrap" as const,
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const celdaTotal = {
   ...celdaNumero,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -962,7 +962,7 @@ const subrubroArriba = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const celdaSubrubro = {
@@ -971,7 +971,7 @@ const celdaSubrubro = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#777777",
+  color: "#5B6470",
   paddingTop: "14px",
 };
 
@@ -1012,7 +1012,7 @@ const celdaPie = {
   padding: "12px 8px",
   fontSize: "13px",
   fontWeight: 600,
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const celdaPieNumero = {
@@ -1024,7 +1024,7 @@ const celdaPieNumero = {
 // Una tarea tildada sin cantidad no suma nada: va apagada, para que salte a la
 // vista lo que falta computar.
 const filaVacia = {
-  background: "#fafafa",
+  background: "#F7F8F9",
 };
 
 const inputCantidad = {
@@ -1037,13 +1037,13 @@ const inputCantidad = {
 const inputTexto = {
   width: "100%",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   borderRadius: "8px",
   background: "#ffffff",
   padding: "6px 8px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const inputNombre = {
@@ -1073,7 +1073,7 @@ const botonLapiz = {
   background: "none",
   border: "none",
   cursor: "pointer",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "14px",
   padding: "2px 4px",
   lineHeight: 1,
@@ -1088,7 +1088,7 @@ const botonChico = {
 const botonTexto = {
   background: "none",
   border: "none",
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "13px",
   textDecoration: "underline",
   cursor: "pointer",
@@ -1135,13 +1135,13 @@ const resumenFinal = {
   flexDirection: "column" as const,
   alignItems: "flex-end",
   gap: "6px",
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
 };
 
 const lineaFinal = {
   fontSize: "15px",
-  color: "#dddddd",
+  color: "#D9DDE3",
 };
 
 const totalFinal = {
@@ -1156,16 +1156,16 @@ const avisoModelo = {
   fontSize: "13px",
   color: "#8a5a00",
   background: "#fff4d6",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "10px 14px",
   margin: "0 0 14px",
 };
 
 const cantidadMedida = {
   ...inputCantidad,
-  background: "#f4f4f4",
+  background: "#F3F4F6",
   borderStyle: "dashed" as const,
-  color: "#111111",
+  color: "#1C2026",
   cursor: "pointer",
   display: "flex",
   justifyContent: "space-between",

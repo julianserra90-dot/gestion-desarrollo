@@ -150,7 +150,7 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "16px",
   marginBottom: "20px",
 };
@@ -159,7 +159,7 @@ const eyebrow = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -180,9 +180,9 @@ const tabsContainer = {
 // Pastilla en vez de recuadro: la que está activa se nota como un botón
 // tocable, no como una celda seleccionada.
 const tabItem = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  border: "1px solid #eeeeee",
+  border: "1px solid #E3E6EA",
   borderRadius: "999px",
   padding: "10px 16px",
   fontSize: "14px",
@@ -192,8 +192,8 @@ const tabItem = {
 const tabActive = {
   ...tabItem,
   color: "#ffffff",
-  border: "1px solid #111111",
-  background: "#111111",
+  border: "1px solid #1C2026",
+  background: "#1C2026",
 };
 
 // El segundo nivel no repite las cajas del primero: si las dos filas se ven
@@ -205,11 +205,11 @@ const subTabsContainer = {
   marginTop: "-16px",
   marginBottom: "32px",
   paddingBottom: "12px",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const subTabItem = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
   fontSize: "14px",
   paddingBottom: "4px",
@@ -218,6 +218,6 @@ const subTabItem = {
 
 const subTabActive = {
   ...subTabItem,
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
 };

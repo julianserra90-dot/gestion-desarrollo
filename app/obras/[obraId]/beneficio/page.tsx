@@ -268,34 +268,34 @@ const celdaNumero = { textAlign: "right" as const };
 
 const tdCierre = {
   padding: "14px 12px",
-  borderTop: "2px solid #111111",
-  color: "#111111",
+  borderTop: "2px solid #1C2026",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
 const aclaracion = {
   display: "block",
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   marginTop: "4px",
   lineHeight: 1.5,
   fontWeight: 400,
 };
 
-const margenTexto = { display: "block", fontSize: "13px", color: "#777777", marginTop: "4px" };
+const margenTexto = { display: "block", fontSize: "13px", color: "#5B6470", marginTop: "4px" };
 
-const aclaracionPie = { fontSize: "13px", color: "#999999", marginTop: "16px" };
+const aclaracionPie = { fontSize: "13px", color: "#8B939E", marginTop: "16px" };
 
-const pesos = { margin: "6px 0 0", fontSize: "13px", color: "#777777" };
+const pesos = { margin: "6px 0 0", fontSize: "13px", color: "#5B6470" };
 
-const enlace = { color: "#111111", textDecoration: "underline" };
+const enlace = { color: "#1C2026", textDecoration: "underline" };
 
-const rotulo = { color: "#111111", textDecoration: "none", fontWeight: 600 };
+const rotulo = { color: "#1C2026", textDecoration: "none", fontWeight: 600 };
 
 const aviso = {
   border: "1px solid #d97706",
   background: "#fffbeb",
-  borderRadius: "12px",
+  borderRadius: "8px",
   padding: "14px 18px",
   marginBottom: "20px",
   fontSize: "14px",

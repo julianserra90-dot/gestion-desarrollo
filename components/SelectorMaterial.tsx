@@ -192,7 +192,7 @@ export default function SelectorMaterial({
         ref={disparadorRef}
         type="button"
         onClick={() => setAbierto((a) => !a)}
-        style={{ ...disparador, color: elegido ? "#111111" : "#777777" }}
+        style={{ ...disparador, color: elegido ? "#1C2026" : "#5B6470" }}
       >
         <span style={textoDisparador}>
           {elegido ? elegido.nombre : "Elegí el material"}
@@ -254,7 +254,7 @@ export default function SelectorMaterial({
                         onClick={() => elegir(m.id)}
                         style={{
                           ...opcion,
-                          background: m.id === value ? "#f2f2f2" : "transparent",
+                          background: m.id === value ? "#EDEFF2" : "transparent",
                         }}
                       >
                         <span>{m.nombre}</span>
@@ -294,7 +294,7 @@ const textoDisparador = {
 
 const flecha = {
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
   flexShrink: 0,
 };
 
@@ -306,9 +306,9 @@ const panel = {
   width: "360px",
   maxWidth: "80vw",
   background: "#ffffff",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
-  boxShadow: "0 12px 28px -12px rgba(17, 17, 17, 0.25)",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
+  boxShadow: "0 12px 28px -12px rgba(28, 32, 38, 0.25)",
   zIndex: 20,
   display: "grid",
   gap: "8px",
@@ -334,10 +334,10 @@ const cabeceraGrupo = {
   gap: "8px",
   background: "none",
   border: "none",
-  borderTop: "1px solid #f0f0f0",
+  borderTop: "1px solid #EDEFF2",
   padding: "8px 6px",
   fontSize: "13px",
-  color: "#111111",
+  color: "#1C2026",
   cursor: "pointer",
   textAlign: "left" as const,
   fontFamily: "inherit",
@@ -345,14 +345,14 @@ const cabeceraGrupo = {
 
 const flechaGrupo = {
   fontSize: "11px",
-  color: "#777777",
+  color: "#5B6470",
   width: "10px",
 };
 
 const cantidad = {
   marginLeft: "auto",
   fontSize: "12px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const opcion = {
@@ -364,7 +364,7 @@ const opcion = {
   borderRadius: "6px",
   padding: "7px 10px 7px 24px",
   fontSize: "14px",
-  color: "#111111",
+  color: "#1C2026",
   cursor: "pointer",
   textAlign: "left" as const,
   fontFamily: "inherit",
@@ -372,7 +372,7 @@ const opcion = {
 
 const unidad = {
   fontSize: "12px",
-  color: "#999999",
+  color: "#8B939E",
   flexShrink: 0,
 };
 
@@ -380,5 +380,5 @@ const vacio = {
   margin: 0,
   padding: "8px 6px",
   fontSize: "13px",
-  color: "#777777",
+  color: "#5B6470",
 };

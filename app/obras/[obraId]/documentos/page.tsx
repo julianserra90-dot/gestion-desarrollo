@@ -201,7 +201,7 @@ export default async function DocumentosPage({
                           <td style={ui.td}>{doc.subidoPor ?? "—"}</td>
                           <td style={ui.td}>
                             {doc.archivos.length === 0 ? (
-                              <span style={{ color: "#aaaaaa" }}>Sin archivo</span>
+                              <span style={{ color: "#8B939E" }}>Sin archivo</span>
                             ) : (
                               <div style={listaArchivos}>
                                 {doc.archivos.map((archivo) => (
@@ -302,7 +302,7 @@ const tituloCarpeta = {
 
 const contadorCarpeta = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const accionesFila = {
@@ -329,7 +329,7 @@ const filaObsoleta = {
 };
 
 const verLink = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
 };
@@ -342,9 +342,9 @@ const filtros = {
 };
 
 const filtro = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "10px 14px",
   fontSize: "14px",
   background: "#ffffff",
@@ -353,8 +353,8 @@ const filtro = {
 const filtroActivo = {
   ...filtro,
   color: "#ffffff",
-  border: "1px solid #111111",
-  background: "#111111",
+  border: "1px solid #1C2026",
+  background: "#1C2026",
 };
 
 const contador = {
@@ -364,7 +364,7 @@ const contador = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

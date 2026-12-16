@@ -312,7 +312,7 @@ export default async function MesDeFlujo({
 }
 
 const sinDato = {
-  color: "#bbbbbb",
+  color: "#AEB5BF",
 };
 
 const swatch = {
@@ -325,8 +325,8 @@ const swatch = {
 
 const tdTotal = {
   padding: "14px 12px",
-  borderTop: "2px solid #111111",
-  color: "#111111",
+  borderTop: "2px solid #1C2026",
+  color: "#1C2026",
   fontWeight: 600,
 };
 

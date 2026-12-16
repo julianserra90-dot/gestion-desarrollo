@@ -205,7 +205,7 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "24px",
 };
@@ -214,7 +214,7 @@ const eyebrow = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -225,7 +225,7 @@ const title = {
 };
 
 const subtitle = {
-  color: "#666666",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -251,12 +251,12 @@ const field = {
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const ayuda = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const acciones = {
@@ -267,7 +267,7 @@ const acciones = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

@@ -77,6 +77,6 @@ export default async function NuevoPresupuestoPage({
 }
 
 const enlaceRubros = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };

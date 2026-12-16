@@ -154,8 +154,8 @@ const rail = {
   bottom: 0,
   width: ANCHO_SIDEBAR_CERRADO,
   background: "#ffffff",
-  borderRight: "1px solid #eeeeee",
-  boxShadow: "4px 0 24px rgba(17, 17, 17, 0.04)",
+  borderRight: "1px solid #D9DDE3",
+  boxShadow: "none",
   display: "flex",
   flexDirection: "column" as const,
   padding: "16px 0",
@@ -170,7 +170,7 @@ const filaBase = {
   alignItems: "center",
   gap: "14px",
   padding: "10px 20px",
-  color: "#555555",
+  color: "#5B6470",
   textDecoration: "none",
   whiteSpace: "nowrap" as const,
   fontSize: "14px",
@@ -178,7 +178,7 @@ const filaBase = {
 
 const filaChrome = {
   ...filaBase,
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const filaBoton = {
@@ -193,7 +193,7 @@ const filaBoton = {
 
 const separador = {
   height: "1px",
-  background: "#eeeeee",
+  background: "#E3E6EA",
   margin: "8px 20px",
 };
 
@@ -208,7 +208,7 @@ const filaGrupo = {
 
 const filaGrupoActiva = {
   ...filaBase,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -227,7 +227,7 @@ const fila = {
 // que es una lista de igual jerarquía y no un botón.
 const filaActiva = {
   ...filaBase,
-  color: "#111111",
+  color: "#1D4ED8",
   fontWeight: 600,
-  background: "#f5f5f5",
+  background: "#E8F0FE",
 };

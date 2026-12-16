@@ -52,8 +52,8 @@ export default async function LoginPage({
 
 const page = {
   minHeight: "100vh",
-  background: "#ffffff",
-  color: "#111111",
+  background: "#F3F4F6",
+  color: "#1C2026",
   fontFamily: "Arial, Helvetica, sans-serif",
   display: "flex",
   alignItems: "center",
@@ -62,10 +62,10 @@ const page = {
 };
 
 const panel = {
-  border: "1px solid rgba(17, 17, 17, 0.06)",
-  borderRadius: "18px",
+  border: "1px solid rgba(28, 32, 38, 0.06)",
+  borderRadius: "8px",
   boxShadow:
-    "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)",
+    "0 1px 2px rgba(28, 32, 38, 0.04), 0 12px 28px -14px rgba(28, 32, 38, 0.16)",
   padding: "40px",
   width: "100%",
   maxWidth: "400px",
@@ -80,8 +80,8 @@ const marca = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "12px",
   margin: 0,
   fontSize: "14px",
@@ -94,26 +94,26 @@ const field = {
 
 const label = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const input = {
   width: "100%",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   background: "#ffffff",
   padding: "12px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const button = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   border: "none",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "14px 20px",
   fontSize: "14px",
   cursor: "pointer",

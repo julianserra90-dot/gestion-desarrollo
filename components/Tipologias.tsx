@@ -134,7 +134,7 @@ export default function Tipologias({ terreno }: { terreno: Terreno }) {
           <summary style={resumen}>
             {a.nombre}
             {a.recomendada && <span style={{ color: ui.VERDE }}> · recomendada</span>}
-            {!a.viable && <span style={{ color: "#999999" }}> · descartada</span>}
+            {!a.viable && <span style={{ color: "#8B939E" }}> · descartada</span>}
           </summary>
           <div style={cuerpoDetalle}>
             {a.ventajas.length > 0 && (
@@ -224,7 +224,7 @@ function contarDormitorios(dibujo: Dibujo | null, nombre: string): number | null
 }
 
 function FilaAlternativa({ a }: { a: Alternativa }) {
-  const apagado = a.viable ? undefined : { color: "#999999" };
+  const apagado = a.viable ? undefined : { color: "#8B939E" };
   return (
     <tr>
       <td style={{ ...ui.td, ...apagado }}>
@@ -271,7 +271,7 @@ const dato = {
 
 const valor = {
   fontSize: "15px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const nota = {
@@ -283,7 +283,7 @@ const lista = {
   margin: "6px 0 0",
   paddingLeft: "18px",
   fontSize: "14px",
-  color: "#333333",
+  color: "#2E343C",
   lineHeight: 1.5,
 };
 
@@ -295,7 +295,7 @@ const subtitulo = {
 
 const detalle = {
   marginTop: "12px",
-  borderTop: "1px solid #f2f2f2",
+  borderTop: "1px solid #EDEFF2",
   paddingTop: "10px",
 };
 

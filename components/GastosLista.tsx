@@ -847,35 +847,35 @@ const toggle = {
   alignItems: "center",
   gap: "6px",
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
   whiteSpace: "nowrap" as const,
 };
 
 const contador = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   margin: "0 0 12px",
 };
 
 const celdaVacia = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   padding: "24px 12px",
 };
 
 // El total va en negro al lado de la cuenta de gastos: es el dato, no el
 // pie de página.
 const totalContador = {
-  color: "#111111",
+  color: "#1C2026",
   marginLeft: "10px",
 };
 
 // El desglose por empresa va encerrado y con fondo: es un resumen de lo que se
 // está viendo, no una fila más del listado que sigue abajo.
 const desglose = {
-  border: "1px solid #e5e5e5",
-  background: "#fafafa",
+  border: "1px solid #E3E6EA",
+  background: "#F7F8F9",
   padding: "16px 20px",
   marginBottom: "24px",
 };
@@ -884,7 +884,7 @@ const desgloseTitulo = {
   fontSize: "13px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
-  color: "#555555",
+  color: "#4A525D",
   margin: "0 0 6px",
 };
 
@@ -909,7 +909,7 @@ const popover = {
   left: "8px",
   zIndex: 20,
   background: "#ffffff",
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   padding: "10px 12px",
   minWidth: "210px",
   maxHeight: "300px",
@@ -927,18 +927,18 @@ const accionesPopover = {
   gap: "8px",
   paddingBottom: "8px",
   marginBottom: "4px",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const separadorPopover = {
-  color: "#cccccc",
+  color: "#C4CAD2",
 };
 
 const enlacePopover = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "13px",
   cursor: "pointer",
@@ -950,12 +950,12 @@ const opcionFiltro = {
   gap: "8px",
   padding: "5px 0",
   fontSize: "13px",
-  color: "#333333",
+  color: "#2E343C",
   cursor: "pointer",
   whiteSpace: "nowrap" as const,
 };
 
-const filaAjuste = { background: "#fafafa" };
+const filaAjuste = { background: "#F7F8F9" };
 
 // Violeta, un color que no usa nada más en la pantalla: el gris es del ajuste
 // y del anulado, el ámbar del acopio y el celeste de los comprobantes. Un
@@ -978,8 +978,8 @@ const tagBorrador = {
 const tdAjuste = { ...ui.td, borderBottom: "1px solid #e0e0e0" };
 
 const tagAjuste = {
-  border: "1px solid #111111",
-  background: "#111111",
+  border: "1px solid #1C2026",
+  background: "#1C2026",
   color: "#ffffff",
   padding: "3px 8px",
   fontSize: "12px",
@@ -988,7 +988,7 @@ const tagAjuste = {
 
 const aporteCuenta = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   marginTop: "4px",
 };
 
@@ -999,13 +999,13 @@ const aporteCuenta = {
 const compacta = { whiteSpace: "nowrap" as const };
 
 const destinoLink = {
-  color: "#333333",
+  color: "#2E343C",
   textDecoration: "underline",
 };
 
 const tdAnulado = {
   ...ui.td,
-  color: "#aaaaaa",
+  color: "#8B939E",
   textDecoration: "line-through" as const,
 };
 
@@ -1026,8 +1026,8 @@ const tagAcopio = {
 
 const tagAnulado = {
   marginLeft: "8px",
-  border: "1px solid #aaaaaa",
-  color: "#aaaaaa",
+  border: "1px solid #8B939E",
+  color: "#8B939E",
   padding: "2px 6px",
   fontSize: "11px",
   textDecoration: "none" as const,
@@ -1036,7 +1036,7 @@ const tagAnulado = {
 };
 
 const editarLink = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "14px",
   textDecoration: "underline",
 };
@@ -1050,7 +1050,7 @@ const accionesFila = {
 // Sin subrayar y más grande que el texto: es un ícono, y al lado de "Ver" los
 // dos subrayados se leían como un solo enlace partido.
 const repetirLink = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "17px",
   lineHeight: 1,
   textDecoration: "none",

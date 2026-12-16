@@ -167,26 +167,26 @@ const conSufijo = {
 
 const sufijo = {
   fontSize: "16px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const labelCampo = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const ayuda = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const aviso = {
   fontSize: "13px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const resumen = {
-  border: "1px solid #eeeeee",
+  border: "1px solid #E3E6EA",
   padding: "16px",
   display: "grid",
   gap: "6px",

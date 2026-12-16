@@ -10,16 +10,20 @@
  * bloques, para que se sientan del mismo juego.
  */
 
-export const SOMBRA =
-  "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)";
-export const BORDE = "1px solid rgba(17, 17, 17, 0.06)";
-export const RADIO = "18px";
+import { MESA } from "@/lib/mesa-tecnica";
+
+// La identidad de la mesa técnica (lib/mesa-tecnica.ts) en toda la app
+// (pedido del usuario, 15/12/2026): paneles blancos de borde fino y esquinas
+// chicas sobre el gris de la página, sin sombra que flote. Sólo aspecto.
+export const SOMBRA = "0 1px 2px rgba(28, 32, 38, 0.05)";
+export const BORDE = `1px solid ${MESA.linea}`;
+export const RADIO = "8px";
 
 export const eyebrow = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: MESA.tinta2,
   margin: 0,
 };
 
@@ -31,7 +35,7 @@ export const pageTitle = {
 };
 
 export const subtitle = {
-  color: "#666666",
+  color: MESA.tinta2,
   margin: 0,
 };
 
@@ -57,7 +61,7 @@ export const statCard = {
 
 export const label = {
   fontSize: "12px",
-  color: "#8a8a8a",
+  color: MESA.tinta2,
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   fontWeight: 600,
@@ -98,11 +102,11 @@ export const sectionTitle = {
 };
 
 export const text = {
-  color: "#555555",
+  color: MESA.tinta3,
 };
 
 export const note = {
-  color: "#777777",
+  color: MESA.tinta2,
   fontSize: "14px",
   lineHeight: 1.5,
 };
@@ -110,7 +114,7 @@ export const note = {
 export const row = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: `1px solid ${MESA.lineaSuave}`,
   paddingTop: "12px",
   marginTop: "12px",
 };
@@ -128,11 +132,11 @@ export const table = {
 export const th = {
   textAlign: "left" as const,
   fontSize: "11px",
-  color: "#111111",
+  color: MESA.tinta,
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
   fontWeight: 600,
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: `1px solid ${MESA.linea}`,
   padding: "12px",
 };
 
@@ -157,16 +161,16 @@ export const botonFiltro = {
   padding: "0 2px",
   fontSize: "11px",
   lineHeight: 1,
-  color: "#111111",
+  color: MESA.tinta,
 };
 
 export const FILTRO_PUESTO = "▾";
 export const FILTRO_SIN_PONER = "▿";
 
 export const td = {
-  borderBottom: "1px solid #f2f2f2",
+  borderBottom: `1px solid ${MESA.lineaSuave}`,
   padding: "16px 12px",
-  color: "#333333",
+  color: MESA.tinta,
   fontSize: "14px",
 };
 
@@ -185,10 +189,10 @@ export const toolbar = {
 };
 
 export const button = {
-  background: "#111111",
+  background: MESA.tinta,
   color: "#ffffff",
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: `1px solid ${MESA.tinta}`,
+  borderRadius: "6px",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",
@@ -198,9 +202,9 @@ export const button = {
 
 export const secondaryButton = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  color: MESA.tinta,
+  border: `1px solid ${MESA.linea}`,
+  borderRadius: "6px",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",
@@ -217,9 +221,9 @@ export const volver = {
   alignItems: "center",
   gap: "8px",
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  color: MESA.tinta,
+  border: `1px solid ${MESA.linea}`,
+  borderRadius: "6px",
   height: "38px",
   boxSizing: "border-box" as const,
   padding: "0 16px 0 12px",
@@ -249,10 +253,10 @@ export const botonDeVista = {
   height: "40px",
   boxSizing: "border-box" as const,
   padding: "0 16px",
-  background: "#111111",
+  background: MESA.tinta,
   color: "#ffffff",
-  borderRadius: "10px",
-  boxShadow: "0 6px 18px -6px rgba(17, 17, 17, 0.45)",
+  borderRadius: "6px",
+  boxShadow: "0 6px 18px -6px rgba(28, 32, 38, 0.45)",
   fontSize: "14px",
   fontWeight: 700,
   letterSpacing: "0.02em",
@@ -262,17 +266,17 @@ export const botonDeVista = {
 export const input = {
   width: "100%",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  border: `1px solid ${MESA.linea}`,
+  borderRadius: "6px",
   background: "#ffffff",
   padding: "12px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: MESA.tinta,
 };
 
 export const vacio = {
-  color: "#777777",
+  color: MESA.tinta2,
   fontSize: "15px",
   margin: 0,
 };
@@ -298,13 +302,13 @@ export const tagPrevio = {
 export const progressBackground = {
   height: "8px",
   borderRadius: "999px",
-  background: "#eeeeee",
+  background: "#E6E9ED",
 };
 
 export const progressFill = {
   height: "8px",
   borderRadius: "999px",
-  background: "#111111",
+  background: MESA.acento,
 };
 
 // Los dos colores con los que la app habla de plata: verde lo que está, rojo

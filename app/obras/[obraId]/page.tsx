@@ -355,7 +355,7 @@ export default async function ObraDetalle({
               {aprobado > 0 ? (
                 <Link
                   href={`/obras/${obra.slug}/presupuestos`}
-                  style={{ color: "#111111" }}
+                  style={{ color: "#1C2026" }}
                 >
                   {formatMoney(aprobado)}
                 </Link>
@@ -512,7 +512,7 @@ const eyebrowSeccion = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -528,8 +528,8 @@ const tituloSeccion = {
 // planilla. La misma sombra se repite en todos los bloques de abajo para que
 // se sientan del mismo juego.
 const SOMBRA =
-  "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)";
-const BORDE = "1px solid rgba(17, 17, 17, 0.06)";
+  "0 1px 2px rgba(28, 32, 38, 0.04), 0 12px 28px -14px rgba(28, 32, 38, 0.16)";
+const BORDE = "1px solid rgba(28, 32, 38, 0.06)";
 const RADIO = "18px";
 
 // Las cinco tarjetas en una misma línea; si la ventana no da, bajan de a fila
@@ -552,13 +552,13 @@ const card = {
 const cardEnlace = {
   ...card,
   display: "block",
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
 };
 
 const label = {
   fontSize: "12px",
-  color: "#8a8a8a",
+  color: "#5B6470",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   fontWeight: 600,
@@ -603,20 +603,20 @@ const ejecucionGrid = {
 
 const notaTorta = {
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
   marginTop: "20px",
   marginBottom: 0,
 };
 
 const note = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
   lineHeight: 1.5,
   marginBottom: 0,
 };
 
 const enlaceNota = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
@@ -647,8 +647,8 @@ function estiloSaldo(saldo: number) {
 
 const tdTotal = {
   padding: "16px 12px",
-  borderTop: "2px solid #111111",
-  color: "#111111",
+  borderTop: "2px solid #1C2026",
+  color: "#1C2026",
   fontWeight: 600,
 };
 

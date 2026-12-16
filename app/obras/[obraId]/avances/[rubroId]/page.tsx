@@ -324,7 +324,7 @@ const boton3d = {
   justifyContent: "center",
   width: "34px",
   height: "26px",
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   borderRadius: "7px",
   fontSize: "11px",
@@ -350,7 +350,7 @@ const numeroGrande = {
 };
 
 const editarLink = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
 };
@@ -367,7 +367,7 @@ const botonBorrar = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginTop: "20px",
   fontSize: "14px",

@@ -617,7 +617,7 @@ function colorDesvio(d: number | null) {
 const avisoPlano = {
   background: "#fff4d6",
   color: "#8a5a00",
-  borderRadius: "12px",
+  borderRadius: "8px",
   padding: "12px 16px",
   fontSize: "14px",
   margin: "0 0 20px",
@@ -634,7 +634,7 @@ const tdComercial = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -655,7 +655,7 @@ const acciones = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const scroll = {
@@ -669,7 +669,7 @@ const tabla = {
 
 const tdGris = {
   ...ui.tdRight,
-  color: "#888888",
+  color: "#5B6470",
   whiteSpace: "nowrap" as const,
 };
 
@@ -707,7 +707,7 @@ const barraVistas = {
   gap: "16px",
   flexWrap: "wrap" as const,
   margin: "32px 0 24px",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const vistas = {
@@ -717,7 +717,7 @@ const vistas = {
 };
 
 const vistaItem = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
   fontSize: "14px",
   padding: "0 0 12px",
@@ -727,8 +727,8 @@ const vistaItem = {
 
 const vistaActiva = {
   ...vistaItem,
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
 };
 
 const thCentro = {
@@ -739,7 +739,7 @@ const thCentro = {
 const tdCentro = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const barraIncidencia = {

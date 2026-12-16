@@ -125,7 +125,7 @@ export default function SociosEditor({
 }
 
 const contenedor = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "24px",
   marginTop: "24px",
 };
@@ -159,12 +159,12 @@ const fila = {
 const input = {
   width: "100%",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   background: "#ffffff",
   padding: "12px",
   fontSize: "14px",
   fontFamily: "Arial, Helvetica, sans-serif",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const campoPorcentaje = {
@@ -174,14 +174,14 @@ const campoPorcentaje = {
 };
 
 const sufijo = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
 };
 
 const botonChico = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
+  color: "#1C2026",
+  border: "1px solid #D9DDE3",
   padding: "10px 14px",
   fontSize: "13px",
   cursor: "pointer",
@@ -190,8 +190,8 @@ const botonChico = {
 
 const botonQuitar = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
+  color: "#1C2026",
+  border: "1px solid #D9DDE3",
   padding: "12px 14px",
   fontSize: "13px",
   cursor: "pointer",
@@ -199,7 +199,7 @@ const botonQuitar = {
 
 const botonQuitarInactivo = {
   ...botonQuitar,
-  color: "#bbbbbb",
+  color: "#AEB5BF",
   cursor: "not-allowed",
 };
 
@@ -207,19 +207,19 @@ const pie = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   marginTop: "20px",
   paddingTop: "20px",
 };
 
 const totalOk = {
   fontSize: "14px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const totalMal = {
   fontSize: "14px",
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
   paddingBottom: "2px",
 };

@@ -287,7 +287,7 @@ const lista = {
 };
 
 const panelGrupo = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "24px",
 };
 
@@ -309,14 +309,14 @@ const tituloGrupo = {
 
 const cuentaGrupo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 // Las cargas de un mismo rubro se separan con una línea, no con otra caja:
 // una caja adentro de otra caja se lee como si fueran cosas distintas.
 const carga = {
   display: "block",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "20px",
   marginTop: "20px",
 };
@@ -349,11 +349,11 @@ const cantidad = {
 
 const cantidadLabel = {
   fontSize: "14px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const sinArchivos = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
   margin: "0 0 12px",
 };
@@ -371,8 +371,8 @@ const celda = {
 
 const miniaturaBtn = {
   padding: 0,
-  border: "1px solid #e5e5e5",
-  background: "#f5f5f5",
+  border: "1px solid #E3E6EA",
+  background: "#F3F4F6",
   cursor: "pointer",
   aspectRatio: "4 / 3",
   overflow: "hidden" as const,
@@ -398,8 +398,8 @@ const pie = {
   justifyContent: "space-between",
   gap: "16px",
   paddingTop: "16px",
-  borderTop: "1px solid #eeeeee",
-  color: "#777777",
+  borderTop: "1px solid #E3E6EA",
+  color: "#5B6470",
   fontSize: "14px",
 };
 
@@ -471,6 +471,6 @@ const pieDescripcion = {
 };
 
 const contadorVisor = {
-  color: "#bbbbbb",
+  color: "#AEB5BF",
   fontSize: "13px",
 };

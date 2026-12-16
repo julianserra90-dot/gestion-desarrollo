@@ -38,10 +38,10 @@ const boton = {
   alignItems: "center",
   justifyContent: "center",
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #eeeeee",
+  color: "#1C2026",
+  border: "1px solid #E3E6EA",
   borderRadius: "999px",
-  boxShadow: "0 4px 16px rgba(17, 17, 17, 0.08)",
+  boxShadow: "0 4px 16px rgba(28, 32, 38, 0.08)",
   cursor: "pointer",
   zIndex: 39,
 };
@@ -49,7 +49,7 @@ const boton = {
 const telon = {
   position: "fixed" as const,
   inset: 0,
-  background: "rgba(17, 17, 17, 0.25)",
+  background: "rgba(28, 32, 38, 0.25)",
   display: "none",
   zIndex: 39,
 };

@@ -244,7 +244,7 @@ const botonRedondo = {
   height: "34px",
   borderRadius: "999px",
   border: "1px solid #e2ded6",
-  color: "#111111",
+  color: "#1C2026",
   background: "#ffffff",
 };
 
@@ -272,7 +272,7 @@ const tarjetaDeNiveles = {
 
 const sinEscalaCelda = {
   ...ui.tdRight,
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const aviso = {
@@ -282,7 +282,7 @@ const aviso = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

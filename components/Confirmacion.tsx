@@ -114,7 +114,7 @@ const fondo = {
   display: "grid",
   placeItems: "center",
   padding: "16px",
-  background: "rgba(17, 17, 17, 0.35)",
+  background: "rgba(28, 32, 38, 0.35)",
 };
 
 const caja = {
@@ -125,14 +125,14 @@ const caja = {
   padding: "22px",
   background: "#ffffff",
   borderRadius: ui.RADIO,
-  boxShadow: "0 20px 60px rgba(17, 17, 17, 0.25)",
+  boxShadow: "0 20px 60px rgba(28, 32, 38, 0.25)",
 };
 
 const texto = {
   margin: 0,
   fontSize: "15px",
   lineHeight: 1.5,
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const pie = {

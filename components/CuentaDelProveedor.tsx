@@ -78,11 +78,11 @@ export function RubrosDelProveedor({ ficha, slug }: { ficha: FichaDeProveedor; /
                   r.nombre
                 )}
               </td>
-              <td style={{ ...ui.td, color: "#666666" }}>{r.tipos.join(" · ")}</td>
+              <td style={{ ...ui.td, color: "#5B6470" }}>{r.tipos.join(" · ")}</td>
               <td style={ui.tdRight}>{r.cotizado > 0 ? formatMoney(r.cotizado) : "—"}</td>
               <td style={ui.td}>
                 {r.avance === null ? (
-                  <span style={{ color: "#999999" }}>—</span>
+                  <span style={{ color: "#8B939E" }}>—</span>
                 ) : (
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <div style={{ ...ui.progressBackground, flex: 1 }}>
@@ -107,4 +107,4 @@ export function RubrosDelProveedor({ ficha, slug }: { ficha: FichaDeProveedor; /
   );
 }
 
-const enlace = { color: "inherit", textDecoration: "underline", textDecorationColor: "#cccccc", textUnderlineOffset: "3px" };
+const enlace = { color: "inherit", textDecoration: "underline", textDecorationColor: "#C4CAD2", textUnderlineOffset: "3px" };

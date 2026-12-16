@@ -80,7 +80,7 @@ const selector = {
   display: "flex",
   height: "26px",
   boxSizing: "border-box" as const,
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   borderRadius: "999px",
   overflow: "hidden" as const,
 };
@@ -90,17 +90,17 @@ const opcion = {
   padding: "0 12px",
   whiteSpace: "nowrap" as const,
   background: "#ffffff",
-  color: "#555555",
+  color: "#4A525D",
   border: "none",
   fontSize: "12px",
   fontFamily: "inherit",
   cursor: "pointer",
 };
 
-const opcionPuesta = { ...opcion, background: "#111111", color: "#ffffff", fontWeight: 600 };
+const opcionPuesta = { ...opcion, background: "#1C2026", color: "#ffffff", fontWeight: 600 };
 
 const fechas = { display: "flex", alignItems: "center", gap: "8px" };
 
 const campo = { ...ui.input, width: "auto" };
 
-const a = { fontSize: "13px", color: "#777777" };
+const a = { fontSize: "13px", color: "#5B6470" };

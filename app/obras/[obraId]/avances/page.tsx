@@ -176,12 +176,12 @@ const porcentaje = {
 };
 
 const enlaceRubros = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
 const verHistorial = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
@@ -192,7 +192,7 @@ const pieAvance = {
   gap: "16px",
   marginTop: "20px",
   paddingTop: "16px",
-  borderTop: "1px solid #eeeeee",
-  color: "#777777",
+  borderTop: "1px solid #E3E6EA",
+  color: "#5B6470",
   fontSize: "14px",
 };

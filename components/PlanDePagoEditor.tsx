@@ -184,15 +184,15 @@ export default function PlanDePagoEditor({
 function Campo({ nombre, children }: { nombre: string; children: React.ReactNode }) {
   return (
     <label style={{ display: "grid", gap: "4px", minWidth: 0 }}>
-      <span style={{ fontSize: "12px", color: "#777777" }}>{nombre}</span>
+      <span style={{ fontSize: "12px", color: "#5B6470" }}>{nombre}</span>
       {children}
     </label>
   );
 }
 
 const tarjeta = {
-  border: "1px solid #e5e5e5",
-  borderRadius: "10px",
+  border: "1px solid #E3E6EA",
+  borderRadius: "6px",
   padding: "14px",
   display: "grid",
   gap: "10px",
@@ -210,9 +210,9 @@ const fila = {
 // Todos de la misma altura, sean texto, desplegable o mes.
 const campo = { ...ui.input, height: "38px", padding: "0 10px", minWidth: 0 };
 
-const apagadoCampo = { ...campo, background: "#f6f6f4", color: "#aaaaaa" };
+const apagadoCampo = { ...campo, background: "#f6f6f4", color: "#8B939E" };
 
-const pie = { margin: 0, fontSize: "13px", color: "#666666", minHeight: "16px" };
+const pie = { margin: 0, fontSize: "13px", color: "#5B6470", minHeight: "16px" };
 
 const sacar_ = {
   marginTop: "20px",
@@ -221,15 +221,15 @@ const sacar_ = {
   border: "none",
   borderRadius: "8px",
   background: "transparent",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "20px",
   cursor: "pointer",
 };
 
 const agregar_ = {
   justifySelf: "start" as const,
-  border: "1px dashed #bbbbbb",
-  borderRadius: "10px",
+  border: "1px dashed #AEB5BF",
+  borderRadius: "6px",
   background: "#ffffff",
   padding: "10px 16px",
   fontSize: "14px",

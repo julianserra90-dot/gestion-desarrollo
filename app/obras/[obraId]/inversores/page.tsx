@@ -208,9 +208,9 @@ function Estado({ cuenta, sinCompromiso }: { cuenta: CuentaCorriente | null; sin
     ? cuenta.estado === "Atrasado"
       ? ["Atrasado", ui.ROJO]
       : cuenta.estado === "Saldado"
-        ? ["Saldado", "#555555"]
+        ? ["Saldado", "#4A525D"]
         : ["Al día", ui.VERDE]
-    : [sinCompromiso ? "Sin cargar" : "Sin plan", "#999999"];
+    : [sinCompromiso ? "Sin cargar" : "Sin plan", "#8B939E"];
   return (
     <span style={{ ...chip, color, borderColor: color }}>
       {texto}
@@ -234,13 +234,13 @@ function Montos({ ars, usd, color, estilo }: { ars: number; usd: number; color?:
   );
 }
 
-const nombre = { color: "#111111", fontWeight: 600, textDecoration: "none" };
+const nombre = { color: "#1C2026", fontWeight: 600, textDecoration: "none" };
 
-const enlace = { color: "#111111" };
+const enlace = { color: "#1C2026" };
 
-const apagado = { fontSize: "13px", color: "#999999", marginTop: "4px" };
+const apagado = { fontSize: "13px", color: "#8B939E", marginTop: "4px" };
 
-const sinDato = { color: "#bbbbbb" };
+const sinDato = { color: "#AEB5BF" };
 
 const chip = {
   display: "inline-block",

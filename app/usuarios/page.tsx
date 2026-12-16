@@ -179,13 +179,13 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "24px",
   marginBottom: "32px",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -194,13 +194,13 @@ const errorBox = {
 const okBox = { ...errorBox };
 
 const avisoBox = {
-  border: "1px solid #dcdcdc",
-  background: "#fafafa",
+  border: "1px solid #D9DDE3",
+  background: "#F7F8F9",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
   lineHeight: 1.5,
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const listaUsuarios = {
@@ -214,13 +214,13 @@ const fila = {
   gridTemplateColumns: "auto 1.4fr 1fr 1.2fr auto",
   gap: "12px",
   alignItems: "end",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "16px",
 };
 
 const filaPendiente = {
   ...fila,
-  borderTop: "1px solid #111111",
+  borderTop: "1px solid #1C2026",
 };
 
 // El emoji del rol, a la altura de los inputs de al lado.
@@ -228,8 +228,8 @@ const distintivo = {
   width: "43px",
   height: "43px",
   borderRadius: "999px",
-  border: "1px solid #eeeeee",
-  background: "#fafafa",
+  border: "1px solid #E3E6EA",
+  background: "#F7F8F9",
   display: "grid",
   placeItems: "center",
   fontSize: "20px",
@@ -247,11 +247,11 @@ const campoBoton = {
 
 const etiqueta = {
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const contador = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "15px",
 };
 
@@ -259,7 +259,7 @@ const leyenda = {
   display: "grid",
   gap: "10px",
   marginTop: "28px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "20px",
 };
 
@@ -275,7 +275,7 @@ const leyendaRol = {
   alignItems: "center",
   gap: "8px",
   fontSize: "14px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const leyendaEmoji = {

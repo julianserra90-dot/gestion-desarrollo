@@ -489,17 +489,17 @@ const fieldLarge = {
 
 const label = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const opcional = {
-  color: "#999999",
+  color: "#8B939E",
   marginLeft: "6px",
 };
 
 const ayudaCampo = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const casilla = {
@@ -507,7 +507,7 @@ const casilla = {
   alignItems: "center",
   gap: "8px",
   fontSize: "14px",
-  color: "#333333",
+  color: "#2E343C",
   cursor: "pointer",
 };
 
@@ -523,8 +523,8 @@ const notaCiudad = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

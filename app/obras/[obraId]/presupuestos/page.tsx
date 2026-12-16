@@ -625,7 +625,7 @@ export default async function PresupuestosPage({
 
 const VERDE = "#15803d";
 
-const nombreConFicha = { color: "inherit", textDecoration: "underline", textDecorationColor: "#cccccc", textUnderlineOffset: "3px" };
+const nombreConFicha = { color: "inherit", textDecoration: "underline", textDecorationColor: "#C4CAD2", textUnderlineOffset: "3px" };
 
 const tagPedido = {
   marginLeft: "8px",
@@ -643,14 +643,14 @@ const botonDuplicar = {
   padding: 0,
   font: "inherit",
   fontSize: "13px",
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   cursor: "pointer",
 };
 
 const montoReferencia = {
   fontSize: "14px",
-  color: "#888888",
+  color: "#5B6470",
 };
 const ROJO = "#b91c1c";
 
@@ -660,7 +660,7 @@ const ROJO = "#b91c1c";
 const estiloFalta = { color: ROJO };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -692,7 +692,7 @@ const tituloRubro = {
 };
 
 const acordeonTipo = {
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   padding: "14px 0",
 };
 
@@ -726,12 +726,12 @@ const tituloTipo = {
   display: "inline-grid",
   gap: "2px",
   fontSize: "15px",
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const cuentaCotizaciones = {
   fontSize: "12px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const dato = {
@@ -743,11 +743,11 @@ const datoLabel = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const sinDato = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "14px",
 };
 
@@ -767,7 +767,7 @@ const accionesTipo = {
 };
 
 const enlaceCotizar = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "13px",
   textDecoration: "underline",
 };
@@ -777,7 +777,7 @@ const contenidoAbierto = {
 };
 
 const sinCotizaciones = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "14px",
   margin: 0,
 };
@@ -788,7 +788,7 @@ const listaCotizaciones = {
 };
 
 const tarjeta = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "12px",
 };
 
@@ -822,8 +822,8 @@ const tagOk = {
 
 const tagDescartada = {
   marginLeft: "8px",
-  border: "1px solid #cccccc",
-  color: "#999999",
+  border: "1px solid #C4CAD2",
+  color: "#8B939E",
   padding: "2px 6px",
   fontSize: "11px",
   textTransform: "uppercase" as const,
@@ -832,7 +832,7 @@ const tagDescartada = {
 
 const detalleCotizacion = {
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
   margin: "8px 0 0",
   lineHeight: 1.5,
 };
@@ -844,18 +844,18 @@ const bloqueItems = {
 const facturadoContra = {
   margin: "10px 0 0",
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const resumenItems = {
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
   cursor: "pointer",
 };
 
 const tablaItems = {
   marginTop: "8px",
-  borderTop: "1px solid #e5e5e5",
+  borderTop: "1px solid #E3E6EA",
   fontSize: "13px",
 };
 
@@ -870,17 +870,17 @@ const filaItems = {
 
 const encabezadoItems = {
   ...filaItems,
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "11px",
   letterSpacing: "0.06em",
   textTransform: "uppercase" as const,
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const renglonItem = {
   ...filaItems,
-  color: "#333333",
-  borderBottom: "1px solid #f2f2f2",
+  color: "#2E343C",
+  borderBottom: "1px solid #EDEFF2",
 };
 
 const derechaItem = {
@@ -895,7 +895,7 @@ const pieCotizacion = {
   flexWrap: "wrap" as const,
   marginTop: "10px",
   fontSize: "13px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const accionesCotizacion = {
@@ -905,7 +905,7 @@ const accionesCotizacion = {
 };
 
 const enlaceSimple = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "13px",
 };

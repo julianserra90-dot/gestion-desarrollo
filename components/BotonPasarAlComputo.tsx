@@ -253,7 +253,7 @@ const fondo = {
   display: "grid",
   placeItems: "center",
   padding: "16px",
-  background: "rgba(17, 17, 17, 0.35)",
+  background: "rgba(28, 32, 38, 0.35)",
 };
 
 const caja = {
@@ -265,7 +265,7 @@ const caja = {
   padding: "20px",
   background: "#ffffff",
   borderRadius: ui.RADIO,
-  boxShadow: "0 20px 60px rgba(17, 17, 17, 0.25)",
+  boxShadow: "0 20px 60px rgba(28, 32, 38, 0.25)",
 };
 
 const cabecera = {
@@ -284,8 +284,8 @@ const titulo = {
 const tablaConBarra = {
   minHeight: 0,
   overflowY: "auto" as const,
-  border: "1px solid #eeeeee",
-  borderRadius: "12px",
+  border: "1px solid #E3E6EA",
+  borderRadius: "8px",
 };
 
 const tabla = {
@@ -297,13 +297,13 @@ const tabla = {
 const th = {
   position: "sticky" as const,
   top: 0,
-  background: "#fafafa",
+  background: "#F7F8F9",
   textAlign: "left" as const,
   fontWeight: 600,
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
   padding: "9px 12px",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   whiteSpace: "nowrap" as const,
 };
 
@@ -314,7 +314,7 @@ const thDer = {
 
 const td = {
   padding: "9px 12px",
-  borderBottom: "1px solid #f2f2f2",
+  borderBottom: "1px solid #EDEFF2",
   verticalAlign: "top" as const,
 };
 
@@ -322,12 +322,12 @@ const tdDer = {
   ...td,
   textAlign: "right" as const,
   whiteSpace: "nowrap" as const,
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const tdFuerte = {
   ...tdDer,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -338,7 +338,7 @@ const nombreDeTarea = {
 const detalle = {
   display: "block",
   fontSize: "12px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const convive = {
@@ -355,7 +355,7 @@ const notas = {
 
 const nota = {
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -373,8 +373,8 @@ const pie = {
 
 const boton = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
+  color: "#1C2026",
+  border: "1px solid #D9DDE3",
   borderRadius: "999px",
   padding: "8px 14px",
   fontSize: "13px",
@@ -383,23 +383,23 @@ const boton = {
 
 const botonFuerte = {
   ...boton,
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   fontWeight: 600,
   textDecoration: "none",
 };
 
 const botonFuerteQuieto = {
   ...botonFuerte,
-  background: "#999999",
-  border: "1px solid #999999",
+  background: "#8B939E",
+  border: "1px solid #8B939E",
   cursor: "default",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "10px 12px",
   fontSize: "13px",
   margin: 0,

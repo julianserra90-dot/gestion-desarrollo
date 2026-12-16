@@ -52,8 +52,8 @@ const base = {
 
 const tagEfectivo = {
   ...base,
-  background: "#f2f2f2",
-  color: "#555555",
+  background: "#EDEFF2",
+  color: "#4A525D",
 };
 
 // Celeste pastel y no verde ni rojo: esos ya significan plata a favor o en

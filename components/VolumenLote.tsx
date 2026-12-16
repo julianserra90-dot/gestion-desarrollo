@@ -138,10 +138,10 @@ export default function VolumenLote({
         onPointerLeave={() => setArrastre(null)}
       >
         {/* El lote en el piso. */}
-        <path d={camino(lote.map((p) => aPantalla(proyectar(p, 0))))} fill="#f2f2f2" stroke="#9a9a9a" strokeWidth={1} />
+        <path d={camino(lote.map((p) => aPantalla(proyectar(p, 0))))} fill="#EDEFF2" stroke="#8B939E" strokeWidth={1} />
 
         {/* La huella en el piso, más oscura: lo que queda afuera es lo que la LFI deja libre. */}
-        <path d={camino(huella.map((p) => aPantalla(proyectar(p, 0))))} fill="#e0e0e0" stroke="#666666" strokeWidth={1} />
+        <path d={camino(huella.map((p) => aPantalla(proyectar(p, 0))))} fill="#e0e0e0" stroke="#5B6470" strokeWidth={1} />
 
         {/* Caras del prisma, de atrás hacia adelante. Las de atrás también se
             pintan, más claras, para que el volumen no quede hueco al girar. */}
@@ -152,7 +152,7 @@ export default function VolumenLote({
                 d={camino(cara.puntos)}
                 fill={cara.visible ? "#ffffff" : "#f7f7f7"}
                 fillOpacity={cara.visible ? 0.96 : 0.6}
-                stroke="#111111"
+                stroke="#1C2026"
                 strokeWidth={cara.visible ? 1.2 : 0.6}
                 strokeOpacity={cara.visible ? 1 : 0.35}
               />
@@ -161,14 +161,14 @@ export default function VolumenLote({
                   const a = aPantalla(proyectar(cara.lado[0], z));
                   const b = aPantalla(proyectar(cara.lado[1], z));
                   return (
-                    <line key={z} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#bbbbbb" strokeWidth={0.8} />
+                    <line key={z} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#AEB5BF" strokeWidth={0.8} />
                   );
                 })}
             </g>
           ))}
 
         {/* El techo. */}
-        {tope && <path d={camino(tope)} fill="#dcdcdc" stroke="#111111" strokeWidth={1.2} />}
+        {tope && <path d={camino(tope)} fill="#D9DDE3" stroke="#1C2026" strokeWidth={1.2} />}
 
         {/* El plano límite, punteado, si está más arriba que la altura máxima. */}
         {limite && (
@@ -258,13 +258,13 @@ const lienzo = {
 
 const textoCota = {
   fontSize: "11px",
-  fill: "#555555",
+  fill: "#4A525D",
   fontFamily: "Arial, Helvetica, sans-serif",
 };
 
 const textoCalle = {
   fontSize: "11px",
-  fill: "#999999",
+  fill: "#8B939E",
   fontFamily: "Arial, Helvetica, sans-serif",
   letterSpacing: "0.08em",
   textTransform: "uppercase" as const,
@@ -273,5 +273,5 @@ const textoCalle = {
 const ayuda = {
   margin: 0,
   fontSize: "12px",
-  color: "#999999",
+  color: "#8B939E",
 };

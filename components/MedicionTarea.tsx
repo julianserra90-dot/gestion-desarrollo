@@ -580,9 +580,9 @@ function agrupar(elementos: ElementoInicial[]) {
 }
 
 const caja = {
-  background: "#fafafa",
-  border: "1px solid #eeeeee",
-  borderRadius: "12px",
+  background: "#F7F8F9",
+  border: "1px solid #E3E6EA",
+  borderRadius: "8px",
   padding: "18px 20px",
   margin: "4px 0 12px",
 };
@@ -591,7 +591,7 @@ const caja = {
 const cajaDelPlano = {
   background: "#f5f8ff",
   border: "1px solid #dbe5fb",
-  borderRadius: "10px",
+  borderRadius: "6px",
   padding: "10px 14px",
   margin: "0 0 14px",
 };
@@ -643,7 +643,7 @@ const celdaDelPlano = {
 
 const cuentaDelPlano = {
   ...celdaDelPlano,
-  color: "#888888",
+  color: "#5B6470",
 };
 
 const cantidadDelPlano = {
@@ -701,7 +701,7 @@ const tabla = {
 };
 
 const celda = {
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   padding: "6px 8px",
   fontSize: "14px",
 };
@@ -716,13 +716,13 @@ const celdaTotal = {
   textAlign: "right" as const,
   whiteSpace: "nowrap" as const,
   fontWeight: 600,
-  color: "#111111",
+  color: "#1C2026",
 };
 
 // Un elemento sin medir no suma: se ve que falta en vez de parecer un cero.
 const celdaFalta = {
   ...celdaTotal,
-  color: "#bbbbbb",
+  color: "#AEB5BF",
   fontWeight: 400,
 };
 
@@ -751,14 +751,14 @@ const inputNivel = {
 
 const subtotalNivel = {
   fontSize: "12px",
-  color: "#888888",
+  color: "#5B6470",
   whiteSpace: "nowrap" as const,
 };
 
 const botonEnNivel = {
   background: "none",
   border: "none",
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "12px",
   cursor: "pointer",
   padding: "2px 4px",
@@ -788,14 +788,14 @@ const inputBase = {
 // La medida que la forma no usa queda a la vista pero desactivada: así se ve
 // que la columna existe y que ese elemento no la necesita.
 const apagado = {
-  background: "#f4f4f4",
-  color: "#bbbbbb",
+  background: "#F3F4F6",
+  color: "#AEB5BF",
 };
 
 const botonQuitar = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "18px",
   cursor: "pointer",
   padding: "0 6px",
@@ -841,7 +841,7 @@ const textoError = {
 const botonPlegar = {
   background: "none",
   border: "none",
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "13px",
   cursor: "pointer",
   padding: "2px 2px",

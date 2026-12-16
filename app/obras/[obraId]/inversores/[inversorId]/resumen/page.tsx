@@ -205,7 +205,7 @@ export default async function ResumenDeFichaPage({
                   <td style={{ ...ui.tdRight, color: c.estado === "Vencida" || c.estado === "Parcial" ? ui.ROJO : undefined }}>
                     {c.pendiente > 0.005 ? plata(c.moneda)(c.pendiente) : "—"}
                   </td>
-                  <td style={{ ...ui.td, color: c.estado === "Vencida" ? ui.ROJO : c.estado === "Pagada" ? ui.VERDE : "#666666" }}>
+                  <td style={{ ...ui.td, color: c.estado === "Vencida" ? ui.ROJO : c.estado === "Pagada" ? ui.VERDE : "#5B6470" }}>
                     {c.estado}
                   </td>
                 </tr>
@@ -253,8 +253,8 @@ const imagenes = {
 const foto = {
   width: "100%",
   display: "block",
-  borderRadius: "10px",
-  border: "1px solid #ececec",
+  borderRadius: "6px",
+  border: "1px solid #E3E6EA",
   breakInside: "avoid" as const,
 };
 
@@ -273,7 +273,7 @@ const encabezado = {
   gap: "24px",
   paddingBottom: "20px",
   marginBottom: "24px",
-  borderBottom: "1px solid #ececec",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const bloque = { marginTop: "28px", breakInside: "avoid" as const };
@@ -284,5 +284,5 @@ const tabla = { ...ui.table, width: "100%", marginTop: "12px" };
 
 const fila = { breakInside: "avoid" as const };
 
-const apagado = { color: "#888888" };
+const apagado = { color: "#5B6470" };
 

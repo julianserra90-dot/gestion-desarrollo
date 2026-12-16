@@ -194,7 +194,7 @@ export default function PagosLoteLista({
                         />
                       </span>
                     ) : (
-                      <span style={{ color: "#aaaaaa" }}>—</span>
+                      <span style={{ color: "#8B939E" }}>—</span>
                     )}
                   </td>
                   <td style={ui.td}>
@@ -267,14 +267,14 @@ const chip = {
   alignItems: "center",
   gap: "6px",
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   cursor: "pointer",
   whiteSpace: "nowrap" as const,
 };
 
 const chipActivo = {
   ...chip,
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const chipCheckbox = {
@@ -288,7 +288,7 @@ const acciones = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
 };
@@ -297,7 +297,7 @@ const botonQuitar = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "14px",
   cursor: "pointer",

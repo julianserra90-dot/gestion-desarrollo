@@ -351,7 +351,7 @@ const encabezado = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
-  color: "#888888",
+  color: "#5B6470",
   padding: "4px 0",
 };
 
@@ -372,7 +372,7 @@ const botonAltura = {
   ...campoChico,
   cursor: "pointer",
   background: "#ffffff",
-  color: "#555555",
+  color: "#4A525D",
   textAlign: "center" as const,
   whiteSpace: "nowrap" as const,
   overflow: "hidden",
@@ -380,13 +380,13 @@ const botonAltura = {
 
 const botonAlturaAbierto = {
   ...botonAltura,
-  borderColor: "#111111",
+  borderColor: "#1C2026",
 };
 
 const botonQuitar = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "15px",
   cursor: "pointer",
   padding: 0,
@@ -395,7 +395,7 @@ const botonQuitar = {
 const botonAgregar = {
   background: "none",
   border: "none",
-  color: "#555555",
+  color: "#4A525D",
   fontSize: "12px",
   cursor: "pointer",
   padding: "0 2px",
@@ -406,13 +406,13 @@ const botonAgregar = {
 
 const rotuloChico = {
   fontSize: "11px",
-  color: "#888888",
+  color: "#5B6470",
 };
 
 const total = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "6px",
   marginTop: "4px",
   fontSize: "13px",

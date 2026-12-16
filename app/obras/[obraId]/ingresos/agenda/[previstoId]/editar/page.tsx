@@ -107,28 +107,28 @@ export default async function EditarPrevistoPage({
 }
 
 const aviso = {
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
 const panelRiesgo = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "24px",
   marginTop: "32px",
 };
 
 const botonPeligro = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "12px 18px",
   fontSize: "14px",
   cursor: "pointer",

@@ -521,20 +521,20 @@ export default async function DolaresPage({
 const row = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "12px",
   marginTop: "12px",
 };
 
 const filaDestacada = {
   ...row,
-  borderTop: "2px solid #111111",
+  borderTop: "2px solid #1C2026",
   paddingTop: "14px",
   marginTop: "14px",
 };
 
 const avisoBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

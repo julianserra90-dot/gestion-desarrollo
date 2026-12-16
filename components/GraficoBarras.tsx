@@ -151,7 +151,7 @@ export default function GraficoBarras({
                 y1={y}
                 x2={ANCHO - MARGEN_DER}
                 y2={y}
-                stroke={i === 0 ? "#dddddd" : "#f2f2f2"}
+                stroke={i === 0 ? "#D9DDE3" : "#EDEFF2"}
               />
               <text x={MARGEN_IZQ - 10} y={y + 3} style={textoEje}>
                 {marcaEje(paso * i)}
@@ -287,7 +287,7 @@ const itemLeyenda = {
   alignItems: "center",
   gap: "8px",
   fontSize: "13px",
-  color: "#555555",
+  color: "#4A525D",
 };
 
 const punto = {
@@ -299,13 +299,13 @@ const punto = {
 
 const textoEje = {
   fontSize: "12px",
-  fill: "#aaaaaa",
+  fill: "#8B939E",
   textAnchor: "end" as const,
 };
 
 const textoEtiqueta = {
   fontSize: "12px",
-  fill: "#888888",
+  fill: "#5B6470",
   textAnchor: "middle" as const,
 };
 
@@ -321,6 +321,6 @@ const grupoConEnlace = {
 };
 
 const vacio = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
 };

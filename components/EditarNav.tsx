@@ -42,11 +42,11 @@ const contenedor = {
   gap: "20px",
   marginBottom: "32px",
   paddingBottom: "12px",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const item = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
   fontSize: "14px",
   paddingBottom: "4px",
@@ -55,6 +55,6 @@ const item = {
 
 const itemActivo = {
   ...item,
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
 };

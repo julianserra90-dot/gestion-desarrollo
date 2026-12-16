@@ -34,7 +34,7 @@ const MARCO_ANCHO = 350;
 const MARCO_ALTO = (MARCO_ANCHO * SALIDA_ALTO) / SALIDA_ANCHO;
 
 /** El mismo gris que la tarjeta del listado, para que el borde no se vea. */
-const FONDO = "#f4f4f4";
+const FONDO = "#F3F4F6";
 
 /** Hasta cuánto se puede acercar sobre el mínimo. Cuatro alcanza para llenar
  *  el marco incluso con una foto bien vertical. */
@@ -346,7 +346,7 @@ const marco = {
   // El mismo gris con el que se va a guardar, así la vista previa no miente
   // sobre lo que sobra a los costados.
   background: FONDO,
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   touchAction: "none" as const,
 };
 
@@ -359,7 +359,7 @@ const previa = {
   objectFit: "contain" as const,
   background: FONDO,
   display: "block" as const,
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
 };
 
 const vacio = {
@@ -368,15 +368,15 @@ const vacio = {
   display: "flex" as const,
   alignItems: "center" as const,
   justifyContent: "center" as const,
-  background: "#f2f2f2",
-  border: "1px dashed #cccccc",
-  color: "#999999",
+  background: "#EDEFF2",
+  border: "1px dashed #C4CAD2",
+  color: "#8B939E",
   fontSize: "14px",
 };
 
 const ayuda = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   margin: "10px 0 0",
 };
 
@@ -396,7 +396,7 @@ const acciones = {
 
 const botonQuitar = {
   background: "none",
-  border: "1px solid #dcdcdc",
+  border: "1px solid #D9DDE3",
   padding: "12px 18px",
   fontSize: "14px",
   color: "#b91c1c",
@@ -404,7 +404,7 @@ const botonQuitar = {
 };
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "12px",
   marginBottom: "16px",
   fontSize: "14px",

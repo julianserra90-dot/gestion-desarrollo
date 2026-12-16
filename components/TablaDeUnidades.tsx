@@ -351,17 +351,17 @@ const miniatura = {
   border: "1px dashed #d4d4d4",
   overflow: "hidden",
   cursor: "pointer",
-  background: "#fafafa",
+  background: "#F7F8F9",
 };
 
-const apagado = { color: "#999999", fontSize: "12px" };
+const apagado = { color: "#8B939E", fontSize: "12px" };
 
 const enlace = { color: "inherit", textDecoration: "none" };
 
 const botonBorrar = {
   background: "none",
   border: "none",
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "16px",
   cursor: "pointer",
 };

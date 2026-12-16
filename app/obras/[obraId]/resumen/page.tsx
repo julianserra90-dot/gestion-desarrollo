@@ -488,7 +488,7 @@ const hoja = {
   margin: "0 auto",
   padding: "28px 24px 48px",
   background: "#ffffff",
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "12px",
 };
 
@@ -504,7 +504,7 @@ const encabezado = {
   justifyContent: "space-between",
   alignItems: "flex-end",
   gap: "16px",
-  borderBottom: "2px solid #111111",
+  borderBottom: "2px solid #1C2026",
   paddingBottom: "12px",
   marginBottom: "22px",
 };
@@ -513,13 +513,13 @@ const sobretitulo = {
   fontSize: "11px",
   letterSpacing: "0.12em",
   textTransform: "uppercase" as const,
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
 const titulo = { fontSize: "24px", fontWeight: 700, margin: "4px 0 2px" };
 
-const datos = { fontSize: "13px", color: "#555555", margin: 0 };
+const datos = { fontSize: "13px", color: "#4A525D", margin: 0 };
 
 const seccion = { marginBottom: "24px" };
 
@@ -528,7 +528,7 @@ const tituloSeccion = {
   fontWeight: 700,
   margin: "0 0 10px",
   paddingBottom: "4px",
-  borderBottom: "1px solid #dddddd",
+  borderBottom: "1px solid #D9DDE3",
 };
 
 // Tres por fila, sin cajas: en papel una grilla de números limpia se lee
@@ -546,7 +546,7 @@ const rotuloDato = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.04em",
-  color: "#666666",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -557,7 +557,7 @@ const valorDato = {
   overflowWrap: "break-word" as const,
 };
 
-const aclaracion = { fontSize: "11px", color: "#777777", margin: "2px 0 0" };
+const aclaracion = { fontSize: "11px", color: "#5B6470", margin: "2px 0 0" };
 
 const tabla = { width: "100%", borderCollapse: "collapse" as const, tableLayout: "fixed" as const };
 
@@ -568,9 +568,9 @@ const th = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.04em",
-  color: "#666666",
+  color: "#5B6470",
   padding: RELLENO,
-  borderBottom: "1px solid #cccccc",
+  borderBottom: "1px solid #C4CAD2",
   whiteSpace: "nowrap" as const,
 };
 
@@ -578,26 +578,26 @@ const thTexto = { ...th, textAlign: "left" as const };
 
 const thNum = { ...th, textAlign: "right" as const };
 
-const td = { padding: RELLENO, borderBottom: "1px solid #eeeeee", verticalAlign: "top" as const };
+const td = { padding: RELLENO, borderBottom: "1px solid #E3E6EA", verticalAlign: "top" as const };
 
 const tdNum = { ...td, textAlign: "right" as const, whiteSpace: "nowrap" as const };
 
 const total = {
   padding: RELLENO,
   fontWeight: 700,
-  borderTop: "2px solid #111111",
+  borderTop: "2px solid #1C2026",
 };
 
 const totalNum = { ...total, textAlign: "right" as const, whiteSpace: "nowrap" as const };
 
-const nota = { fontSize: "11px", color: "#777777", margin: "8px 0 0", lineHeight: 1.5 };
+const nota = { fontSize: "11px", color: "#5B6470", margin: "8px 0 0", lineHeight: 1.5 };
 
-const vacio = { color: "#777777", margin: 0 };
+const vacio = { color: "#5B6470", margin: 0 };
 
 const pie = {
   fontSize: "10px",
-  color: "#999999",
-  borderTop: "1px solid #eeeeee",
+  color: "#8B939E",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "8px",
   marginTop: "8px",
 };

@@ -171,7 +171,7 @@ export default function FilaProveedor({
             usuario, 15/12/2026: que todo se vaya vinculando). */}
         <p style={usoTexto}>
           {describirUso(uso)} ·{" "}
-          <Link href={`/obras/${obra.slug}/proveedor/${p.id}`} style={{ color: "#111111", textDecoration: "underline", textUnderlineOffset: "3px" }}>
+          <Link href={`/obras/${obra.slug}/proveedor/${p.id}`} style={{ color: "#1C2026", textDecoration: "underline", textUnderlineOffset: "3px" }}>
             Ver ficha
           </Link>
         </p>
@@ -326,13 +326,13 @@ const campo = {
 
 const etiqueta = {
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 export const fila = {
   display: "grid",
   gap: "6px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "16px",
 };
 
@@ -362,8 +362,8 @@ const tacho = {
 const tachoInerte = {
   ...tacho,
   background: "#ffffff",
-  color: "#cccccc",
-  borderColor: "#e5e5e5",
+  color: "#C4CAD2",
+  borderColor: "#E3E6EA",
   cursor: "default",
 };
 

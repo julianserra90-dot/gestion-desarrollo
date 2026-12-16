@@ -100,8 +100,8 @@ export default async function ResumenDeProveedorPage({
                 <tr key={c.id} style={fila}>
                   <td style={ui.td}>{formatDate(c.fecha)}</td>
                   <td style={ui.td}>{c.rubro}</td>
-                  <td style={{ ...ui.td, color: "#666666" }}>{c.tipo}</td>
-                  <td style={{ ...ui.td, color: c.estado === "Aprobado" ? ui.VERDE : "#666666" }}>{c.estado}</td>
+                  <td style={{ ...ui.td, color: "#5B6470" }}>{c.tipo}</td>
+                  <td style={{ ...ui.td, color: c.estado === "Aprobado" ? ui.VERDE : "#5B6470" }}>{c.estado}</td>
                   <td style={ui.tdRight}>{c.moneda === "USD" ? formatUSD(c.monto) : formatMoney(c.monto)}</td>
                 </tr>
               ))}
@@ -131,7 +131,7 @@ export default async function ResumenDeProveedorPage({
                   <td style={ui.td}>{formatDate(g.fecha)}</td>
                   <td style={ui.td}>{g.rubro}</td>
                   <td style={ui.td}>{g.detalle}</td>
-                  <td style={{ ...ui.td, color: "#666666" }}>{g.tipoFactura ?? "—"}</td>
+                  <td style={{ ...ui.td, color: "#5B6470" }}>{g.tipoFactura ?? "—"}</td>
                   <td style={ui.tdRight}>{formatMoney(g.monto)}</td>
                 </tr>
               ))}
@@ -152,7 +152,7 @@ const encabezado = {
   gap: "24px",
   paddingBottom: "20px",
   marginBottom: "24px",
-  borderBottom: "1px solid #ececec",
+  borderBottom: "1px solid #E3E6EA",
 };
 
 const bloque = { marginTop: "28px" };

@@ -89,7 +89,7 @@ const header = {
   justifyContent: "space-between",
   alignItems: "flex-start",
   gap: "16px",
-  borderBottom: "1px solid #e5e5e5",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "20px",
   marginBottom: "20px",
 };
@@ -111,13 +111,13 @@ const marco = {
   width: "100%",
   height: "calc(100vh - 220px)",
   minHeight: "500px",
-  border: "1px solid #e5e5e5",
-  background: "#f5f5f5",
+  border: "1px solid #E3E6EA",
+  background: "#F3F4F6",
 };
 
 const marcoImagen = {
-  border: "1px solid #e5e5e5",
-  background: "#f5f5f5",
+  border: "1px solid #E3E6EA",
+  background: "#F3F4F6",
   padding: "16px",
   display: "flex",
   justifyContent: "center",

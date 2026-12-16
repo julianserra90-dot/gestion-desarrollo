@@ -129,13 +129,13 @@ export default function TablaGastosRubro({
 }
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
 const celdaVacia = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   padding: "24px 12px",
 };

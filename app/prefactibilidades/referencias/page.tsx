@@ -135,20 +135,20 @@ const formAlta = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
   textDecoration: "none",
 };
 
 const enlaceSuave = {
-  color: "#666666",
+  color: "#5B6470",
   textDecoration: "none",
-  borderBottom: "1px solid #cccccc",
+  borderBottom: "1px solid #C4CAD2",
 };
 
 const errorBox = {
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",

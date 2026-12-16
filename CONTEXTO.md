@@ -5397,3 +5397,12 @@ El editor de plantas y el visor 3D pasan a una sola identidad, tomando a Archica
 - 3D: la regla y su lectura van en la barra de estado, el botón "2D" flotante es ahora una pestaña, y los menús y el panel quedan planos sobre fondo #E4E7EB.
 - Todo en modo claro: el menú lateral de la obra sigue siendo el de siempre. `Volver` y `BotonDefinirPisos` aceptan `aspecto` para tomar el estilo de la mesa.
 - Pendiente: llevar esta identidad al resto de la app.
+
+## La identidad de la mesa técnica en toda la app (15/12/2026)
+
+El resto de las pantallas toma el aspecto del 2D y el 3D. Es sólo estética: la estructura, los textos, los tamaños y las funciones quedan tal cual. Todo es modo claro (el usuario no quiere menús oscuros).
+
+- La página va sobre el gris #F3F4F6, con los paneles en blanco encima: borde fino #D9DDE3, esquinas de 6 a 8 px y sin la sombra que los hacía flotar. Se hace en `components/ui.ts` (SOMBRA, BORDE, RADIO, botones, inputs, tablas), `AppShell`, la portada y el login.
+- Los menús laterales (`ObraSidebar`, `AppSidebarRail`) son blancos, con la fila activa en azul suave (#E8F0FE / #1D4ED8).
+- Las barras de avance usan el azul de acento. El botón principal es el tinta #1C2026, como el Guardar del 2D.
+- Los grises sueltos de las pantallas pasan a la escala de la mesa (#1C2026, #4A525D, #5B6470, #8B939E, #D9DDE3, #E3E6EA…). Lo hizo un reemplazo mecánico de colores y radios; no tocó el 2D, el 3D ni `Ventas3D`. El verde y el rojo de la plata siguen iguales.

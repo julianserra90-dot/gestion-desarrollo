@@ -283,7 +283,7 @@ const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
 const compacta = { whiteSpace: "nowrap" as const };
 
 const editarLink = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "14px",
   textDecoration: "underline",
 };

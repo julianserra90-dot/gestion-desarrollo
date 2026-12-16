@@ -136,7 +136,7 @@ export default function TablaMovimientos({
                       Comprobante
                     </Link>
                   ) : (
-                    <span style={{ color: "#bbbbbb" }}>—</span>
+                    <span style={{ color: "#AEB5BF" }}>—</span>
                   )
                 ) : (
                   <EtiquetaComprobante
@@ -148,14 +148,14 @@ export default function TablaMovimientos({
               </td>
               <td style={ui.tdRight}>
                 {mov.ars === 0 ? (
-                  <span style={{ color: "#bbbbbb" }}>—</span>
+                  <span style={{ color: "#AEB5BF" }}>—</span>
                 ) : (
                   `${mov.ars > 0 ? "+" : "−"} ${formatMoney(Math.abs(mov.ars))}`
                 )}
               </td>
               <td style={ui.tdRight}>
                 {mov.usd === 0 ? (
-                  <span style={{ color: "#bbbbbb" }}>—</span>
+                  <span style={{ color: "#AEB5BF" }}>—</span>
                 ) : (
                   `${mov.usd > 0 ? "+" : "−"} ${formatUSD(Math.abs(mov.usd))}`
                 )}
@@ -185,31 +185,31 @@ const tagBase = {
 
 const tagEntrada = {
   ...tagBase,
-  background: "#f2f2f2",
-  color: "#555555",
+  background: "#EDEFF2",
+  color: "#4A525D",
 };
 
 const tagSalida = {
   ...tagBase,
-  border: "1px solid #e5e5e5",
-  color: "#777777",
+  border: "1px solid #E3E6EA",
+  color: "#5B6470",
 };
 
 const compacta = { whiteSpace: "nowrap" as const };
 
 const editarLink = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "14px",
   textDecoration: "underline",
 };
 
 const quienLink = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
 const comprobanteLink = {
-  color: "#333333",
+  color: "#2E343C",
   textDecoration: "underline",
   fontSize: "13px",
 };
@@ -217,6 +217,6 @@ const comprobanteLink = {
 const celdaVacia = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   padding: "24px 12px",
 };

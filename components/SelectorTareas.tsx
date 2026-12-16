@@ -226,12 +226,12 @@ const tituloRubro = {
 
 const cuenta = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const cuentaActiva = {
   ...cuenta,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -249,8 +249,8 @@ const encabezado = {
   fontWeight: 600,
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
-  color: "#111111",
-  borderBottom: "1px solid #eeeeee",
+  color: "#1C2026",
+  borderBottom: "1px solid #E3E6EA",
   padding: "10px 0",
 };
 
@@ -260,9 +260,9 @@ const fila = {
   gap: "12px",
   alignItems: "center",
   padding: "9px 0",
-  borderBottom: "1px solid #f2f2f2",
+  borderBottom: "1px solid #EDEFF2",
   fontSize: "14px",
-  color: "#333333",
+  color: "#2E343C",
 };
 
 const filaElegida = {
@@ -273,21 +273,21 @@ const filaElegida = {
 const subrubro = {
   fontSize: "12px",
   fontWeight: 600,
-  color: "#777777",
+  color: "#5B6470",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   margin: "16px 0 4px",
 };
 
 const gris = {
-  color: "#888888",
+  color: "#5B6470",
 };
 
 const enlace = {
   background: "none",
   border: "none",
   padding: 0,
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "13px",
   cursor: "pointer",

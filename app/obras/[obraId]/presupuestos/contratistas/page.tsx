@@ -181,7 +181,7 @@ export default async function ContratistasPage({
 }
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -189,14 +189,14 @@ const errorBox = {
 
 const okBox = {
   ...errorBox,
-  borderColor: "#dcdcdc",
-  color: "#555555",
+  borderColor: "#D9DDE3",
+  color: "#4A525D",
 };
 
 const avisoBox = {
   ...errorBox,
-  borderColor: "#dcdcdc",
-  color: "#777777",
+  borderColor: "#D9DDE3",
+  color: "#5B6470",
 };
 
 const acordeon = {

@@ -142,7 +142,7 @@ function capitalizar(texto: string) {
 }
 
 const errorBox = {
-  border: "1px solid #111111",
+  border: "1px solid #1C2026",
   padding: "14px",
   marginBottom: "20px",
   fontSize: "14px",
@@ -164,7 +164,7 @@ const campo = {
 const botonBorrar = {
   background: "none",
   border: "none",
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "underline",
   cursor: "pointer",
   fontSize: "13px",

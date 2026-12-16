@@ -130,9 +130,9 @@ const filtros = {
 };
 
 const filtro = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "none",
-  border: "1px solid #e5e5e5",
+  border: "1px solid #E3E6EA",
   padding: "10px 14px",
   fontSize: "14px",
   background: "#ffffff",
@@ -141,8 +141,8 @@ const filtro = {
 const filtroActivo = {
   ...filtro,
   color: "#ffffff",
-  border: "1px solid #111111",
-  background: "#111111",
+  border: "1px solid #1C2026",
+  background: "#1C2026",
 };
 
 const contador = {

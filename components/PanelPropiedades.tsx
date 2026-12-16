@@ -120,7 +120,7 @@ export function BotonIcono({
       onClick={onClick}
       title={nombre}
       aria-label={nombre}
-      style={{ ...botonIcono, color: peligro ? "#b42318" : "#666666" }}
+      style={{ ...botonIcono, color: peligro ? "#b42318" : "#5B6470" }}
     >
       <Icono nombre={icono} />
     </button>
@@ -171,7 +171,7 @@ export function Fila({
 }) {
   return (
     <div style={fila}>
-      <span style={{ color: "#888888", display: "flex" }}>
+      <span style={{ color: "#5B6470", display: "flex" }}>
         <Icono nombre={icono} />
       </span>
       <span style={nombreDeFila}>{nombre}</span>
@@ -409,7 +409,7 @@ export function AlturaDeCapa({
   const tipoDeHasta = typeof hasta === "number" ? "altura" : hasta;
   return (
     <div style={{ ...fila, alignItems: "center" }}>
-      <span style={{ color: "#888888", display: "flex" }}>
+      <span style={{ color: "#5B6470", display: "flex" }}>
         <Icono nombre="altura" />
       </span>
       <svg
@@ -437,7 +437,7 @@ export function AlturaDeCapa({
             cy={y(borde === "hasta" ? arriba : abajo)}
             r={4.5}
             fill="#ffffff"
-            stroke="#333333"
+            stroke="#2E343C"
             strokeWidth={1.2}
             style={{ cursor: "ns-resize" }}
             onPointerDown={(e) => {
@@ -533,13 +533,13 @@ export function Pila({
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
               fontWeight: c.id === elegida ? 600 : 400,
-              color: c.id === elegida ? "#111111" : "#555555",
+              color: c.id === elegida ? "#1C2026" : "#4A525D",
             }}
             title={c.nombre}
           >
             {c.nombre}
           </span>
-          <span style={{ textAlign: "right", color: "#888888" }}>{c.espesor}</span>
+          <span style={{ textAlign: "right", color: "#5B6470" }}>{c.espesor}</span>
         </div>
       ))}
     </div>
@@ -606,7 +606,7 @@ export function MiniPlanta({
             key={i}
             points={puntos(p.puntos)}
             fill={p.color}
-            stroke={p.elegida ? "#111111" : p.color}
+            stroke={p.elegida ? "#1C2026" : p.color}
             strokeWidth={p.elegida ? 2 : 3}
             vectorEffect="non-scaling-stroke"
             style={{ cursor: "pointer" }}
@@ -704,7 +704,7 @@ export function CorteDeMuro({
                 width={f.ancho}
                 height={34}
                 fill={f.color}
-                stroke={esElegida ? "#111111" : "#ffffff"}
+                stroke={esElegida ? "#1C2026" : "#ffffff"}
                 strokeWidth={esElegida ? 1.5 : 0.5}
               />
               {i === exterior.length &&
@@ -733,7 +733,7 @@ export function CorteDeMuro({
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={capa.nombre}>
               {capa.nombre}
             </span>
-            <span style={{ color: "#888888", textAlign: "right" }}>{cm(capa.espesor)} cm</span>
+            <span style={{ color: "#5B6470", textAlign: "right" }}>{cm(capa.espesor)} cm</span>
             <span style={{ display: "flex", gap: "2px" }}>
               {alAbrir && <BotonIcono icono="capa" nombre="Abrir la capa" onClick={() => alAbrir(id)} />}
               {alQuitar && (

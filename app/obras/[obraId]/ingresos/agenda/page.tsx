@@ -221,12 +221,12 @@ const botones = {
 
 const observaciones = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   marginTop: "4px",
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "14px",
   textDecoration: "underline",
 };
@@ -239,7 +239,7 @@ const estadoOk = {
 
 const estadoNota = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const estadoVencida = {
@@ -248,6 +248,6 @@ const estadoVencida = {
 };
 
 const estadoPendiente = {
-  color: "#777777",
+  color: "#5B6470",
   fontSize: "14px",
 };

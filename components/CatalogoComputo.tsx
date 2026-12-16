@@ -313,12 +313,12 @@ const tituloPanel = {
 
 const cuentaPanel = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
 };
 
 const cuentaPanelActiva = {
   ...cuentaPanel,
-  color: "#111111",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -341,7 +341,7 @@ const lista = {
 };
 
 const bloque = {
-  borderBottom: "1px solid #f0f0f0",
+  borderBottom: "1px solid #EDEFF2",
   paddingBottom: "6px",
   breakInside: "avoid" as const,
 };
@@ -350,14 +350,14 @@ const resumenRubro = {
   cursor: "pointer",
   fontSize: "14px",
   fontWeight: 600,
-  color: "#111111",
+  color: "#1C2026",
   padding: "6px 0",
 };
 
 const contador = {
   display: "inline-block",
   marginLeft: "8px",
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
   borderRadius: "999px",
   fontSize: "11px",
@@ -375,7 +375,7 @@ const accionesRubro = {
 
 const enlaceConfigurar = {
   fontSize: "12px",
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
 };
 
@@ -386,7 +386,7 @@ const fila = {
   padding: "6px 6px",
   borderRadius: "8px",
   fontSize: "13px",
-  color: "#333333",
+  color: "#2E343C",
   cursor: "pointer",
   lineHeight: 1.35,
 };
@@ -395,11 +395,11 @@ const filaElegida = {
   ...fila,
   background: "#f3f3f3",
   fontWeight: 600,
-  color: "#111111",
+  color: "#1C2026",
 };
 
 const unidad = {
-  color: "#999999",
+  color: "#8B939E",
   fontSize: "12px",
   whiteSpace: "nowrap" as const,
 };
@@ -407,7 +407,7 @@ const unidad = {
 const subrubro = {
   fontSize: "10px",
   fontWeight: 600,
-  color: "#888888",
+  color: "#5B6470",
   textTransform: "uppercase" as const,
   letterSpacing: "0.06em",
   margin: "10px 0 2px 6px",
@@ -417,7 +417,7 @@ const enlace = {
   background: "none",
   border: "none",
   padding: "0 6px",
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
   fontSize: "12px",
   cursor: "pointer",
@@ -435,8 +435,8 @@ const formCrear = {
   alignItems: "center",
   gap: "8px",
   marginBottom: "16px",
-  background: "#fafafa",
-  borderRadius: "10px",
+  background: "#F7F8F9",
+  borderRadius: "6px",
   padding: "10px",
 };
 

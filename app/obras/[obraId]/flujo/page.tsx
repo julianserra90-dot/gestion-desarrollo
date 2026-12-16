@@ -316,7 +316,7 @@ export default async function FlujoPage({
 }
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
@@ -329,7 +329,7 @@ const selector = {
 };
 
 const opcion = {
-  color: "#777777",
+  color: "#5B6470",
   textDecoration: "none",
   fontSize: "14px",
   paddingBottom: "4px",
@@ -338,6 +338,6 @@ const opcion = {
 
 const opcionActiva = {
   ...opcion,
-  color: "#111111",
-  borderBottom: "2px solid #111111",
+  color: "#1C2026",
+  borderBottom: "2px solid #1C2026",
 };

@@ -204,8 +204,8 @@ export default async function Home({
 
 const page = {
   minHeight: "100vh",
-  background: "#ffffff",
-  color: "#111111",
+  background: "#F3F4F6",
+  color: "#1C2026",
   fontFamily: "Arial, Helvetica, sans-serif",
   padding: `56px 56px 56px ${ANCHO_SIDEBAR_CERRADO + 56}px`,
 };
@@ -214,7 +214,7 @@ const header = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "flex-start",
-  borderBottom: "1px solid #eeeeee",
+  borderBottom: "1px solid #E3E6EA",
   paddingBottom: "32px",
   marginBottom: "40px",
 };
@@ -229,7 +229,7 @@ const eyebrow = {
   fontSize: "12px",
   textTransform: "uppercase" as const,
   letterSpacing: "0.1em",
-  color: "#777777",
+  color: "#5B6470",
   margin: 0,
 };
 
@@ -246,7 +246,7 @@ const title = {
 };
 
 const subtitle = {
-  color: "#666666",
+  color: "#5B6470",
   margin: 0,
   fontSize: "16px",
 };
@@ -256,19 +256,19 @@ const subtitle = {
 // secundaria.
 const buttonLinkSecundario = {
   background: "#ffffff",
-  color: "#111111",
-  border: "1px solid #dcdcdc",
-  borderRadius: "10px",
+  color: "#1C2026",
+  border: "1px solid #D9DDE3",
+  borderRadius: "6px",
   padding: "12px 20px",
   fontSize: "14px",
   textDecoration: "none",
 };
 
 const buttonLink = {
-  background: "#111111",
+  background: "#1C2026",
   color: "#ffffff",
-  border: "1px solid #111111",
-  borderRadius: "10px",
+  border: "1px solid #1C2026",
+  borderRadius: "6px",
   padding: "12px 20px",
   fontSize: "14px",
   textDecoration: "none",
@@ -277,11 +277,11 @@ const buttonLink = {
 const footerNota = {
   marginTop: "40px",
   paddingTop: "24px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
 };
 
 const footerLink = {
-  color: "#666666",
+  color: "#5B6470",
   fontSize: "14px",
 };
 
@@ -312,15 +312,15 @@ const obraGrid = {
 };
 
 const obraCard = {
-  border: "1px solid rgba(17, 17, 17, 0.06)",
-  borderRadius: "18px",
+  border: "1px solid rgba(28, 32, 38, 0.06)",
+  borderRadius: "8px",
   textDecoration: "none",
-  color: "#111111",
+  color: "#1C2026",
   display: "flex",
   flexDirection: "column" as const,
   background: "#ffffff",
   boxShadow:
-    "0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 28px -14px rgba(17, 17, 17, 0.16)",
+    "0 1px 2px rgba(28, 32, 38, 0.04), 0 12px 28px -14px rgba(28, 32, 38, 0.16)",
   overflow: "hidden" as const,
 };
 
@@ -335,7 +335,7 @@ const obraImagen = {
   aspectRatio: "16 / 9",
   objectFit: "contain" as const,
   display: "block",
-  background: "#f4f4f4",
+  background: "#F3F4F6",
 };
 
 const obraContenido = {
@@ -359,13 +359,13 @@ const obraTitle = {
 };
 
 const obraAddress = {
-  color: "#333333",
+  color: "#2E343C",
   margin: 0,
   fontSize: "16px",
 };
 
 const obraLocation = {
-  color: "#999999",
+  color: "#8B939E",
   margin: "3px 0 0",
   fontSize: "13px",
 };
@@ -377,7 +377,7 @@ const progressBlock = {
 const progressTop = {
   display: "flex",
   justifyContent: "space-between",
-  color: "#555555",
+  color: "#4A525D",
   fontSize: "14px",
   marginBottom: "10px",
 };
@@ -385,13 +385,13 @@ const progressTop = {
 const progressBackground = {
   height: "8px",
   borderRadius: "999px",
-  background: "#eeeeee",
+  background: "#E3E6EA",
 };
 
 const progressFill = {
   height: "8px",
   borderRadius: "999px",
-  background: "#111111",
+  background: "#1C2026",
 };
 
 const meta = {
@@ -401,9 +401,9 @@ const meta = {
 const metaRow = {
   display: "flex",
   justifyContent: "space-between",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   paddingTop: "6px",
   marginTop: "6px",
-  color: "#444444",
+  color: "#3C434D",
   fontSize: "14px",
 };

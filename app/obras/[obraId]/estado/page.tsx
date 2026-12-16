@@ -465,7 +465,7 @@ const numeroMedio = {
 
 const deTotal = {
   fontSize: "15px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const statTexto = {
@@ -481,14 +481,14 @@ const textoAlerta = {
 
 const pieBarra = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   margin: "10px 0 0",
 };
 
 const lecturaDesvio = {
   marginTop: "28px",
   paddingTop: "20px",
-  borderTop: "1px solid #eeeeee",
+  borderTop: "1px solid #E3E6EA",
   fontSize: "16px",
 };
 
@@ -510,7 +510,7 @@ const tituloActividad = {
 };
 
 const enlace = {
-  color: "#111111",
+  color: "#1C2026",
   textDecoration: "underline",
 };
 
@@ -529,7 +529,7 @@ const fichaValor = {
 
 const superficieTexto = {
   fontSize: "14px",
-  color: "#777777",
+  color: "#5B6470",
 };
 
 const celdaNumero = {
@@ -542,25 +542,25 @@ const filaInversion = {
   justifyContent: "space-between",
   gap: "16px",
   padding: "10px 0",
-  color: "#444444",
-  borderTop: "1px solid #eeeeee",
+  color: "#3C434D",
+  borderTop: "1px solid #E3E6EA",
 };
 
 const filaInversionTotal = {
-  borderTop: "2px solid #111111",
-  color: "#111111",
+  borderTop: "2px solid #1C2026",
+  color: "#1C2026",
   fontSize: "17px",
 };
 
 const incidenciaTexto = {
-  color: "#999999",
+  color: "#8B939E",
   fontWeight: 400,
   fontSize: "14px",
 };
 
 const aclaracionPie = {
   fontSize: "13px",
-  color: "#999999",
+  color: "#8B939E",
   marginTop: "16px",
 };
 

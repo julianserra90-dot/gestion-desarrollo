@@ -220,7 +220,7 @@ export default async function IngresosPage({
                         {(cuota.moneda === "USD" ? formatUSD : formatMoney)(cuota.pendiente)}
                       </td>
                       <td style={ui.td}>
-                        <span style={{ ...chip, color: atrasada ? ui.ROJO : "#999999", borderColor: atrasada ? ui.ROJO : "#999999" }}>
+                        <span style={{ ...chip, color: atrasada ? ui.ROJO : "#8B939E", borderColor: atrasada ? ui.ROJO : "#8B939E" }}>
                           {atrasada ? (cuota.pagado > 0 ? "Parcial" : "Vencida") : "A vencer"}
                         </span>
                       </td>
@@ -268,11 +268,11 @@ export default async function IngresosPage({
   );
 }
 
-const nombreFicha = { color: "#111111", fontWeight: 600, textDecoration: "none" };
+const nombreFicha = { color: "#1C2026", fontWeight: 600, textDecoration: "none" };
 
-const apagado = { fontSize: "13px", color: "#999999", marginTop: "4px" };
+const apagado = { fontSize: "13px", color: "#8B939E", marginTop: "4px" };
 
-const enlaceCobro = { color: "#111111", fontSize: "14px", textDecoration: "underline", whiteSpace: "nowrap" as const };
+const enlaceCobro = { color: "#1C2026", fontSize: "14px", textDecoration: "underline", whiteSpace: "nowrap" as const };
 
 const chip = {
   display: "inline-block",

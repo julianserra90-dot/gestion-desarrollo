@@ -165,8 +165,8 @@ export default function TablaPagosProveedor({
 
 const tdTotal = {
   padding: "14px 12px",
-  borderTop: "2px solid #111111",
-  color: "#111111",
+  borderTop: "2px solid #1C2026",
+  color: "#1C2026",
   fontWeight: 600,
 };
 
@@ -177,7 +177,7 @@ const tdTotalRight = {
 
 // El mismo lápiz de la fila de Gastos.
 const lapizLink = {
-  color: "#111111",
+  color: "#1C2026",
   fontSize: "17px",
   lineHeight: 1,
   textDecoration: "none",
@@ -186,6 +186,6 @@ const lapizLink = {
 const celdaVacia = {
   ...ui.td,
   textAlign: "center" as const,
-  color: "#999999",
+  color: "#8B939E",
   padding: "24px 12px",
 };
