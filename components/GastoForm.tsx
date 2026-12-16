@@ -5,6 +5,7 @@ import { useState } from "react";
 import BotonConfirmar from "@/components/BotonConfirmar";
 import DetallePredefinido from "@/components/DetallePredefinido";
 import InputMonto, { formatearMonto } from "@/components/InputMonto";
+import LugarDeEntrega from "@/components/LugarDeEntrega";
 import ItemsDeMaterial, {
   type ItemCargado,
   type MaterialOpcion,
@@ -1480,13 +1481,47 @@ export default function GastoForm({
                 es opcional— y dos cosas con el mismo nombre en la misma
                 pantalla se confunden. Esto es otra cosa: el control de qué
                 material entró a la obra. */}
+            {/* El estado de la compra: si ya se entregó y dónde. Va aparte del
+                detalle (pedido del usuario, 16/12/2026: "Entrega / En" no se
+                entendía). Con remitos cargados a mano no se ofrece: se sigue
+                desde la ficha. */}
             {tipoGasto === "Materiales" && (
               <div style={fieldAncho}>
-                <span style={labelCampo}>Detallar materiales de compra</span>
+                {!esAcopio && entrega !== "manual" && (
+                  <div style={filaEntrega}>
+                    <label style={campoEntrega}>
+                      <span style={labelCampo}>Estado de la compra</span>
+                      <select
+                        name="entrega"
+                        value={entrega}
+                        onChange={(e) => setEntrega(e.target.value)}
+                        style={ui.input}
+                      >
+                        <option value="todo">Entregado</option>
+                        <option value="parte">Entrega parcial</option>
+                        <option value="pendiente">Pendiente de entrega</option>
+                      </select>
+                    </label>
+                    {entrega === "todo" && (
+                      <LugarDeEntrega
+                        name="entrega_deposito_id"
+                        depositos={depositos}
+                        inicial={entregaInicial?.depositoId ?? delBorrador("entrega_deposito_id") ?? ""}
+                      />
+                    )}
+                  </div>
+                )}
+                {!esAcopio && entrega === "manual" && (
+                  <>
+                    <span style={labelCampo}>Estado de la compra</span>
+                    <span style={ayudaCampo}>Según sus remitos.</span>
+                    <input type="hidden" name="entrega" value="manual" />
+                  </>
+                )}
 
                 {/* Se paga hoy y el material entra a la obra después. El
                     detalle de acá es lo que quedó acopiado, si se sabe; lo
-                    que entra se registra retiro por retiro desde la ficha. */}
+                    que entra se registra remito por remito desde la ficha. */}
                 <label style={casillaIva}>
                   <input
                     type="checkbox"
@@ -1503,44 +1538,13 @@ export default function GastoForm({
                     gasto, y eso es lo que suma en Materiales.
                   </span>
                 )}
+              </div>
+            )}
 
-                {/* Qué llegó de la compra. Con remitos cargados a mano no se
-                    ofrece: la entrega se lleva desde la ficha. */}
-                {!esAcopio && entrega !== "manual" && (
-                  <div style={filaEntrega}>
-                    <label style={campoEntrega}>
-                      <span style={labelCampo}>Entrega</span>
-                      <select
-                        name="entrega"
-                        value={entrega}
-                        onChange={(e) => setEntrega(e.target.value)}
-                        style={ui.input}
-                      >
-                        <option value="todo">Entró todo</option>
-                        <option value="parte">Entró una parte</option>
-                        <option value="pendiente">Queda pendiente</option>
-                      </select>
-                    </label>
-                    {entrega === "todo" && (
-                      <label style={campoEntrega}>
-                        <span style={labelCampo}>En</span>
-                        <select
-                          name="entrega_deposito_id"
-                          defaultValue={entregaInicial?.depositoId ?? delBorrador("entrega_deposito_id") ?? ""}
-                          style={ui.input}
-                        >
-                          <option value="">La obra</option>
-                          {depositos.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.nombre}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                )}
-                {entrega === "manual" && <input type="hidden" name="entrega" value="manual" />}
+            {tipoGasto === "Materiales" && (
+              <div style={fieldAncho}>
+                <span style={labelCampo}>Detallar materiales de compra</span>
+
 
                 {/* Si el proveedor ya cotizó con los items cargados, la compra
                     los trae hechos: es el mismo papel en dos momentos y

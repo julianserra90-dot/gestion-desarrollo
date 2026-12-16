@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo, type ArchivoSubido } from "@/lib/drive";
+import { leerLugar, lugarDeEntrega } from "@/lib/depositos";
 import { leerItems } from "@/lib/items-material";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
@@ -49,7 +50,7 @@ function leerCabecera(formData: FormData) {
     remitoId: texto("remito_id"),
     fecha: texto("fecha"),
     numero: texto("numero"),
-    depositoId: texto("deposito_id"),
+    lugar: leerLugar(formData, "deposito_id"),
     observaciones: texto("observaciones"),
     archivo: archivo instanceof File && archivo.size > 0 ? archivo : null,
     quitarArchivo: formData.get("quitar_archivo") === "on",
@@ -88,6 +89,8 @@ export async function crearRemito(formData: FormData) {
   if (!(await esCompra(supabase, c.gastoId))) {
     volverA(c.slug, c.gastoId, null, "Este gasto no es una compra de materiales.");
   }
+  const lugar = await lugarDeEntrega(supabase, c.lugar);
+  if ("error" in lugar) volverA(c.slug, c.gastoId, null, lugar.error);
 
   let archivo: ArchivoSubido | null = null;
   if (c.archivo) {
@@ -102,7 +105,7 @@ export async function crearRemito(formData: FormData) {
       gasto_id: c.gastoId,
       fecha: c.fecha,
       numero: c.numero,
-      deposito_id: c.depositoId,
+      deposito_id: lugar.id,
       observaciones: c.observaciones,
       ...columnasDeArchivo(archivo),
     })
@@ -144,6 +147,8 @@ export async function actualizarRemito(formData: FormData) {
     .eq("gasto_id", c.gastoId)
     .maybeSingle();
   if (!previo) volverA(c.slug, c.gastoId, remitoId, "No se encontró el remito.");
+  const lugar = await lugarDeEntrega(supabase, c.lugar);
+  if ("error" in lugar) volverA(c.slug, c.gastoId, remitoId, lugar.error);
 
   // El archivo: el nuevo reemplaza al anterior; "Quitar" lo saca; si no, queda.
   let archivo: ArchivoSubido | null = previo.archivo_drive_id
@@ -170,7 +175,7 @@ export async function actualizarRemito(formData: FormData) {
     .update({
       fecha: c.fecha,
       numero: c.numero,
-      deposito_id: c.depositoId,
+      deposito_id: lugar.id,
       observaciones: c.observaciones,
       automatico: false,
       ...columnasDeArchivo(archivo),

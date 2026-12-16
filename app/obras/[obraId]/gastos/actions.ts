@@ -14,6 +14,7 @@ import { leerItems, sumaDeItems } from "@/lib/items-material";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { paramVolver, volverSeguro } from "@/lib/volver";
 import type { ItemMaterial } from "@/lib/items-material";
+import { leerLugar, lugarDeEntrega } from "@/lib/depositos";
 import { GASTO_COMPARTIDO, centavos, repartirPago } from "@/lib/reparto";
 import type { Reparto } from "@/lib/reparto";
 import type { MontoConvertido } from "@/lib/dolar";
@@ -564,14 +565,13 @@ async function guardarItems(
  */
 function leerEntrega(formData: FormData) {
   const modo = String(formData.get("entrega") ?? "todo");
-  const deposito = String(formData.get("entrega_deposito_id") ?? "").trim();
   return {
     modo: (["todo", "parte", "pendiente", "manual"].includes(modo) ? modo : "todo") as
       | "todo"
       | "parte"
       | "pendiente"
       | "manual",
-    depositoId: deposito === "" ? null : deposito,
+    lugar: leerLugar(formData, "entrega_deposito_id"),
   };
 }
 
@@ -607,9 +607,13 @@ async function guardarEntrega(
 
   if (!esCompraComun || entrega.modo !== "todo" || items.length === 0) return null;
 
+  // Un lugar de entrega nuevo se agrega a la lista en el momento.
+  const lugar = await lugarDeEntrega(supabase, entrega.lugar);
+  if ("error" in lugar) return lugar.error;
+
   const { data: remito, error: errorRemito } = await supabase
     .from("acopio_retiros")
-    .insert({ gasto_id: gastoId, fecha, automatico: true, deposito_id: entrega.depositoId })
+    .insert({ gasto_id: gastoId, fecha, automatico: true, deposito_id: lugar.id })
     .select("id")
     .single();
   if (errorRemito || !remito) return errorRemito?.message ?? "No se pudo guardar la entrega.";

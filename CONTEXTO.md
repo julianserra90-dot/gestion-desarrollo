@@ -2949,10 +2949,14 @@ a la obra (los artefactos sanitarios, por ejemplo). Migración
   "Remitos / mes") y `automatico`. Pantallas en `/gastos/<id>/remitos/nuevo` y
   `/remitos/<id>/editar` (`RemitoForm`, `ItemsDeMaterial` con `sinPrecio`
   salvo en un acopio). El nuevo arranca con lo que falta llegar.
-- **Al cargar la compra** (`GastoForm`, campo *Entrega*): "Entró todo" (en la
-  obra o en un depósito) crea un remito `automatico` con todo el detalle y la
-  fecha del gasto, que se rehace cada vez que se guarda el gasto; "Entró una
-  parte" guarda y lleva a cargar el remito; "Queda pendiente" no crea nada.
+- **Al cargar la compra** (`GastoForm`, bloque *Estado de la compra*, arriba
+  del detalle): "Entregado" (con *Lugar de entrega*: en obra o un depósito)
+  crea un remito `automatico` con todo el detalle y la fecha del gasto, que se
+  rehace cada vez que se guarda el gasto; "Entrega parcial" guarda y lleva a
+  cargar el remito; "Pendiente de entrega" no crea nada.
+- **Lugar de entrega nuevo** (`LugarDeEntrega`, `lib/depositos.ts`): en el
+  gasto y en el remito, "Nuevo lugar de entrega…" pide nombre y dirección y lo
+  agrega a los depósitos al guardar (si ya existe con ese nombre, usa ése).
   Con remitos cargados a mano el campo no se ofrece y no se tocan
   (`guardarEntrega` en gastos/actions.ts). Editar un remito automático lo
   vuelve manual. Un acopio no lleva automático.

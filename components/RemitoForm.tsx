@@ -5,6 +5,7 @@ import ItemsDeMaterial, {
   type ItemCargado,
   type MaterialOpcion,
 } from "@/components/ItemsDeMaterial";
+import LugarDeEntrega from "@/components/LugarDeEntrega";
 import * as ui from "@/components/ui";
 
 /**
@@ -81,17 +82,7 @@ export default function RemitoForm({
             />
           </label>
 
-          <label style={field}>
-            <span style={labelCampo}>Se entregó en</span>
-            <select name="deposito_id" defaultValue={remito?.depositoId ?? ""} style={ui.input}>
-              <option value="">La obra</option>
-              {depositos.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LugarDeEntrega name="deposito_id" depositos={depositos} inicial={remito?.depositoId ?? ""} />
 
           <label style={field}>
             <span style={labelCampo}>Foto o archivo</span>
