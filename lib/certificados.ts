@@ -5,6 +5,8 @@ import {
   type MontosDelCertificado,
   type RenglonCertificado,
 } from "@/lib/certificados-calculo";
+import { getIndicesCac } from "@/lib/computo";
+import { factorDeRenglon, type AjusteCac } from "@/lib/forma-de-pago";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -46,7 +48,7 @@ export type Certificado = {
   estadoPago: ReturnType<typeof estadoDePago>;
 };
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+export type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /** Todos los certificados de un contratista en una obra, del último al primero. */
 export async function getCertificadosDeProveedor(
@@ -83,7 +85,7 @@ async function leerCertificado(supabase: Supabase, id: string): Promise<Certific
       .maybeSingle(),
     supabase
       .from("certificado_rubros")
-      .select("rubro_id, cotizado, avance_anterior, avance_periodo, avance_cargado, rubros(nombre)")
+      .select("rubro_id, cotizado, avance_anterior, avance_periodo, avance_cargado, cac_factor, cac_mes, rubros(nombre)")
       .eq("certificado_id", id),
     supabase
       .from("gastos")
@@ -105,6 +107,8 @@ async function leerCertificado(supabase: Supabase, id: string): Promise<Certific
           avanceAnterior: Number(r.avance_anterior),
           avancePeriodo: Number(r.avance_periodo),
           avanceCargado: r.avance_cargado === null ? null : Number(r.avance_cargado),
+          factorCac: Number(r.cac_factor),
+          mesCac: r.cac_mes ? r.cac_mes.slice(0, 7) : null,
         })
       )
       .sort((a, b) => a.rubro.localeCompare(b.rubro)),
@@ -163,25 +167,32 @@ export async function renglonesPropuestos(
 ): Promise<RenglonCertificado[]> {
   const supabase = await createClient();
 
-  const [{ data: cotizaciones }, { data: anteriores }] = await Promise.all([
+  // Sólo lo que se paga por avance: lo que va por cuota no se certifica.
+  const [{ data: cotizaciones }, { data: anteriores }, indices] = await Promise.all([
     supabase
       .from("presupuestos")
-      .select("rubro_id, monto, rubros(nombre)")
+      .select("rubro_id, monto, cac_ajusta, cac_mes_base, cac_cada_meses, rubros(nombre)")
       .eq("obra_id", obraId)
       .eq("proveedor_id", proveedorId)
       .eq("estado", "Aprobado")
+      .eq("pago_modalidad", "Avance")
       .in("tipo", TIPOS_QUE_SE_CERTIFICAN),
     supabase
       .from("certificado_rubros")
       .select("rubro_id, avance_periodo, certificados!inner(obra_id, proveedor_id, id)")
       .eq("certificados.obra_id", obraId)
       .eq("certificados.proveedor_id", proveedorId),
+    getIndicesCac(),
   ]);
 
-  const porRubro = new Map<string, { rubro: string; cotizado: number }>();
+  const porRubro = new Map<
+    string,
+    { rubro: string; cotizado: number; cotizaciones: { monto: number; ajuste: AjusteCac }[] }
+  >();
   for (const c of cotizaciones ?? []) {
-    const r = porRubro.get(c.rubro_id) ?? { rubro: c.rubros?.nombre ?? "—", cotizado: 0 };
+    const r = porRubro.get(c.rubro_id) ?? { rubro: c.rubros?.nombre ?? "—", cotizado: 0, cotizaciones: [] };
     r.cotizado += Number(c.monto);
+    r.cotizaciones.push({ monto: Number(c.monto), ajuste: ajusteDe(c) });
     porRubro.set(c.rubro_id, r);
   }
   if (porRubro.size === 0) return [];
@@ -198,6 +209,7 @@ export async function renglonesPropuestos(
     .map(([rubroId, r]) => {
       const avanceAnterior = Math.min(100, certificadoAntes.get(rubroId) ?? 0);
       const avanceCargado = cargado.get(rubroId) ?? null;
+      const cac = factorDeRenglon(r.cotizaciones, indices, hasta);
       return {
         rubroId,
         rubro: r.rubro,
@@ -205,6 +217,8 @@ export async function renglonesPropuestos(
         avanceAnterior,
         avanceCargado,
         avancePeriodo: avancePropuesto(avanceCargado, avanceAnterior),
+        factorCac: cac.factor,
+        mesCac: cac.mes,
       };
     })
     .sort((a, b) => a.rubro.localeCompare(b.rubro));
@@ -215,7 +229,7 @@ export async function renglonesPropuestos(
  * que cierran hasta ese día. Un rubro sin cargas no aparece (no es lo mismo
  * que 0 %: nadie dijo nada todavía).
  */
-async function avanceCargadoAl(
+export async function avanceCargadoAl(
   supabase: Supabase,
   obraId: string,
   rubros: string[],
@@ -246,10 +260,10 @@ export async function anticipoDisponible(
   excluir?: string
 ): Promise<number> {
   const supabase = await createClient();
-  const [{ data: sueltos }, { data: descontados }] = await Promise.all([
+  const [{ data: sueltos }, { data: descontados }, porCuota] = await Promise.all([
     supabase
       .from("gastos")
-      .select("monto")
+      .select("monto, rubro_id")
       .eq("obra_id", obraId)
       .eq("proveedor_id", proveedorId)
       .is("certificado_id", null)
@@ -260,13 +274,47 @@ export async function anticipoDisponible(
       .select("id, anticipo_descontado")
       .eq("obra_id", obraId)
       .eq("proveedor_id", proveedorId),
+    rubrosPorCuota(supabase, obraId, proveedorId),
   ]);
 
-  const pagado = (sueltos ?? []).reduce((s, g) => s + Number(g.monto), 0);
+  // Lo que se le paga por cuota no es un anticipo: es la cuota.
+  const pagado = (sueltos ?? [])
+    .filter((g) => !g.rubro_id || !porCuota.has(g.rubro_id))
+    .reduce((s, g) => s + Number(g.monto), 0);
   const yaDescontado = (descontados ?? [])
     .filter((c) => c.id !== excluir)
     .reduce((s, c) => s + Number(c.anticipo_descontado), 0);
   return Math.max(0, Math.round((pagado - yaDescontado) * 100) / 100);
+}
+
+/** Los rubros en que el contratista tiene aprobada una cotización por cuota. */
+export async function rubrosPorCuota(
+  supabase: Supabase,
+  obraId: string,
+  proveedorId: string
+): Promise<Set<string>> {
+  const { data } = await supabase
+    .from("presupuestos")
+    .select("rubro_id")
+    .eq("obra_id", obraId)
+    .eq("proveedor_id", proveedorId)
+    .eq("estado", "Aprobado")
+    .eq("pago_modalidad", "Cuota")
+    .in("tipo", TIPOS_QUE_SE_CERTIFICAN);
+  return new Set((data ?? []).map((p) => p.rubro_id));
+}
+
+/** El ajuste CAC de una cotización, como lo guarda la base. */
+export function ajusteDe(p: {
+  cac_ajusta: boolean;
+  cac_mes_base: string | null;
+  cac_cada_meses: number | null;
+}): AjusteCac {
+  return {
+    ajusta: p.cac_ajusta,
+    mesBase: p.cac_mes_base ? p.cac_mes_base.slice(0, 7) : null,
+    cadaMeses: p.cac_cada_meses,
+  };
 }
 
 /** El fondo de reparo retenido en los certificados aprobados. */

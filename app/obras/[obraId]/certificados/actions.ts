@@ -103,6 +103,8 @@ export async function crearCertificado(formData: FormData) {
       avance_anterior: r.avanceAnterior,
       avance_periodo: r.avancePeriodo,
       avance_cargado: r.avanceCargado,
+      cac_factor: r.factorCac,
+      cac_mes: r.mesCac ? `${r.mesCac}-01` : null,
     }))
   );
 
@@ -169,6 +171,9 @@ export async function guardarCertificado(formData: FormData, aprobar = false) {
       avanceAnterior: anterior,
       avancePeriodo: Math.round(escrito * 100) / 100,
       avanceCargado: ref ? ref.avanceCargado : r.avanceCargado,
+      // El CAC es el de la fecha de cierre: si cambió, cambia con ella.
+      factorCac: ref ? ref.factorCac : r.factorCac,
+      mesCac: ref ? ref.mesCac : r.mesCac,
     };
   });
 
@@ -192,6 +197,8 @@ export async function guardarCertificado(formData: FormData, aprobar = false) {
         avance_anterior: r.avanceAnterior,
         avance_periodo: r.avancePeriodo,
         avance_cargado: r.avanceCargado,
+        cac_factor: r.factorCac,
+        cac_mes: r.mesCac ? `${r.mesCac}-01` : null,
       })
       .eq("certificado_id", id)
       .eq("rubro_id", r.rubroId)

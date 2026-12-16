@@ -6,6 +6,7 @@ import InputMonto from "@/components/InputMonto";
 import * as ui from "@/components/ui";
 import { montosDelCertificado, type RenglonCertificado } from "@/lib/certificados-calculo";
 import { formatMoney } from "@/lib/format";
+import { textoFactor } from "@/lib/forma-de-pago";
 
 /**
  * El certificado en borrador: el período, cuánto se certifica de cada rubro y
@@ -47,6 +48,8 @@ export default function CertificadoForm({
   const [fondo, setFondo] = useState(String(fondoReparoPct));
   const [anticipo, setAnticipo] = useState(String(anticipoDescontado));
 
+  // La columna del CAC, sólo si algún rubro lo lleva.
+  const conCac = renglones.some((r) => r.factorCac !== 1);
   const montos = montosDelCertificado({
     renglones: renglones.map((r) => ({
       ...r,
@@ -85,6 +88,7 @@ export default function CertificadoForm({
               <tr>
                 <th style={ui.th}>Rubro</th>
                 <th style={ui.thRight}>Cotizado</th>
+                {conCac && <th style={ui.thRight}>CAC</th>}
                 <th style={ui.thRight}>Certificado antes</th>
                 <th style={ui.thRight}>Avances dice</th>
                 <th style={{ ...ui.th, textAlign: "center" }}>Este período</th>
@@ -103,6 +107,7 @@ export default function CertificadoForm({
                   <tr key={r.rubroId}>
                     <td style={ui.td}>{r.rubro}</td>
                     <td style={ui.tdRight}>{formatMoney(r.cotizado)}</td>
+                    {conCac && <td style={ui.tdRight}>{textoFactor(r.factorCac, r.mesCac)}</td>}
                     <td style={ui.tdRight}>{pct(r.avanceAnterior)}</td>
                     <td style={ui.tdRight}>{r.avanceCargado === null ? "—" : pct(r.avanceCargado)}</td>
                     <td style={{ ...ui.td, textAlign: "center", whiteSpace: "nowrap" }}>

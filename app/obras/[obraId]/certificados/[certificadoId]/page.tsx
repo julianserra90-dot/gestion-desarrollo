@@ -6,6 +6,7 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import * as ui from "@/components/ui";
 import { anticipoDisponible, getCertificado } from "@/lib/certificados";
+import { textoFactor } from "@/lib/forma-de-pago";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { createClient } from "@/lib/supabase/server";
@@ -55,6 +56,7 @@ export default async function CertificadoPage({
   const c = certificado;
   const ficha = `/obras/${obra.slug}/proveedor/${c.proveedorId}`;
   const borrador = c.estado === "Borrador";
+  const conCac = c.montos.renglones.some((r) => r.factorCac !== 1);
   const disponible = borrador && esAdmin
     ? await anticipoDisponible(obra.id, c.proveedorId, c.id)
     : 0;
@@ -106,6 +108,7 @@ export default async function CertificadoPage({
                   <tr>
                     <th style={ui.th}>Rubro</th>
                     <th style={ui.thRight}>Cotizado</th>
+                    {conCac && <th style={ui.thRight}>CAC</th>}
                     <th style={ui.thRight}>Certificado antes</th>
                     <th style={ui.thRight}>Este período</th>
                     <th style={ui.thRight}>Acumulado</th>
@@ -122,6 +125,7 @@ export default async function CertificadoPage({
                       <tr key={r.rubroId}>
                         <td style={ui.td}>{r.rubro}</td>
                         <td style={ui.tdRight}>{formatMoney(r.cotizado)}</td>
+                        {conCac && <td style={ui.tdRight}>{textoFactor(r.factorCac, r.mesCac)}</td>}
                         <td style={ui.tdRight}>{pct(r.avanceAnterior)}</td>
                         <td style={ui.tdRight}>{pct(r.avancePeriodo)}</td>
                         <td style={ui.tdRight}>{pct(r.avanceAnterior + r.avancePeriodo)}</td>

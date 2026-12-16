@@ -2924,14 +2924,68 @@ queda en nulo.
 
 **Permisos.** Crear, editar, aprobar y borrar: admin. Leer: quien ve la obra.
 
-**Afuera por ahora**, a propósito: ajuste por CAC/índice, certificar por tarea
-en vez de por rubro, y certificados de materiales.
+**Afuera por ahora**, a propósito: certificar por tarea en vez de por rubro, y
+certificados de materiales. El ajuste por CAC ya está (ver "Forma de pago:
+por avance o por cuota, con CAC").
 
 **Tipos.** `lib/database.types.ts` tiene las tablas nuevas escritas a mano y
 comparadas columna por columna con la base. Regenerar el archivo entero con el
 CLI actual (2.109) **rompe Plantas**: cambia `Json` en los insert
 (`NonNullable<Json>`) y `plantas/actions.ts` deja de compilar. Si algún día
 se regenera, arreglar eso primero.
+
+### Forma de pago: por avance o por cuota, con CAC (16/12/2026)
+Pedido del usuario: a un contratista se le paga **por certificado de avance
+físico** o **en cuotas fijas** (en 3 De Febrero, semanas de $1.300.000 y
+después $1.500.000), y cualquiera de las dos puede ajustarse por **CAC desde un
+mes base**. Cuentas en `lib/forma-de-pago.ts` (puras, probadas sueltas);
+lectura en `lib/contratos.ts`. Migración
+`20261216170000_forma_de_pago_y_cac_en_contratos`.
+
+**Va en la cotización, no en el contratista** (lo eligió el usuario): un
+mismo contratista puede tener un rubro por avance y otro por cuota. Columnas en
+`presupuestos`: `pago_modalidad` (Avance / Cuota, default Avance: todo lo
+anterior sigue igual), `cuota_cada` (Semanal / Quincenal / Mensual),
+`cac_ajusta`, `cac_mes_base` (primer día del mes) y `cac_cada_meses`
+(1, 2, 3, 6; null = en cada pago o certificado). Se edita en
+`presupuestos/<id>/pago`, que se abre desde la columna **Pago** de "Sus
+cotizaciones" en la ficha del contratista (sólo admin).
+
+**Por cuota no hay certificado** (decisión del usuario: opción A). Cada cuota
+es un gasto común de mano de obra del contratista en ese rubro, y cuentan
+también los que ya estaban cargados antes de elegir la modalidad. La cuota va
+en **tramos** (`presupuesto_cuotas`: desde qué día rige y cuánto), porque se
+**renegocia** (el usuario lo confirmó: el paso a 1.500.000 fue renegociado, no
+CAC). Cada tramo tiene su propio mes base (null = el de la cotización): un
+monto renegociado está en pesos de cuando se acordó. En la ficha, "Sus cuotas":
+cuota de hoy (con CAC), pagado, **% pagado del contrato contra % de avance**
+—el avance es sólo una referencia, no frena nada— y la diferencia en pesos de
+hoy ("Adelantado" en rojo si se le pagó por delante de lo hecho, "Atrasado" en
+verde). **Pagar cuota** abre el gasto con contratista, rubro, tipo, la cuota
+de hoy y el concepto "Semana N" (N = sus pagos en ese rubro + 1), y al guardar
+vuelve a la ficha. Esos gastos **no son anticipos**: `anticipoDisponible`
+excluye los rubros por cuota, y `renglonesPropuestos` sólo certifica los de
+avance.
+
+**CAC, siempre contra el mes base**, nunca encadenado: factor = índice del mes
+que toca / índice del mes base. El mes que toca es el del pago o del cierre del
+certificado; con "cada N meses", el último aniversario del mes base
+(`mesDelAjuste`: base enero trimestral → abril, julio…). Si ese índice todavía
+no salió, el último publicado (`indiceDelMes`, lo mismo que el cómputo). Usa la
+misma tabla `indices_cac` del cómputo. Para comparar pagado contra avance con
+CAC, cada pago se lleva al mes base dividiéndolo por su factor (un peso de
+enero no vale uno de junio).
+
+**En el certificado por avance**, cada renglón guarda `cac_factor` y
+`cac_mes`: bruto = cotizado × % × factor. Si el rubro suma varias
+cotizaciones con ajustes distintos, el factor se pondera por lo cotizado
+(`factorDeRenglon`). Se recalcula al guardar el borrador (con la fecha de
+cierre) y queda fijo al aprobar (el trigger de renglones ya lo cuida). La
+columna CAC aparece sólo si algún renglón tiene factor distinto de 1.
+
+**Bordes que quedaron así, a propósito**: dos cotizaciones por cuota en el
+mismo rubro se suman y la cuota y el CAC salen de la más nueva; una cotización
+en dólares por cuota no tiene sentido y no se frena.
 
 ### IVA y crédito fiscal
 El monto del gasto es el **total con IVA adentro**. El comprobante define si hay
@@ -4924,14 +4978,20 @@ Decir: "leé CONTEXTO.md y el README para ponerte al día". Con eso alcanza para
 tener el panorama completo: qué es la app, cómo está armada, qué se decidió y qué
 falta.
 
-**Lo último (16/12/2026)**: **certificados de obra**. Por contratista y
+**Lo último (16/12/2026)**: **forma de pago de los contratistas**: por
+avance (certificados) o por cuota fija en tramos, sin certificado, con el
+avance como control; las dos con ajuste CAC desde un mes base. Está en "Forma
+de pago: por avance o por cuota, con CAC". Migración
+`20261216170000_forma_de_pago_y_cac_en_contratos`.
+
+**Antes (16/12/2026)**: **certificados de obra**. Por contratista y
 período, desde la ficha del contratista: un renglón por rubro de mano de obra,
 precargado desde Avances, con fondo de reparo y descuento de anticipos; al
 aprobarlo queda fijo y se paga desde Gastos con el vínculo puesto. Está en
 "Certificados de obra". Migración `20261216160000_certificados_de_obra`,
 aplicada.
 
-**Antes (16/12/2026)**: ingreso más seguro. Usuarios creados a mano en el
+**También antes (16/12/2026)**: ingreso más seguro. Usuarios creados a mano en el
 panel de Supabase (la invitación por email quedó hecha y dormida), cambiar
 contraseña en Mi perfil, encabezados de seguridad. Está en "Ingreso y
 usuarios". Migración `sin_asignar_no_lee_nada`, aplicada; falta **apagar el

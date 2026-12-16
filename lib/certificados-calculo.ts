@@ -5,7 +5,8 @@
  *
  * Un certificado es de un contratista en una obra y de un período. Por cada
  * rubro que tiene cotizado se certifica un porcentaje; el monto del renglón es
- * lo cotizado por ese porcentaje. Al total se le descuentan:
+ * lo cotizado por ese porcentaje, por el ajuste CAC si la cotización lo lleva
+ * (`lib/forma-de-pago.ts`). Al total se le descuentan:
  *
  * - el **fondo de reparo**, un porcentaje que se retiene y se devuelve al
  *   terminar la obra;
@@ -27,6 +28,10 @@ export type RenglonCertificado = {
   avancePeriodo: number;
   /** El acumulado que dice Avances a la fecha de cierre. Null sin cargas. */
   avanceCargado: number | null;
+  /** Por cuánto se multiplica lo cotizado por el CAC. 1 sin ajuste. */
+  factorCac: number;
+  /** El mes del índice que se usó. Null sin ajuste. */
+  mesCac: string | null;
 };
 
 export type RenglonConMontos = RenglonCertificado & {
@@ -55,7 +60,7 @@ export function montosDelCertificado(c: {
 }): MontosDelCertificado {
   const conBruto = c.renglones.map((r) => ({
     ...r,
-    bruto: centavos((r.cotizado * r.avancePeriodo) / 100),
+    bruto: centavos((r.cotizado * r.avancePeriodo * r.factorCac) / 100),
   }));
   const bruto = centavos(conBruto.reduce((s, r) => s + r.bruto, 0));
   const fondoReparo = centavos((bruto * c.fondoReparoPct) / 100);

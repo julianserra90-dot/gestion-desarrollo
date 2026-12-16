@@ -7,8 +7,10 @@ import TablaPagosProveedor from "@/components/TablaPagosProveedor";
 import * as ui from "@/components/ui";
 import { crearCertificado } from "@/app/obras/[obraId]/certificados/actions";
 import { anticipoDisponible, fondoRetenido, getCertificadosDeProveedor, TIPOS_QUE_SE_CERTIFICAN } from "@/lib/certificados";
+import { getContratosPorCuota } from "@/lib/contratos";
 import { getFichaDeProveedor } from "@/lib/ficha-de-proveedor";
 import { formatDate, formatMoney, formatUSD } from "@/lib/format";
+import { textoFactor } from "@/lib/forma-de-pago";
 import { getObraPorSlug } from "@/lib/obras";
 import { diaEnBuenosAires } from "@/lib/resumen-de-ficha";
 import { createClient } from "@/lib/supabase/server";
@@ -60,15 +62,19 @@ export default async function ProveedorDetalle({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const [{ data: yo }, certificados, anticipo] = await Promise.all([
+  const [{ data: yo }, certificados, anticipo, contratos] = await Promise.all([
     supabase.from("perfiles").select("rol").eq("id", user?.id ?? "").maybeSingle(),
     getCertificadosDeProveedor(obra.id, proveedorId),
     anticipoDisponible(obra.id, proveedorId),
+    getContratosPorCuota(obra.id, proveedorId),
   ]);
   const esAdmin = yo?.rol === "admin";
+  // Lo que se paga por cuota no se certifica.
   const certifica =
     certificados.length > 0 ||
-    ficha.cotizaciones.some((c) => c.estado === "Aprobado" && TIPOS_QUE_SE_CERTIFICAN.includes(c.tipo));
+    ficha.cotizaciones.some(
+      (c) => c.estado === "Aprobado" && c.modalidad === "Avance" && TIPOS_QUE_SE_CERTIFICAN.includes(c.tipo)
+    );
   const aprobados = certificados.filter((c) => c.estado === "Aprobado");
   const retenido = fondoRetenido(certificados);
 
@@ -108,6 +114,80 @@ export default async function ProveedorDetalle({
           <RubrosDelProveedor ficha={ficha} slug={obra.slug} />
         )}
       </section>
+
+      {contratos.length > 0 && (
+        <>
+          <div style={ui.toolbar}>
+            <h3 style={ui.sectionTitle}>Sus cuotas</h3>
+          </div>
+          <section style={ui.panel}>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ ...ui.table, width: "100%" }}>
+                <thead>
+                  <tr>
+                    <th style={ui.th}>Rubro</th>
+                    <th style={ui.thRight}>Cotizado</th>
+                    <th style={ui.thRight}>Cuota hoy</th>
+                    <th style={ui.thRight}>Pagado</th>
+                    <th style={ui.thRight}>Pagado %</th>
+                    <th style={ui.thRight}>Avance %</th>
+                    <th style={ui.thRight}>Diferencia</th>
+                    <th style={ui.thRight}>Queda</th>
+                    <th style={ui.th}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {contratos.map((k) => {
+                    const dif = k.control.diferencia;
+                    return (
+                      <tr key={k.rubroId}>
+                        <td style={ui.td}>
+                          {k.rubro}
+                          <span style={{ color: "#5B6470" }}> · {k.cada}</span>
+                        </td>
+                        <td style={ui.tdRight}>{formatMoney(k.cotizado)}</td>
+                        <td style={ui.tdRight}>
+                          {k.cuotaHoy ? formatMoney(k.cuotaHoy.monto) : "—"}
+                          {k.cuotaHoy && k.cuotaHoy.factor.factor !== 1 && (
+                            <div style={chico}>{textoFactor(k.cuotaHoy.factor.factor, k.cuotaHoy.factor.mes)}</div>
+                          )}
+                        </td>
+                        <td style={ui.tdRight}>{formatMoney(k.pagado)}</td>
+                        <td style={ui.tdRight}>{pct(k.control.pagadoPct)}</td>
+                        <td style={ui.tdRight}>{k.control.avancePct === null ? "—" : pct(k.control.avancePct)}</td>
+                        <td
+                          style={{
+                            ...ui.tdRight,
+                            color: dif === null || Math.abs(dif) < 0.01 ? undefined : dif > 0 ? ui.ROJO : ui.VERDE,
+                          }}
+                        >
+                          {dif === null ? "—" : `${dif > 0 ? "Adelantado" : "Atrasado"} ${formatMoney(Math.abs(dif))}`}
+                        </td>
+                        <td style={ui.tdRight}>{formatMoney(k.control.queda)}</td>
+                        <td style={{ ...ui.td, whiteSpace: "nowrap", textAlign: "right" }}>
+                          {esAdmin && (
+                            <Link href={`/obras/${obra.slug}/presupuestos/${k.presupuestoId}/pago`} style={enlace}>
+                              Forma de pago
+                            </Link>
+                          )}
+                          {k.cuotaHoy && (
+                            <Link
+                              href={`/obras/${obra.slug}/gastos/nuevo?cuota=${k.presupuestoId}`}
+                              style={{ ...ui.button, marginLeft: "12px" }}
+                            >
+                              Pagar cuota
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
 
       {certifica && (
         <>
@@ -200,6 +280,7 @@ export default async function ProveedorDetalle({
                   <th style={ui.th}>Rubro</th>
                   <th style={ui.th}>Tipo</th>
                   <th style={ui.th}>Estado</th>
+                  <th style={ui.th}>Pago</th>
                   <th style={ui.thRight}>Monto</th>
                   <th style={ui.th}></th>
                 </tr>
@@ -213,6 +294,21 @@ export default async function ProveedorDetalle({
                     <td style={{ ...ui.td, color: "#5B6470" }}>{c.tipo}</td>
                     <td style={ui.td}>
                       <span style={{ ...chip, ...colorDeEstado(c.estado) }}>{c.estado}</span>
+                    </td>
+                    <td style={ui.td}>
+                      {TIPOS_QUE_SE_CERTIFICAN.includes(c.tipo) ? (
+                        esAdmin ? (
+                          <Link href={`/obras/${obra.slug}/presupuestos/${c.id}/pago`} style={enlace}>
+                            {c.modalidad === "Cuota" ? "Cuota fija" : "Por avance"}
+                          </Link>
+                        ) : c.modalidad === "Cuota" ? (
+                          "Cuota fija"
+                        ) : (
+                          "Por avance"
+                        )
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td style={ui.tdRight}>{c.moneda === "USD" ? formatUSD(c.monto) : formatMoney(c.monto)}</td>
                     <td style={ui.td}>
@@ -293,6 +389,10 @@ function colorDeEstado(estado: string) {
 }
 
 const botones = { display: "flex", gap: "10px", flexWrap: "wrap" as const };
+
+const chico = { fontSize: "12px", color: "#5B6470", marginTop: "2px" };
+
+const pct = (n: number) => `${n.toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`;
 
 const enlace = { color: "#1C2026", fontSize: "14px", textDecoration: "underline", textUnderlineOffset: "3px" };
 

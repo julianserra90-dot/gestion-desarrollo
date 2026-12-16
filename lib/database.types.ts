@@ -353,6 +353,8 @@ export type Database = {
           avance_anterior: number
           avance_periodo: number
           avance_cargado: number | null
+          cac_factor: number
+          cac_mes: string | null
         }
         Insert: {
           id?: string
@@ -362,6 +364,8 @@ export type Database = {
           avance_anterior?: number
           avance_periodo?: number
           avance_cargado?: number | null
+          cac_factor?: number
+          cac_mes?: string | null
         }
         Update: {
           id?: string
@@ -371,6 +375,8 @@ export type Database = {
           avance_anterior?: number
           avance_periodo?: number
           avance_cargado?: number | null
+          cac_factor?: number
+          cac_mes?: string | null
         }
         Relationships: [
           {
@@ -2496,9 +2502,49 @@ export type Database = {
           },
         ]
       }
+      presupuesto_cuotas: {
+        Row: {
+          cac_mes_base: string | null
+          creado_en: string
+          desde: string
+          id: string
+          monto: number
+          presupuesto_id: string
+        }
+        Insert: {
+          cac_mes_base?: string | null
+          creado_en?: string
+          desde: string
+          id?: string
+          monto: number
+          presupuesto_id: string
+        }
+        Update: {
+          cac_mes_base?: string | null
+          creado_en?: string
+          desde?: string
+          id?: string
+          monto?: number
+          presupuesto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "presupuesto_cuotas_presupuesto_id_fkey"
+            columns: ["presupuesto_id"]
+            isOneToOne: false
+            referencedRelation: "presupuestos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       presupuestos: {
         Row: {
+          cac_ajusta: boolean
+          cac_cada_meses: number | null
+          cac_mes_base: string | null
           cargado_por: string | null
+          cuota_cada: string
+          pago_modalidad: string
           comprobante_drive_id: string | null
           comprobante_mime: string | null
           comprobante_nombre: string | null
@@ -2522,7 +2568,12 @@ export type Database = {
           validez_hasta: string | null
         }
         Insert: {
+          cac_ajusta?: boolean
+          cac_cada_meses?: number | null
+          cac_mes_base?: string | null
           cargado_por?: string | null
+          cuota_cada?: string
+          pago_modalidad?: string
           comprobante_drive_id?: string | null
           comprobante_mime?: string | null
           comprobante_nombre?: string | null
@@ -2546,7 +2597,12 @@ export type Database = {
           validez_hasta?: string | null
         }
         Update: {
+          cac_ajusta?: boolean
+          cac_cada_meses?: number | null
+          cac_mes_base?: string | null
           cargado_por?: string | null
+          cuota_cada?: string
+          pago_modalidad?: string
           comprobante_drive_id?: string | null
           comprobante_mime?: string | null
           comprobante_nombre?: string | null

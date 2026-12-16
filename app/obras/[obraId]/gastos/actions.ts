@@ -876,8 +876,13 @@ export async function crearGasto(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  // Pagado desde un certificado, se vuelve a él: ahí se ve cuánto falta.
-  redirect(certificadoId ? `/obras/${slug}/certificados/${certificadoId}` : `/obras/${slug}/gastos`);
+  // Pagado desde un certificado, se vuelve a él: ahí se ve cuánto falta. Una
+  // cuota pagada desde la ficha del contratista vuelve a la ficha.
+  redirect(
+    certificadoId
+      ? `/obras/${slug}/certificados/${certificadoId}`
+      : (volverSeguro(formData.get("volver"), slug) ?? `/obras/${slug}/gastos`)
+  );
 }
 
 export async function actualizarGasto(formData: FormData) {

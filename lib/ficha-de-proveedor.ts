@@ -34,6 +34,8 @@ export type CotizacionDelProveedor = {
   estado: string;
   moneda: string;
   monto: number;
+  /** Cómo se le paga: por avance (certificados) o por cuota fija. */
+  modalidad: "Avance" | "Cuota";
 };
 
 export type PagoAlProveedor = {
@@ -93,7 +95,7 @@ export async function getFichaDeProveedor(
         .gt("cotizado", 0),
       supabase
         .from("presupuestos")
-        .select("id, numero, fecha, tipo, estado, moneda, monto, monto_usd, rubros(nombre)")
+        .select("id, numero, fecha, tipo, estado, moneda, monto, monto_usd, pago_modalidad, rubros(nombre)")
         .eq("obra_id", obra.id)
         .eq("proveedor_id", proveedorId)
         .order("fecha", { ascending: false }),
@@ -168,6 +170,7 @@ export async function getFichaDeProveedor(
       estado: p.estado,
       moneda: p.moneda === "USD" ? "USD" : "ARS",
       monto: p.moneda === "USD" ? Number(p.monto_usd ?? 0) : Number(p.monto),
+      modalidad: p.pago_modalidad === "Cuota" ? "Cuota" : "Avance",
     })),
     pagos: vigentes.map((g) => ({
       id: g.id,

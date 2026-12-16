@@ -12,6 +12,8 @@ import {
 } from "@/lib/borradores";
 import { getCaja } from "@/lib/caja";
 import { getCertificado, TIPOS_QUE_SE_CERTIFICAN } from "@/lib/certificados";
+import { getContratosPorCuota } from "@/lib/contratos";
+import { conceptoDeCuota } from "@/lib/forma-de-pago";
 import { camposParaRepetir } from "@/lib/repetir-gasto";
 import { getDetalles } from "@/lib/detalles";
 import { getCotizacionActual } from "@/lib/dolar";
@@ -38,6 +40,7 @@ export default async function NuevoGastoPage({
     pagar?: string;
     certificado?: string;
     rubro?: string;
+    cuota?: string;
   }>;
 }) {
   const { obraId } = await params;
@@ -48,6 +51,7 @@ export default async function NuevoGastoPage({
     pagar,
     certificado: certificadoId,
     rubro: rubroDelPago,
+    cuota: cuotaDe,
   } = await searchParams;
   const obra = await getObraPorSlug(obraId);
 
@@ -176,6 +180,28 @@ export default async function NuevoGastoPage({
         .limit(1)
     : { data: null };
 
+  // Se paga la cuota de un contratista ("Pagar cuota" en su ficha): arranca
+  // con él, el rubro, el tipo, la cuota de hoy con su CAC y el concepto
+  // "Semana N", contando sus pagos en ese rubro.
+  const { data: cotizacionDeCuota } =
+    cuotaDe && !borrador && !repetido && !pagoDeCertificado
+      ? await supabase
+          .from("presupuestos")
+          .select("proveedor_id")
+          .eq("id", cuotaDe)
+          .eq("obra_id", obra.id)
+          .maybeSingle()
+      : { data: null };
+  const contratoDeCuota = cotizacionDeCuota?.proveedor_id
+    ? (await getContratosPorCuota(obra.id, cotizacionDeCuota.proveedor_id)).find(
+        (k) => k.presupuestoId === cuotaDe
+      )
+    : undefined;
+  const pagoDeCuota =
+    contratoDeCuota?.cuotaHoy && cotizacionDeCuota?.proveedor_id
+      ? { contrato: contratoDeCuota, proveedorId: cotizacionDeCuota.proveedor_id }
+      : null;
+
   // Los proveedores que la obra tiene marcados. El del gasto que se repite o
   // el del borrador viajan aunque no lo estén, para no perderlos al guardar.
   const proveedores = await getProveedoresDeObra(obra.id, [
@@ -183,6 +209,7 @@ export default async function NuevoGastoPage({
     borrador ? resumenDelBorrador(borrador.campos).proveedorId : null,
     pagar,
     pagoDeCertificado?.proveedorId,
+    pagoDeCuota?.proveedorId,
   ]);
 
   // Se le paga a un contratista o proveedor desde su ficha (pedido del
@@ -228,7 +255,9 @@ export default async function NuevoGastoPage({
               ? "Repetir gasto"
               : pagoDeCertificado
                 ? `Pago del certificado N.° ${pagoDeCertificado.numero}`
-                : "Nuevo gasto"}
+                : pagoDeCuota
+                  ? "Pago de cuota"
+                  : "Nuevo gasto"}
         </h2>
       </section>
 
@@ -269,16 +298,24 @@ export default async function NuevoGastoPage({
               ? `repetir-${repetirId}`
               : pagoDeCertificado
                 ? `certificado-${pagoDeCertificado.id}-${renglonPagado?.rubroId}`
-                : pagar
-                  ? `pagar-${pagar}`
-                  : "nuevo")
+                : pagoDeCuota
+                  ? `cuota-${pagoDeCuota.contrato.presupuestoId}`
+                  : pagar
+                    ? `pagar-${pagar}`
+                    : "nuevo")
           }
           certificado={
             pagoDeCertificado
               ? { id: pagoDeCertificado.id, numero: pagoDeCertificado.numero, falta: faltaDelRubro }
               : null
           }
-          volver={pagoDeCertificado ? `/obras/${obra.slug}/certificados/${pagoDeCertificado.id}` : undefined}
+          volver={
+            pagoDeCertificado
+              ? `/obras/${obra.slug}/certificados/${pagoDeCertificado.id}`
+              : pagoDeCuota
+                ? `/obras/${obra.slug}/proveedor/${pagoDeCuota.proveedorId}`
+                : undefined
+          }
           action={crearGasto}
           obraId={obra.id}
           slug={obra.slug}
@@ -306,6 +343,16 @@ export default async function NuevoGastoPage({
                     tipo_gasto: [tipoCotizado?.[0]?.tipo ?? "Mano de obra"],
                     concepto: [`Certificado N.° ${pagoDeCertificado.numero}`],
                     ...(faltaDelRubro > 0 ? { monto: [String(faltaDelRubro)], moneda: ["ARS"] } : {}),
+                  }
+                : pagoDeCuota
+                ? {
+                    fecha: [hoy],
+                    proveedor_id: [pagoDeCuota.proveedorId],
+                    rubro_id: [pagoDeCuota.contrato.rubroId],
+                    tipo_gasto: [pagoDeCuota.contrato.tipo],
+                    concepto: [conceptoDeCuota(pagoDeCuota.contrato.cada, pagoDeCuota.contrato.pagos.length + 1)],
+                    monto: [String(pagoDeCuota.contrato.cuotaHoy!.monto)],
+                    moneda: ["ARS"],
                   }
                 : suCotizado && pagar && proveedores.some((p) => p.id === pagar)
                 ? {
