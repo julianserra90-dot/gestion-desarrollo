@@ -164,7 +164,7 @@ cuenta no se confirmó).
   cada action chequea contra la base que quien pide es admin antes de crear el
   cliente. Va en `SUPABASE_SERVICE_ROLE_KEY`, sin `NEXT_PUBLIC_`, en
   .env.local y en Vercel. Sin ella /usuarios anda igual, sin invitar.
-- **Migración `20261216120000_sin_asignar_no_lee_nada`**: policy RESTRICTIVE
+- **Migración `20261216150000_sin_asignar_no_lee_nada`**: policy RESTRICTIVE
   `<tabla>_solo_asignados` en todas las tablas con RLS menos perfiles. Una
   cuenta sin asignar (desarrollador sin empresa) no lee ni los catálogos, que
   antes eran `using (true)`. Es la segunda llave por si el registro público se
