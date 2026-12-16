@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { quitarDocumentoDelInversor, subirDocumentoDelInversor } from "@/app/obras/[obraId]/inversores/actions";
 import { useConfirmacion } from "@/components/Confirmacion";
 import * as ui from "@/components/ui";
@@ -37,8 +37,6 @@ export default function DocumentosDelInversor({
 }) {
   const router = useRouter();
   const { preguntar, dialogo } = useConfirmacion();
-  const entrada = useRef<HTMLInputElement>(null);
-  const [eligiendo, setEligiendo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +57,8 @@ export default function DocumentosDelInversor({
 
   const quitar = async (d: DocumentoDelInversor) => {
     if (!(await preguntar(`¿Quitar "${d.nombre}"? Se borra también de Drive.`, "Quitar"))) return;
-    setOcupado(d.tipo);
+    // Ocupado, pero no con una subida: el botón de su renglón no dice "Subiendo…".
+    setOcupado(`quitar:${d.id}`);
     setError(null);
     const r = await quitarDocumentoDelInversor(slug, d.id);
     setOcupado(null);
@@ -69,22 +68,6 @@ export default function DocumentosDelInversor({
 
   return (
     <section style={ui.panel}>
-      {/* Una sola entrada de archivos para todos los renglones: el tipo es el
-          del botón que la abrió. */}
-      <input
-        ref={entrada}
-        type="file"
-        multiple
-        accept="application/pdf,image/*,.doc,.docx"
-        style={{ display: "none" }}
-        onChange={(e) => {
-          const tipo = eligiendo;
-          const archivos = e.target.files;
-          setEligiendo(null);
-          if (tipo) void subir(tipo, archivos);
-          e.target.value = "";
-        }}
-      />
       <table style={ui.table}>
         <thead>
           <tr>
@@ -118,17 +101,25 @@ export default function DocumentosDelInversor({
                   )}
                 </td>
                 <td style={{ ...ui.td, verticalAlign: "middle", whiteSpace: "nowrap" }}>
-                  <button
-                    type="button"
-                    disabled={ocupado !== null}
-                    onClick={() => {
-                      setEligiendo(tipo);
-                      entrada.current?.click();
-                    }}
-                    style={{ ...subirBoton, ...(ocupado !== null ? { opacity: 0.6, cursor: "default" } : {}) }}
-                  >
+                  {/* El botón es la etiqueta de su propia entrada de archivos:
+                      cada renglón sabe qué documento sube. */}
+                  <label style={{ ...subirBoton, ...(ocupado !== null ? { opacity: 0.6, cursor: "default" } : {}) }}>
                     {ocupado === tipo ? "Subiendo…" : "Subir"}
-                  </button>
+                    <input
+                      type="file"
+                      multiple
+                      accept="application/pdf,image/*,.doc,.docx"
+                      aria-label={`Subir ${tipo}`}
+                      disabled={ocupado !== null}
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        const archivos = e.target.files;
+                        void subir(tipo, archivos).finally(() => {
+                          e.target.value = "";
+                        });
+                      }}
+                    />
+                  </label>
                 </td>
               </tr>
             );
@@ -164,6 +155,7 @@ const quitarBoton = {
 
 const subirBoton = {
   ...ui.secondaryButton,
+  display: "inline-block",
   padding: "8px 14px",
   fontSize: "13px",
   fontFamily: "inherit",
