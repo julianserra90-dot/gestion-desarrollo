@@ -81,7 +81,7 @@ export default async function FichaDeInversorPage({
   // la migración, la consulta falla y la sección queda vacía.
   const { data: documentos } = await supabase
     .from("inversor_documentos")
-    .select("id, tipo, drive_file_id, nombre")
+    .select("id, tipo, drive_file_id, nombre, mime_type")
     .eq("inversor_id", inversorId)
     .order("creado_en");
 
@@ -195,8 +195,13 @@ export default async function FichaDeInversorPage({
         slug={obra.slug}
         inversorId={inversor.id}
         sugeridos={DOCUMENTOS_SUGERIDOS}
-        documentos={(documentos ?? []).map((d) => ({ id: d.id, tipo: d.tipo, driveFileId: d.drive_file_id, nombre: d.nombre }))}
-        volver={`/obras/${obra.slug}/inversores/${inversor.id}`}
+        documentos={(documentos ?? []).map((d) => ({
+          id: d.id,
+          tipo: d.tipo,
+          driveFileId: d.drive_file_id,
+          nombre: d.nombre,
+          mimeType: d.mime_type,
+        }))}
       />
 
       <div style={ui.toolbar}>

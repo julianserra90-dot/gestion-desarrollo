@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import BotonDescarga from "@/components/BotonDescarga";
 import { quitarDocumentoDelInversor, subirDocumentoDelInversor } from "@/app/obras/[obraId]/inversores/actions";
 import { useConfirmacion } from "@/components/Confirmacion";
 import * as ui from "@/components/ui";
@@ -15,6 +15,7 @@ export type DocumentoDelInversor = {
   driveFileId: string;
   /** El nombre del archivo, tal como se subió. */
   nombre: string;
+  mimeType: string | null;
 };
 
 /** Dos nombres de documento son el mismo aunque cambien mayúsculas o espacios. */
@@ -26,23 +27,22 @@ function clave(nombre: string) {
  * Los documentos de la ficha de un inversor o comprador (pedido del usuario,
  * 15/12/2026). Un renglón por documento cargado, con sus archivos y el botón
  * para subir otro. "Cargar archivo" pide qué documento es —de una lista o
- * con un nombre propio— y el archivo; sin nada cargado no hay renglones
- * vacíos. Los archivos van a Drive, a la carpeta con el nombre de la persona.
+ * con un nombre propio— y el archivo. Las columnas se ven aunque no haya
+ * nada cargado. Cada archivo se abre en un visor encima de la ficha, sin
+ * salir de ella. Los archivos van a Drive, a la carpeta con el nombre de la
+ * persona.
  */
 export default function DocumentosDelInversor({
   slug,
   inversorId,
   sugeridos,
   documentos,
-  volver,
 }: {
   slug: string;
   inversorId: string;
   /** Los documentos que se ofrecen en la lista al cargar uno nuevo. */
   sugeridos: readonly string[];
   documentos: DocumentoDelInversor[];
-  /** Adónde vuelve el visor al cerrar un archivo: la ficha. */
-  volver: string;
 }) {
   const router = useRouter();
   const { preguntar, dialogo } = useConfirmacion();
@@ -52,6 +52,8 @@ export default function DocumentosDelInversor({
   /** El documento nuevo, mientras se carga: lo elegido de la lista y, con
    *  "Otro nombre", el que se escribe. Null sin cargar. */
   const [nuevo, setNuevo] = useState<{ eleccion: string; propio: string } | null>(null);
+  /** El archivo abierto en el visor; null con el visor cerrado. */
+  const [abierto, setAbierto] = useState<string | null>(null);
 
   // Los cargados, en el orden en que se cargaron.
   const renglones: string[] = [];
@@ -91,6 +93,30 @@ export default function DocumentosDelInversor({
     else router.refresh();
   };
 
+  // El visor recorre los archivos en el orden de la tabla.
+  const enOrden = renglones.flatMap((r) => documentos.filter((d) => clave(d.tipo) === clave(r)));
+  const posicion = enOrden.findIndex((d) => d.id === abierto);
+  const visto = posicion >= 0 ? enOrden[posicion] : null;
+  const mover = (paso: number) => {
+    if (enOrden.length > 1 && posicion >= 0) setAbierto(enOrden[(posicion + paso + enOrden.length) % enOrden.length].id);
+  };
+
+  useEffect(() => {
+    if (!visto) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAbierto(null);
+      else if (e.key === "ArrowLeft") mover(-1);
+      else if (e.key === "ArrowRight") mover(1);
+    };
+    window.addEventListener("keydown", tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", tecla);
+      document.body.style.overflow = antes;
+    };
+  });
+
   const quieto = ocupado !== null ? { opacity: 0.6, cursor: "default" } : {};
   // La lista: los de siempre y los que ya se usaron en esta ficha.
   const opciones = [...sugeridos, ...renglones.filter((r) => !sugeridos.some((s) => clave(s) === clave(r)))];
@@ -114,7 +140,6 @@ export default function DocumentosDelInversor({
         </button>
       </div>
 
-      {(renglones.length > 0 || nuevo !== null || error) && (
       <section style={ui.panel}>
         <table style={ui.table}>
           <thead>
@@ -137,9 +162,9 @@ export default function DocumentosDelInversor({
                       <ul style={lista}>
                         {suyos.map((d) => (
                           <li key={d.id} style={renglon}>
-                            <Link href={`/ver/${d.driveFileId}?volver=${encodeURIComponent(volver)}`} style={enlace}>
+                            <button type="button" onClick={() => setAbierto(d.id)} style={enlace}>
                               {d.nombre}
-                            </Link>
+                            </button>
                             <button type="button" onClick={() => void quitar(d)} disabled={ocupado !== null} style={quitarBoton}>
                               Quitar
                             </button>
@@ -175,6 +200,14 @@ export default function DocumentosDelInversor({
                 </tr>
               );
             })}
+
+            {renglones.length === 0 && nuevo === null && (
+              <tr>
+                <td style={{ ...celda, color: MESA.tinta2 }}>—</td>
+                <td style={{ ...celda, color: MESA.tinta2 }}>—</td>
+                <td style={celda}></td>
+              </tr>
+            )}
 
             {/* El documento nuevo: qué es —de la lista o con otro nombre— y
                 después el archivo. */}
@@ -258,9 +291,75 @@ export default function DocumentosDelInversor({
         </table>
         {error && <p style={{ ...ui.note, color: ui.ROJO, marginTop: "12px" }}>{error}</p>}
       </section>
-      )}
+      {visto && <Visor documento={visto} posicion={posicion} total={enOrden.length} mover={mover} cerrar={() => setAbierto(null)} />}
       {dialogo}
     </>
+  );
+}
+
+/** El visor: el archivo encima de la ficha, con su nombre, la descarga y el
+ *  paso al anterior o al siguiente. */
+function Visor({
+  documento,
+  posicion,
+  total,
+  mover,
+  cerrar,
+}: {
+  documento: DocumentoDelInversor;
+  posicion: number;
+  total: number;
+  mover: (paso: number) => void;
+  cerrar: () => void;
+}) {
+  const mime = documento.mimeType ?? "";
+  const esPdf = mime.includes("pdf") || documento.nombre.toLowerCase().endsWith(".pdf");
+  const esImagen = mime.startsWith("image/");
+  const url = `/archivos/${documento.driveFileId}`;
+
+  return (
+    <div style={fondoVisor} onClick={cerrar} role="dialog" aria-modal="true" aria-label={documento.nombre}>
+      <div style={ventanaVisor} onClick={(e) => e.stopPropagation()}>
+        <div style={barraVisor}>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ ...ui.eyebrow, margin: 0 }}>{documento.tipo}</p>
+            <p style={tituloVisor}>{documento.nombre}</p>
+          </div>
+          <div style={accionesVisor}>
+            {total > 1 && (
+              <div style={pasos}>
+                <button type="button" onClick={() => mover(-1)} style={botonPaso} aria-label="Anterior">
+                  ‹
+                </button>
+                <span style={contador}>
+                  {posicion + 1} de {total}
+                </span>
+                <button type="button" onClick={() => mover(1)} style={botonPaso} aria-label="Siguiente">
+                  ›
+                </button>
+              </div>
+            )}
+            <BotonDescarga fileId={documento.driveFileId} etiqueta="Descargar" />
+            <button type="button" onClick={cerrar} style={botonCerrar} aria-label="Cerrar">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div style={cuerpoVisor}>
+          {esPdf ? (
+            <iframe key={documento.id} src={url} title={documento.nombre} style={marcoVisor} />
+          ) : esImagen ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={documento.id} src={url} alt={documento.nombre} style={imagenVisor} />
+          ) : (
+            <div style={sinVista}>
+              <BotonDescarga fileId={documento.driveFileId} etiqueta="Descargar archivo" />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -280,10 +379,100 @@ const renglon = { display: "flex", alignItems: "baseline", gap: "12px", minWidth
 const acciones = { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "14px" };
 
 const enlace = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  font: "inherit",
+  textAlign: "left" as const,
   color: MESA.tinta,
   textDecoration: "underline",
   overflowWrap: "anywhere" as const,
+  cursor: "pointer",
 };
+
+const fondoVisor = {
+  position: "fixed" as const,
+  inset: 0,
+  zIndex: 1000,
+  background: "rgba(28, 32, 38, 0.45)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "32px",
+};
+
+const ventanaVisor = {
+  width: "min(1100px, 100%)",
+  height: "100%",
+  background: "#FFFFFF",
+  border: `1px solid ${MESA.linea}`,
+  borderRadius: "8px",
+  boxShadow: "0 12px 32px rgba(28, 32, 38, 0.18)",
+  display: "flex",
+  flexDirection: "column" as const,
+  overflow: "hidden",
+};
+
+const barraVisor = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "16px",
+  padding: "12px 16px 12px 20px",
+  borderBottom: `1px solid ${MESA.linea}`,
+  background: MESA.encabezado,
+};
+
+const tituloVisor = {
+  margin: "4px 0 0",
+  fontSize: "15px",
+  fontWeight: 600,
+  color: MESA.tinta,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap" as const,
+};
+
+const accionesVisor = { display: "flex", alignItems: "center", gap: "16px", flexShrink: 0 };
+
+const pasos = { display: "flex", alignItems: "center", gap: "6px" };
+
+const botonPaso = {
+  ...ui.secondaryButton,
+  width: "32px",
+  height: "32px",
+  padding: 0,
+  fontSize: "18px",
+  lineHeight: 1,
+  fontFamily: "inherit",
+};
+
+const contador = { fontSize: "13px", color: MESA.tinta2, minWidth: "48px", textAlign: "center" as const };
+
+const botonCerrar = {
+  background: "none",
+  border: "none",
+  padding: "0 4px",
+  fontSize: "20px",
+  lineHeight: 1,
+  color: MESA.tinta2,
+  cursor: "pointer",
+};
+
+const cuerpoVisor = {
+  flex: 1,
+  minHeight: 0,
+  background: MESA.mesa,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+};
+
+const marcoVisor = { width: "100%", height: "100%", border: "none", background: MESA.mesa };
+
+const imagenVisor = { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" as const, display: "block" };
+
+const sinVista = { padding: "24px" };
 
 const quitarBoton = {
   background: "none",
