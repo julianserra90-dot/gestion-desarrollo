@@ -27,8 +27,18 @@ import {
   type TipoDeSuperficie,
 } from "@/lib/planta-superficies";
 
-export const TIPOS_DE_UNIDAD = ["Departamento", "Cochera", "Local", "Oficina", "Baulera", "Otro"] as const;
-export type TipoDeUnidad = (typeof TIPOS_DE_UNIDAD)[number];
+/**
+ * Los tipos que se ofrecen siempre. Una obra puede sumar los suyos (pedido del
+ * usuario, 15/12/2026: "casa, dúplex o la opción de agregar tipologías"): el
+ * tipo de una unidad es un texto libre.
+ */
+export const TIPOS_DE_UNIDAD = ["Departamento", "Casa", "Dúplex", "Cochera", "Local", "Oficina", "Baulera", "Otro"] as const;
+export type TipoDeUnidad = string;
+
+/** Una tipología escrita a mano, prolija: sin espacios de más. */
+export function limpiarTipo(tipo: string) {
+  return tipo.trim().replace(/\s+/g, " ");
+}
 
 export const ESTADOS_DE_UNIDAD = ["Disponible", "Reservada", "Vendida", "No a la venta"] as const;
 export type EstadoDeUnidad = (typeof ESTADOS_DE_UNIDAD)[number];

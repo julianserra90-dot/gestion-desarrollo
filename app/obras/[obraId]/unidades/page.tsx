@@ -9,7 +9,7 @@ import { formatM2, formatUSD } from "@/lib/format";
 import { getObraPorSlug } from "@/lib/obras";
 import { getEdificioDeVenta, getUnidadesDeLaObra } from "@/lib/unidades-de-la-obra";
 import { formaDePrecio, pisoCorto, precioDeUnidad } from "@/lib/unidades-funcionales";
-import { borrarUnidad, guardarUnidad, subirImagenDeUnidad } from "./actions";
+import { borrarUnidad, guardarUnidad } from "./actions";
 
 /**
  * Las unidades funcionales de la obra: cada departamento, cochera o local con
@@ -156,7 +156,6 @@ export default async function UnidadesPage({
         }))}
         guardar={guardarUnidad}
         borrar={borrarUnidad}
-        subirImagen={subirImagenDeUnidad}
       />
     </AppShell>
   );

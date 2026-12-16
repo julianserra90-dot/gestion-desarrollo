@@ -5,7 +5,7 @@ import { carpetaDrive } from "@/lib/carpetas-drive";
 import { eliminarArchivo, subirArchivo } from "@/lib/drive";
 import { noTocoNada, sinPermisoPara } from "@/lib/permisos";
 import { createClient } from "@/lib/supabase/server";
-import { ESTADOS_DE_UNIDAD, TIPOS_DE_UNIDAD, type DatosDeUnidad } from "@/lib/unidades-funcionales";
+import { ESTADOS_DE_UNIDAD, limpiarTipo, type DatosDeUnidad } from "@/lib/unidades-funcionales";
 
 type Resultado = { error?: string };
 
@@ -20,7 +20,9 @@ export async function guardarUnidad(
 ): Promise<Resultado & { id?: string }> {
   const nombre = datos.nombre.trim();
   if (!nombre) return { error: "La unidad no tiene nombre." };
-  if (!(TIPOS_DE_UNIDAD as readonly string[]).includes(datos.tipo)) return { error: "Elegí qué es la unidad." };
+  const tipo = limpiarTipo(datos.tipo ?? "");
+  if (!tipo) return { error: "Elegí qué es la unidad." };
+  if (tipo.length > 60) return { error: "El nombre de la tipología es muy largo." };
   if (!(ESTADOS_DE_UNIDAD as readonly string[]).includes(datos.estado)) return { error: "Elegí el estado." };
   if (datos.precioUsd !== null && (!Number.isFinite(datos.precioUsd) || datos.precioUsd < 0)) {
     return { error: "El precio no puede ser negativo." };
@@ -30,7 +32,7 @@ export async function guardarUnidad(
     obra_id: obraId,
     piso: datos.piso,
     nombre,
-    tipo: datos.tipo,
+    tipo,
     estado: datos.estado,
     // Al costo, el precio no se guarda: sale de la obra.
     precio_usd: datos.alCosto ? null : datos.precioUsd,

@@ -5434,3 +5434,12 @@ El usuario lo pidió así: "toma el valor según los m² pero los valores de las
 - **Ficha**: "Sus unidades" muestra Forma y Valor.
 - **Unidades**: una al costo muestra su valor de costo con la marca "al costo"; escribirle un precio la pasa a pactada.
 - **Sin la migración**: `guardarUnidad` guarda igual lo que no es al costo, y para al costo avisa que falta correrla.
+
+## Tabla de Unidades: sin Imagen, con Saldo y tipologías propias (15/12/2026)
+
+- **Imagen**: el usuario pidió sacar la columna. La acción `subirImagenDeUnidad` y la columna `unidades.imagen_drive_id` siguen, y el resumen del comprador sigue mostrando las imágenes ya subidas, pero en la tabla ya no hay dónde subir una nueva.
+- **Saldo**: columna aparte de Cobrado, para que la fila no crezca. Muestra lo que resta, "Pagado" en verde si ya está saldado, o "—" sin comprometido. La marca "al costo" va en la misma línea que el precio. La columna para borrar existe sólo en "Ya no están en el plano".
+- **Tipos**: `TIPOS_DE_UNIDAD` suma Casa y Dúplex, y `TipoDeUnidad` pasa a ser texto libre. "Agregar tipología…" en el desplegable abre un campo: Enter o salir del campo guarda, Escape cancela. Si el nombre ya existe con otras mayúsculas, se usa el que está.
+  - El desplegable ofrece los de siempre más los que ya usa la obra.
+  - Migración `20261216140000_tipologias_de_unidad.sql`: el control de la base pasa de la lista cerrada a "no vacío, hasta 60 letras".
+  - `guardarUnidad` limpia el tipo con `limpiarTipo`.

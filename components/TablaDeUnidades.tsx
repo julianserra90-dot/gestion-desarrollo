@@ -11,11 +11,11 @@ import {
   ESTADOS_DE_UNIDAD,
   precioAlCosto,
   precioCalculado,
+  limpiarTipo,
   TIPOS_DE_UNIDAD,
   type DatosDeUnidad,
   type EstadoDeUnidad,
   type MedidaDeUnidad,
-  type TipoDeUnidad,
 } from "@/lib/unidades-funcionales";
 
 type Datos = Omit<DatosDeUnidad, "id"> & { id: string | null };
@@ -52,7 +52,6 @@ export default function TablaDeUnidades({
   compradores,
   guardar,
   borrar,
-  subirImagen,
 }: {
   obraId: string;
   obraSlug: string;
@@ -64,7 +63,6 @@ export default function TablaDeUnidades({
   compradores: Comprador[];
   guardar: (obraId: string, datos: Datos) => Promise<{ error?: string; id?: string }>;
   borrar: (id: string) => Promise<{ error?: string }>;
-  subirImagen: (formData: FormData) => Promise<{ error?: string; id?: string; imagenDriveId?: string }>;
 }) {
   const router = useRouter();
   const [ocupado, iniciar] = useTransition();
@@ -75,30 +73,24 @@ export default function TablaDeUnidades({
   const [precios, setPrecios] = useState<Record<string, string>>({});
 
   const datosDe = (f: FilaDeLaTabla) => cambios[f.clave] ?? f.datos;
-  // La unidad cuya imagen se está subiendo.
-  const [subiendo, setSubiendo] = useState<string | null>(null);
-
-  // La imagen de la unidad, para el resumen del comprador (pedido del
-  // usuario, 15/12/2026): se elige y se sube en el momento.
-  const elegirImagen = (f: FilaDeLaTabla, archivo: File | undefined) => {
-    if (!archivo) return;
-    const d = datosDe(f);
-    const fd = new FormData();
-    fd.set("obra_id", obraId);
-    fd.set("slug", obraSlug);
-    fd.set("datos", JSON.stringify(d));
-    fd.set("imagen", archivo);
-    setSubiendo(f.clave);
-    iniciar(async () => {
-      const r = await subirImagen(fd);
-      setSubiendo(null);
-      if (r.error) return setError(r.error);
-      setError("");
-      setCambios((c) => ({ ...c, [f.clave]: { ...d, id: r.id ?? d.id, imagenDriveId: r.imagenDriveId } }));
-      router.refresh();
-    });
+  // La tipología nueva mientras se escribe, en la unidad donde se eligió
+  // "Agregar tipología…" (pedido del usuario, 15/12/2026).
+  const [tipologia, setTipologia] = useState<{ clave: string; texto: string } | null>(null);
+  // Los tipos para elegir: los de siempre y los que ya usa la obra.
+  const tipos = [...TIPOS_DE_UNIDAD] as string[];
+  for (const f of [...filas, ...fuera]) {
+    const tipo = datosDe(f).tipo;
+    if (!tipos.some((t) => t.toLocaleLowerCase("es") === tipo.toLocaleLowerCase("es"))) tipos.push(tipo);
+  }
+  const ponerTipologia = (f: FilaDeLaTabla) => {
+    if (!tipologia || tipologia.clave !== f.clave) return;
+    const escrito = limpiarTipo(tipologia.texto);
+    setTipologia(null);
+    if (!escrito) return;
+    // Si ya existe con otras mayúsculas, se usa la que está.
+    const tipo = tipos.find((t) => t.toLocaleLowerCase("es") === escrito.toLocaleLowerCase("es")) ?? escrito;
+    if (tipo !== datosDe(f).tipo) cambiar(f, { tipo });
   };
-
   const cambiar = (f: FilaDeLaTabla, parte: Partial<Datos>) => {
     const antes = datosDe(f);
     const nuevos = { ...antes, ...parte };
@@ -152,38 +144,38 @@ export default function TablaDeUnidades({
       <tr key={f.clave}>
         <td style={{ ...ui.td, fontWeight: 600, whiteSpace: "nowrap" }}>{f.rotulo}</td>
         <td style={celdaCampo}>
-          <label title={d.imagenDriveId ? "Cambiar la imagen" : "Subir una imagen de la unidad"} style={miniatura}>
-            {subiendo === f.clave ? (
-              <span style={apagado}>…</span>
-            ) : d.imagenDriveId ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/archivos/${d.imagenDriveId}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            ) : (
-              <span style={apagado}>+</span>
-            )}
+          {tipologia?.clave === f.clave ? (
             <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={ocupado}
-              onChange={(e) => {
-                elegirImagen(f, e.target.files?.[0]);
-                e.target.value = "";
+              autoFocus
+              value={tipologia.texto}
+              onChange={(e) => setTipologia({ clave: f.clave, texto: e.target.value })}
+              onBlur={() => ponerTipologia(f)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") ponerTipologia(f);
+                if (e.key === "Escape") setTipologia(null);
               }}
-              style={{ display: "none" }}
+              maxLength={60}
+              placeholder="Tipología"
+              aria-label={`Tipología nueva de ${f.rotulo}`}
+              style={{ ...campo, width: "130px" }}
             />
-          </label>
-        </td>
-        <td style={celdaCampo}>
-          <select
-            value={d.tipo}
-            onChange={(e) => cambiar(f, { tipo: e.target.value as TipoDeUnidad })}
-            aria-label={`Qué es ${f.rotulo}`}
-            style={campo}
-          >
-            {TIPOS_DE_UNIDAD.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          ) : (
+            <select
+              value={d.tipo}
+              onChange={(e) =>
+                e.target.value === NUEVA_TIPOLOGIA
+                  ? setTipologia({ clave: f.clave, texto: "" })
+                  : cambiar(f, { tipo: e.target.value })
+              }
+              aria-label={`Qué es ${f.rotulo}`}
+              style={campo}
+            >
+              {tipos.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+              <option value={NUEVA_TIPOLOGIA}>Agregar tipología…</option>
+            </select>
+          )}
         </td>
         {f.medida ? (
           <>
@@ -198,13 +190,13 @@ export default function TablaDeUnidades({
           </td>
         )}
         <td style={celdaCampo} onBlur={() => guardarPrecio(f)}>
+          {d.alCosto && <span style={alCostoMarca}>al costo</span>}
           <InputMonto
             value={precios[f.clave] ?? (d.precioUsd === null ? "" : String(d.precioUsd))}
             onChange={(limpio) => setPrecios((p) => ({ ...p, [f.clave]: limpio }))}
             placeholder={calculado === null ? "—" : new Intl.NumberFormat("es-AR").format(calculado)}
             style={{ ...campo, width: "120px", textAlign: "right" }}
           />
-          {d.alCosto && <span style={alCostoMarca}>al costo</span>}
         </td>
         <td style={celdaCampo}>
           <span style={{ ...punto, background: COLOR_DE_ESTADO[d.estado] }} />
@@ -247,16 +239,25 @@ export default function TablaDeUnidades({
           {comprador ? (
             <Link href={`/obras/${obraSlug}/inversores/${comprador.id}`} style={enlace}>
               {formatUSD(comprador.aportadoUsd)}
-              {!comprador.sinCompromiso && comprador.restaUsd > 0 && (
-                <span style={{ ...apagado, display: "block" }}>resta {formatUSD(comprador.restaUsd)}</span>
-              )}
             </Link>
           ) : (
             <span style={apagado}>—</span>
           )}
         </td>
-        <td style={{ ...ui.td, width: "28px" }}>
-          {!f.medida && (
+        {/* El saldo en su columna, así la fila no crece (pedido del usuario,
+            15/12/2026); saldado, dice Pagado. */}
+        <td style={{ ...ui.tdRight, whiteSpace: "nowrap" }}>
+          {!comprador || comprador.sinCompromiso ? (
+            <span style={apagado}>—</span>
+          ) : comprador.restaUsd > 0 ? (
+            formatUSD(comprador.restaUsd)
+          ) : (
+            <span style={{ color: ui.VERDE, fontWeight: 600 }}>Pagado</span>
+          )}
+        </td>
+        {/* Borrar, sólo en las que ya no están en el plano. */}
+        {!f.medida && (
+          <td style={{ ...ui.td, width: "28px" }}>
             <button
               type="button"
               onClick={() => quitar(f)}
@@ -267,17 +268,16 @@ export default function TablaDeUnidades({
             >
               ×
             </button>
-          )}
-        </td>
+          </td>
+        )}
       </tr>
     );
   };
 
-  const encabezado = (
+  const encabezado = (conBorrar: boolean) => (
     <thead>
       <tr>
         <th style={ui.th}>Unidad</th>
-        <th style={{ ...ui.th, ...centrado }}>Imagen</th>
         <th style={{ ...ui.th, ...centrado }}>Tipo</th>
         <th style={ui.thRight}>Cubierta</th>
         <th style={ui.thRight}>Semicub.</th>
@@ -287,7 +287,8 @@ export default function TablaDeUnidades({
         <th style={{ ...ui.th, ...centrado }}>Estado</th>
         <th style={{ ...ui.th, ...centrado }}>Comprador</th>
         <th style={ui.thRight}>Cobrado</th>
-        <th style={ui.th}></th>
+        <th style={ui.thRight}>Saldo</th>
+        {conBorrar && <th style={ui.th}></th>}
       </tr>
     </thead>
   );
@@ -302,7 +303,7 @@ export default function TablaDeUnidades({
           </p>
         ) : (
           <table style={ui.table}>
-            {encabezado}
+            {encabezado(false)}
             <tbody>{filas.map(renglon)}</tbody>
           </table>
         )}
@@ -313,7 +314,7 @@ export default function TablaDeUnidades({
           <h3 style={{ ...ui.sectionTitle, marginTop: "24px" }}>Ya no están en el plano</h3>
           <section style={{ ...ui.panel, overflowX: "auto" }}>
             <table style={ui.table}>
-              {encabezado}
+              {encabezado(true)}
               <tbody>{fuera.map(renglon)}</tbody>
             </table>
           </section>
@@ -348,20 +349,6 @@ const punto = {
   verticalAlign: "middle",
 };
 
-const miniatura = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "56px",
-  height: "38px",
-  margin: "0 auto",
-  borderRadius: "6px",
-  border: "1px dashed #d4d4d4",
-  overflow: "hidden",
-  cursor: "pointer",
-  background: "#F7F8F9",
-};
-
 const apagado = { color: "#8B939E", fontSize: "12px" };
 
 const enlace = { color: "inherit", textDecoration: "none" };
@@ -376,10 +363,7 @@ const botonBorrar = {
 
 const textoError = { color: ui.ROJO, fontSize: "14px", margin: "0 0 12px" };
 
-const alCostoMarca = {
-  display: "block",
-  marginTop: "2px",
-  fontSize: "11px",
-  color: "#5B6470",
-  textAlign: "right" as const,
-};
+const alCostoMarca = { fontSize: "11px", color: "#5B6470", marginRight: "6px" };
+
+/** La opción del tipo que abre el campo para escribir una tipología propia. */
+const NUEVA_TIPOLOGIA = "__nueva__";
