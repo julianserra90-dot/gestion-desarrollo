@@ -152,6 +152,7 @@ import {
   perimetroDe,
 } from "@/lib/planta-dibujo";
 import {
+  type Ajuste,
   type Guia,
   aberturasEnSuLugar,
   arranqueDe,
@@ -162,6 +163,7 @@ import {
   carasDeCuerpo,
   crucesDeCaras,
   conOtraReferencia,
+  correrADosLineas,
   cortesDeMuro,
   mamposteriaDeMuro,
   franjasEnPlanta,
@@ -466,8 +468,11 @@ type Agarre =
   // Agarrada de una esquina de su huella, lo que se pega es esa esquina, y
   // `alAncla` es cuánto hay de ella al punto marcado.
   | { tipo: "columna"; id: string; corrida: Punto; alAncla?: Punto }
-  // Una escalera entera, como una columna: lo que se pega es su arranque.
-  | { tipo: "escalera"; id: string; corrida: Punto }
+  // Una escalera entera, como una columna. Agarrada del cuerpo se pega por
+  // donde quede más cerca —su arranque o una esquina—; agarrada de una
+  // esquina de su perímetro, por esa, y `alAncla` es cuánto hay de ella al
+  // arranque.
+  | { tipo: "escalera"; id: string; corrida: Punto; alAncla?: Punto }
   | { tipo: "abertura"; id: string }
   // Una boca de electricidad: la de muro se desliza sobre su muro y puede
   // pasar a la otra cara; el centro va adonde se lo lleve.
@@ -3422,6 +3427,35 @@ export default function EditorPlanta({
     };
   };
 
+  /**
+   * A qué se pega un punto de una escalera que se mueve: las esquinas y las
+   * líneas de los muros, de la estructura —con los bordes de las losas— y de
+   * las otras escaleras, las auxiliares, y donde dos de esas líneas se cruzan
+   * cerca —la cara de un muro con la de una viga—, que no es esquina de nada.
+   */
+  const imanDeEscalera = (id: string) => {
+    const otras = escaleras.filter((e) => e.id !== id).map((e) => calculosDeEscaleras.get(e.id));
+    const vertices = [...verticesMenos(), ...otras.flatMap((c) => c?.vertices ?? [])];
+    const lineas = [
+      ...lineasDeApoyo(),
+      ...estructura.losas.flatMap((l) => ladosDe(l.puntos)),
+      ...otras.flatMap((c) => (c?.contornos ?? []).flatMap((x) => ladosDe(x.puntos))),
+    ];
+    const tolerancia = IMAN * u;
+    const pegar = (punto: Punto, guias: boolean): Ajuste => {
+      const cerca = lineas.filter((l) => distancia(punto, proyectar(punto, l.a, l.b)) <= tolerancia);
+      return ajustar(punto, {
+        previo: null,
+        ortogonal: false,
+        tolerancia,
+        vertices: [...vertices, ...crucesDeCaras(cerca, cerca)],
+        muros: cerca,
+        guias,
+      });
+    };
+    return { pegar, aDosLineas: (puntos: Punto[]) => correrADosLineas(puntos, lineas, tolerancia) };
+  };
+
   const ajustarAlDibujar = (crudo: Punto) =>
     ajustar(crudo, {
       previo: enCurso[enCurso.length - 1] ?? null,
@@ -4388,25 +4422,48 @@ export default function EditorPlanta({
       }
 
       if (agarrado.tipo === "escalera") {
-        // Entera, como una columna: lo que se pega a una esquina o se alinea
-        // es su arranque.
-        const p = aPlano(e);
-        const ajuste = ajustar(
-          { x: p.x - agarrado.corrida.x, y: p.y - agarrado.corrida.y },
-          {
-            previo: null,
-            ortogonal: false,
-            tolerancia: IMAN * u,
-            vertices: verticesMenos(),
-            muros: lineasDeApoyo(),
-            guias: conGuias,
+        const escalera = escaleras.find((x) => x.id === agarrado.id);
+        if (!escalera) return;
+        const puntero = aPlano(e);
+        const crudo = { x: puntero.x - agarrado.corrida.x, y: puntero.y - agarrado.corrida.y };
+        const { pegar, aDosLineas } = imanDeEscalera(escalera.id);
+        let destino: Punto;
+        let ajuste: Ajuste;
+        if (agarrado.alAncla) {
+          ajuste = pegar(crudo, conGuias);
+          destino = { x: ajuste.punto.x + agarrado.alAncla.x, y: ajuste.punto.y + agarrado.alAncla.y };
+        } else {
+          // Del cuerpo: primero, contra dos líneas a la vez, cada una por la
+          // esquina que la tenga cerca. Si no, de su arranque y sus esquinas,
+          // la que menos tenga que corregirse para quedar contra algo
+          // dibujado. Alinearse de lejos, sólo el arranque: con todas, siempre
+          // habría una guía que tira.
+          const esquinas = (calculosDeEscaleras.get(escalera.id)?.vertices ?? []).map((q) => ({
+            x: q.x - escalera.p.x,
+            y: q.y - escalera.p.y,
+          }));
+          let mejor: { desde: Punto; corre: number } | null = null;
+          for (const desde of [{ x: 0, y: 0 }, ...esquinas]) {
+            const objetivo = { x: crudo.x + desde.x, y: crudo.y + desde.y };
+            const prueba = pegar(objetivo, false);
+            if (!prueba.iman) continue;
+            const corre = distancia(objetivo, prueba.punto);
+            if (!mejor || corre < mejor.corre) mejor = { desde, corre };
           }
-        );
+          const corrida = aDosLineas(esquinas.map((q) => ({ x: crudo.x + q.x, y: crudo.y + q.y })));
+          const desde = mejor?.desde ?? { x: 0, y: 0 };
+          ajuste = corrida
+            ? { punto: crudo, iman: true, guias: [] }
+            : pegar({ x: crudo.x + desde.x, y: crudo.y + desde.y }, conGuias);
+          destino = corrida
+            ? { x: crudo.x + corrida.x, y: crudo.y + corrida.y }
+            : { x: ajuste.punto.x - desde.x, y: ajuste.punto.y - desde.y };
+        }
         setTrazo({
           escala,
           dibujo: {
             ...dibujo,
-            escaleras: dibujo.escaleras.map((x) => (x.id === agarrado.id ? { ...x, p: ajuste.punto } : x)),
+            escaleras: dibujo.escaleras.map((x) => (x.id === escalera.id ? { ...x, p: destino } : x)),
           },
         });
         setGuias(ajuste.guias);
@@ -8664,6 +8721,33 @@ export default function EditorPlanta({
                   }}
                 />
               ))}
+            {/* Las esquinas de la escalera elegida: igual, la que se agarra es
+                la que se pega. La escalera se mueve entera. */}
+            {escaleraElegida &&
+              tocableDeEstructura === "auto" &&
+              ve("estructura") &&
+              (calculosDeEscaleras.get(escaleraElegida.id)?.vertices ?? []).map((q, i) => (
+                <rect
+                  key={`esquina-de-escalera-${i}`}
+                  x={q.x - 4 * u}
+                  y={q.y - 4 * u}
+                  width={8 * u}
+                  height={8 * u}
+                  fill="#ffffff"
+                  stroke={ACENTO}
+                  strokeWidth={1.5 * u}
+                  style={{ cursor: "move" }}
+                  onPointerDown={(e) => {
+                    const p = aPlano(e);
+                    agarrar(e, {
+                      tipo: "escalera",
+                      id: escaleraElegida.id,
+                      corrida: { x: p.x - q.x, y: p.y - q.y },
+                      alAncla: { x: escaleraElegida.p.x - q.x, y: escaleraElegida.p.y - q.y },
+                    });
+                  }}
+                />
+              ))}
             {herramienta === "seleccionar" &&
               mpp !== null &&
               cotasDeLoElegido.map((c, i) => (
@@ -10169,6 +10253,10 @@ export default function EditorPlanta({
                     Subir al revés
                   </button>
                 </div>
+                <p style={nota}>
+                  Con Seleccionar se la mueve del cuerpo o de una esquina: ésa es la que se pega a los muros, la
+                  estructura, las líneas auxiliares y las guías.
+                </p>
                 <CamposDeEscalera
                   valores={escaleraElegida}
                   calculo={calculosDeEscaleras.get(escaleraElegida.id) ?? null}
@@ -14570,11 +14658,9 @@ function DibujoDeEscalera({
           strokeWidth={1.4 * u}
         />
       ))}
-      {calculo.piezas
-        .filter((p) => !p.descanso)
-        .map((p, i) => (
-          <polygon key={`p${i}`} points={p.huella.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={color} strokeWidth={0.8 * u} />
-        ))}
+      {calculo.escalones.map((p, i) => (
+        <polygon key={`p${i}`} points={p.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={color} strokeWidth={0.8 * u} />
+      ))}
       {calculo.narices.map((n, i) => (
         <line key={`n${i}`} x1={n.a.x} y1={n.a.y} x2={n.b.x} y2={n.b.y} stroke={ACERO} strokeWidth={2.4 * u} strokeLinecap="butt" />
       ))}
@@ -14698,7 +14784,7 @@ function pistaDe(
         return "Clic en una boca para verla y moverla: la caja se desliza por su muro, el centro va adonde lo lleves. Supr borra.";
       }
       return modo === "estructura"
-        ? "Clic en una columna, una viga o una losa para verla y moverla. La punta de una viga se estira derecha; lejos de su línea, gira. Doble clic en un lado de una losa le suma un punto. Supr borra."
+        ? "Clic en una columna, una viga, una losa o una escalera para verla y moverla. La punta de una viga se estira derecha; lejos de su línea, gira. Doble clic en un lado de una losa le suma un punto. Supr borra."
         : "Clic en algo para verlo y moverlo. La punta de un muro se estira derecha; lejos de su línea, gira. Doble clic parte un muro o suma un punto a un ambiente. Un rectángulo o Shift+clic eligen varios. Supr borra.";
     case "esquina":
       return modo === "estructura"

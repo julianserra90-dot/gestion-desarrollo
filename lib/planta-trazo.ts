@@ -254,6 +254,43 @@ export function ajustar(
   return { punto: p, iman: false, guias: [] };
 }
 
+/**
+ * Cuánto correr algo entero para que dos de sus puntos —o uno solo— queden
+ * sobre dos líneas que no son paralelas: una escalera contra la pared de la
+ * izquierda y la viga de arriba, aunque ninguna esquina suya esté cerca de
+ * las dos. De cada sentido gana la línea que menos lo corre. Null si no hay
+ * dos: con una sola alcanza `ajustar`.
+ */
+export function correrADosLineas(
+  puntos: Punto[],
+  lineas: { a: Punto; b: Punto }[],
+  tolerancia: number
+): Punto | null {
+  // Cada línea cerca de un punto pide correrse `c` en su normal `n`.
+  const pedidos: { nx: number; ny: number; c: number }[] = [];
+  for (const { a, b } of lineas) {
+    const largo = distancia(a, b);
+    if (!(largo > 0)) continue;
+    const nx = -(b.y - a.y) / largo;
+    const ny = (b.x - a.x) / largo;
+    for (const p of puntos) {
+      if (distancia(p, proyectar(p, a, b)) > tolerancia) continue;
+      pedidos.push({ nx, ny, c: (a.x - p.x) * nx + (a.y - p.y) * ny });
+    }
+  }
+  pedidos.sort((p, q) => Math.abs(p.c) - Math.abs(q.c));
+  const uno = pedidos[0];
+  if (!uno) return null;
+  // Casi paralelas, el cruce quedaría lejísimos.
+  const otro = pedidos.find((p) => Math.abs(uno.nx * p.ny - uno.ny * p.nx) > 0.5);
+  if (!otro) return null;
+  const det = uno.nx * otro.ny - uno.ny * otro.nx;
+  return {
+    x: (uno.c * otro.ny - otro.c * uno.ny) / det,
+    y: (uno.nx * otro.c - otro.nx * uno.c) / det,
+  };
+}
+
 // ---- El cuerpo de un muro -------------------------------------------------
 
 /**

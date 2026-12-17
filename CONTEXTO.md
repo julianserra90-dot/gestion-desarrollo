@@ -5976,6 +5976,19 @@ de nariz**.
   Subir al revés y Borrar. Va con la capa de vista "estructura". **No entra
   todavía en Copiar/Espejar ni en el rectángulo de Varios** (`piezaDe` la
   deja afuera).
+- **Moverla de las esquinas** (pedido del usuario, 17/12/2026: "mover de los
+  vértices del perímetro para ubicarla más fácil y detectar las líneas tanto
+  de muros como de estructura y guías"): elegida con Seleccionar, muestra un
+  cuadradito en cada esquina del perímetro (`CalculoDeEscalera.vertices`),
+  como la columna. Se mueve entera: la esquina agarrada es la que se pega.
+  Del cuerpo, se pega a dos líneas a la vez si las tiene cerca, cada una por
+  su esquina (`correrADosLineas`, en `planta-trazo`); si no, por el
+  arranque o la esquina que menos se corrija. `imanDeEscalera` suma a lo de
+  siempre los bordes de las losas, las otras escaleras y el cruce de dos
+  líneas cualesquiera que pasen cerca.
+- `escalones` son las pedadas enteras, para el 2D: las `piezas` están
+  partidas donde el fondo de la rampa se quiebra, y dibujarlas mostraba
+  líneas que no son escalones.
 - 3D (`lib/planta-3d.ts`): clases de sólido "escalera" (hormigón, un poco más
   claro que la losa) y "nariz" (acero), las dos en la capa Estructura. Ficha
   con forma, altura, escalones, tramos, proyección, hormigón y nariz. Sus

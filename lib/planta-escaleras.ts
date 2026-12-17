@@ -169,6 +169,12 @@ export type CalculoDeEscalera = {
   piezas: PiezaDeEscalera[];
   /** Los contornos de cada tramo y cada descanso, para dibujar. */
   contornos: { puntos: Punto[]; descanso: boolean }[];
+  /** La pedada entera de cada escalón, para dibujar: una pieza puede ser
+   *  sólo un pedazo, donde el fondo de la rampa se quiebra. */
+  escalones: Punto[][];
+  /** Las esquinas del perímetro de toda la escalera: de ahí se la agarra
+   *  para llevarla contra un muro o una columna. */
+  vertices: Punto[];
   /** La línea de huella, del arranque a la llegada: por donde se sube. */
   huella: Punto[];
   narices: Nariz[];
@@ -179,6 +185,44 @@ export type CalculoDeEscalera = {
   /** m³ de hormigón. */
   hormigon: number;
 };
+
+/**
+ * Las esquinas del contorno que forman unos rectángulos a escuadra puestos
+ * uno al lado del otro. Alrededor de cada esquina de un rectángulo se suma lo
+ * que ocupan todos: un cuarto o tres cuartos de vuelta es una esquina del
+ * conjunto; media vuelta, un lado que sigue derecho, y la vuelta entera, un
+ * punto de adentro.
+ */
+function esquinasDelPerimetro(rectangulos: { u: number; v: number }[][]): { u: number; v: number }[] {
+  const CERCA = 1e-6;
+  const cajas = rectangulos
+    .map((r) => ({
+      u0: Math.min(...r.map((q) => q.u)),
+      u1: Math.max(...r.map((q) => q.u)),
+      v0: Math.min(...r.map((q) => q.v)),
+      v1: Math.max(...r.map((q) => q.v)),
+    }))
+    .filter((c) => c.u1 - c.u0 > CERCA && c.v1 - c.v0 > CERCA);
+  const esquinas: { u: number; v: number }[] = [];
+  for (const q of cajas.flatMap((c) => [
+    { u: c.u0, v: c.v0 },
+    { u: c.u1, v: c.v0 },
+    { u: c.u1, v: c.v1 },
+    { u: c.u0, v: c.v1 },
+  ])) {
+    if (esquinas.some((e) => Math.abs(e.u - q.u) < CERCA && Math.abs(e.v - q.v) < CERCA)) continue;
+    let cuartos = 0;
+    for (const du of [-2 * CERCA, 2 * CERCA]) {
+      for (const dv of [-2 * CERCA, 2 * CERCA]) {
+        const u = q.u + du;
+        const v = q.v + dv;
+        if (cajas.some((c) => u > c.u0 && u < c.u1 && v > c.v0 && v < c.v1)) cuartos++;
+      }
+    }
+    if (cuartos % 2 === 1) esquinas.push(q);
+  }
+  return esquinas;
+}
 
 const area = (puntos: Punto[]) => {
   let s = 0;
@@ -246,6 +290,7 @@ export function calcularEscalera(
   /** Cuánto sube el fondo de la rampa por cada metro que avanza. */
   const pendiente = a / p;
   const contornosL: { puntos: Local[]; descanso: boolean }[] = [];
+  const escalonesL: Local[][] = [];
   const naricesL: { a: Local; b: Local; nivel: number; adentro: Local }[] = [];
 
   const rect = (u0: number, u1: number, v0: number, v1: number): Local[] => [
@@ -271,6 +316,7 @@ export function calcularEscalera(
     const fondoEn = (s: number) => z0 + s * pendiente - enVertical;
     for (let k = 0; k < pedadas; k++) {
       const hasta = z0 + (k + 1) * a;
+      escalonesL.push([en(k * p, 0), en((k + 1) * p, 0), en((k + 1) * p, w), en(k * p, w)]);
       rebanada(en, k * p, (k + 1) * p, hasta, fondoEn, base);
       naricesL.push({ a: en(k * p, 0), b: en(k * p, w), nivel: hasta, adentro: e });
     }
@@ -429,6 +475,8 @@ export function calcularEscalera(
     avisos,
     piezas,
     contornos,
+    escalones: escalonesL.map((x) => x.map(aPlano)),
+    vertices: esquinasDelPerimetro(contornosL.map((c) => c.puntos)).map(aPlano),
     huella: huellaL.map(aPlano),
     narices,
     metrosDeNariz: escalera.nariz ? naricesL.length * w : 0,
