@@ -5841,3 +5841,30 @@ lo visible** de cualquier modo.
   (`espejoEntre` en `lib/copiar-elementos.ts`). Probado en Andonaegui, sin
   guardar: la copia de la unidad izquierda cayó sobre la del frente.
 - Pendiente: arrastrar varios a la vez (hoy se copian, se espejan o se borran).
+
+## Mover desde las esquinas y cotas a lo de al lado (16/12/2026)
+
+Pedido del usuario: "que todas las herramientas del 3d y 2d permitan un
+dibujo rápido para un control más eficiente de la obra": columnas que se
+muevan de los vértices, muros de los bordes, guías con cotas para saber
+cuánto mover un muro.
+
+- **Columna por una esquina**: con la columna elegida (en Estructura) sus
+  cuatro esquinas son manijas. La que se agarra es la que se pega a
+  esquinas, caras y guías; la columna va entera (`alAncla` en el agarre).
+- **Muro por una esquina de su cuerpo**: con el muro elegido, cuadraditos en
+  las esquinas de sus caras. Agarrado de uno, el muro va entero, sin
+  estirarse ni girar, y lo que se pega es esa esquina (`esquina` en el
+  agarre `muroEntero`). Las esquinas que caen a menos de 8 px de una punta
+  no se muestran: ahí manda la punta, que lo estira. Con poco zoom, entonces,
+  sólo quedan las puntas y el medio.
+- **Cotas a lo de al lado**: con un muro o una columna elegidos se ve, de
+  cada cara, la distancia a la línea paralela más cercana que tiene
+  enfrente: la cara de otro muro, el lado de una columna visible o una línea
+  auxiliar (`lib/cotas-al-lado.ts`). Se actualizan mientras se arrastra.
+  Tocando una se escribe la medida y lo elegido se corre hasta que mida eso
+  (`llevarACota`). En el muro van a un cuarto del largo, porque en el medio
+  está la cota de su largo. No se muestran distancias de menos de 5 mm.
+- Probado en Andonaegui, sin guardar: un muro de 3,76 m se corrió escribiendo
+  1,20 y desde su esquina, sin cambiar el largo ni el agarre; la columna C04
+  se corrió escribiendo 0,10 y desde una esquina. Todo se deshizo.

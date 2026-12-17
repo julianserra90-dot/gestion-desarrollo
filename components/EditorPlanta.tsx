@@ -242,6 +242,7 @@ import {
   type Pieza,
   type TipoDePieza,
 } from "@/lib/copiar-elementos";
+import { cotasAlLado, type CotaAlLado } from "@/lib/cotas-al-lado";
 
 type Herramienta =
   | "seleccionar"
@@ -416,7 +417,9 @@ type Agarre =
   | { tipo: "muro"; id: string; punta: "a" | "b"; desde: Punto; eje: Eje | null }
   // Un muro entero, por el punto del medio de su línea. `inicio` es dónde se
   // lo agarró: se corre lo que se movió el puntero desde ahí.
-  | { tipo: "muroEntero"; id: string; inicio: Punto }
+  // Agarrado de una esquina de su cuerpo (`esquina`), lo que se pega a las
+  // esquinas y a las guías es esa esquina, y no se apoya ni gira.
+  | { tipo: "muroEntero"; id: string; inicio: Punto; esquina?: Punto }
   | { tipo: "ambiente"; id: string; indice: number }
   // Un lado entero de un ambiente o de una losa: se corre en paralelo, como
   // una pared. Lleva el polígono de antes y dónde se agarró, para medir cuánto
@@ -449,7 +452,9 @@ type Agarre =
   | { tipo: "viga"; id: string; punta: "a" | "b"; eje: Eje | null }
   // Una columna entera. `corrida` es cuánto hay de su punto marcado a donde se
   // la agarró: lo que se pega a las esquinas es ese punto, no el puntero.
-  | { tipo: "columna"; id: string; corrida: Punto }
+  // Agarrada de una esquina de su huella, lo que se pega es esa esquina, y
+  // `alAncla` es cuánto hay de ella al punto marcado.
+  | { tipo: "columna"; id: string; corrida: Punto; alAncla?: Punto }
   | { tipo: "abertura"; id: string }
   // Una boca de electricidad: la de muro se desliza sobre su muro y puede
   // pasar a la otra cara; el centro va adonde se lo lleve.
@@ -3889,7 +3894,7 @@ export default function EditorPlanta({
           for (const m of base.muros) if (pegadaAlMuro(m.a) || pegadaAlMuro(m.b)) quietos.add(m.id);
         }
         let apoyo: { giro: number; pivote: Punto; corre: Punto; distancia: number; guia: Guia } | null = null;
-        for (const propia of propias) {
+        for (const propia of agarrado.esquina ? [] : propias) {
           const pa = { x: propia.a.x + dx, y: propia.a.y + dy };
           const pb = { x: propia.b.x + dx, y: propia.b.y + dy };
           const mitad = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
@@ -3932,7 +3937,7 @@ export default function EditorPlanta({
         // línea de la que se lo agarra.
         const medio = { x: (muro.a.x + muro.b.x) / 2, y: (muro.a.y + muro.b.y) / 2 };
         let mejor: { cx: number; cy: number; guias: Guia[] } | null = null;
-        for (const q of apoyo ? [] : [muro.a, muro.b, medio]) {
+        for (const q of apoyo ? [] : agarrado.esquina ? [agarrado.esquina] : [muro.a, muro.b, medio]) {
           const objetivo = { x: q.x + dx, y: q.y + dy };
           const ajuste = ajustar(objetivo, {
             previo: null,
@@ -4324,7 +4329,12 @@ export default function EditorPlanta({
             guias: conGuias,
           }
         );
-        setTrazo(conPieza("columnas", agarrado.id, { p: ajuste.punto }));
+        const alAncla = agarrado.alAncla ?? { x: 0, y: 0 };
+        setTrazo(
+          conPieza("columnas", agarrado.id, {
+            p: { x: ajuste.punto.x + alAncla.x, y: ajuste.punto.y + alAncla.y },
+          })
+        );
         setGuias(ajuste.guias);
         setSucio(true);
         return;
@@ -5635,6 +5645,54 @@ export default function EditorPlanta({
   const medidaDeLaColumna = columnaElegida
     ? hormigon?.columnas.find((c) => c.id === columnaElegida.id) ?? null
     : null;
+
+  // Las cotas del muro o de la columna elegidos a lo que tienen al lado: la
+  // cara de otro muro, el lado de otra columna, una línea auxiliar. Se ven
+  // mientras se lo arrastra, y escribiendo la medida se lo deja justo ahí.
+  // Sólo contra lo que se ve: la columna oculta no se mide.
+  const cotasDeLoElegido = ((): CotaAlLado[] => {
+    if (mpp === null || herramienta !== "seleccionar") return [];
+    const sinElegido = seleccion?.id;
+    const lineas = [
+      ...dibujo.muros.flatMap((m) => (m.id === sinElegido ? [] : bordes.get(m.id)?.caras ?? [])),
+      ...(hayEstructura && ve("estructura") ? estructura.columnas : []).flatMap((c) =>
+        c.id === sinElegido ? [] : ladosDe(huellas.get(c.id) ?? [])
+      ),
+      ...dibujo.auxiliares.map(rectaDeAuxiliar),
+    ];
+    if (muroElegido) {
+      const cuerpo = cuerpos.get(muroElegido.id);
+      const caras = bordes.get(muroElegido.id)?.caras ?? [];
+      if (!cuerpo) return [];
+      const centro = { x: (cuerpo.ejeA.x + cuerpo.ejeB.x) / 2, y: (cuerpo.ejeA.y + cuerpo.ejeB.y) / 2 };
+      // A un cuarto del largo: en el medio está la cota de su largo.
+      return cotasAlLado(caras, centro, lineas, 0.25, 0.005 / mpp);
+    }
+    if (columnaElegida && tocableDeEstructura === "auto") {
+      const huella = huellas.get(columnaElegida.id) ?? [];
+      if (huella.length === 0) return [];
+      const centro = {
+        x: huella.reduce((s, p) => s + p.x, 0) / huella.length,
+        y: huella.reduce((s, p) => s + p.y, 0) / huella.length,
+      };
+      return cotasAlLado(ladosDe(huella), centro, lineas, 0.5, 0.005 / mpp);
+    }
+    return [];
+  })();
+
+  /** Corre lo elegido sobre la cota hasta que mida `metros`. */
+  const llevarACota = (cota: CotaAlLado, metros: number) => {
+    if (mpp === null) return;
+    const k = cota.largo - metros / mpp;
+    const dx = cota.normal.x * k;
+    const dy = cota.normal.y * k;
+    if (muroElegido) correrMuro(muroElegido, dx, dy);
+    else if (columnaElegida) {
+      cambiarPieza("columnas", columnaElegida.id, {
+        p: { x: columnaElegida.p.x + dx, y: columnaElegida.p.y + dy },
+      });
+    }
+  };
   // El contorno que se está editando: el de un ambiente o el de una losa. Se
   // corrigen igual —se arrastra un punto, se corre un lado, doble clic suma o
   // saca un punto—, así que comparten los mismos agarres.
@@ -8063,6 +8121,30 @@ export default function EditorPlanta({
             {/* Los vértices de lo seleccionado, para arrastrarlos. */}
             {herramienta === "seleccionar" && muroElegido && (
               <>
+                {/* Las esquinas de su cuerpo: de ahí se lo mueve entero, y la
+                    esquina agarrada es la que se pega. Las que caen sobre una
+                    punta quedan para la punta, que lo estira. */}
+                {(bordes.get(muroElegido.id)?.caras ?? [])
+                  .flatMap((c) => [c.a, c.b])
+                  .filter(
+                    (q) => distancia(q, muroElegido.a) > 8 * u && distancia(q, muroElegido.b) > 8 * u
+                  )
+                  .map((q, i) => (
+                    <rect
+                      key={`esquina-${i}`}
+                      x={q.x - 4 * u}
+                      y={q.y - 4 * u}
+                      width={8 * u}
+                      height={8 * u}
+                      fill="#ffffff"
+                      stroke={ACENTO}
+                      strokeWidth={1.5 * u}
+                      style={{ cursor: "move" }}
+                      onPointerDown={(e) =>
+                        agarrar(e, { tipo: "muroEntero", id: muroElegido.id, inicio: aPlano(e), esquina: q })
+                      }
+                    />
+                  ))}
                 {/* La punta fija —la última que se tocó— va llena: es desde
                     donde se mide el largo que se escribe. */}
                 {[muroElegido.a, muroElegido.b].map((p, i) => {
@@ -8392,6 +8474,44 @@ export default function EditorPlanta({
                 style={{ pointerEvents: "none" }}
               />
             )}
+            {/* Las esquinas de la columna elegida: agarrada de una, esa es la
+                que se pega a las esquinas, a las caras y a las guías. */}
+            {herramienta === "seleccionar" &&
+              columnaElegida &&
+              tocableDeEstructura === "auto" &&
+              (huellas.get(columnaElegida.id) ?? []).map((q, i) => (
+                <rect
+                  key={`esquina-de-columna-${i}`}
+                  x={q.x - 4 * u}
+                  y={q.y - 4 * u}
+                  width={8 * u}
+                  height={8 * u}
+                  fill="#ffffff"
+                  stroke={ACENTO}
+                  strokeWidth={1.5 * u}
+                  style={{ cursor: "move" }}
+                  onPointerDown={(e) => {
+                    const p = aPlano(e);
+                    agarrar(e, {
+                      tipo: "columna",
+                      id: columnaElegida.id,
+                      corrida: { x: p.x - q.x, y: p.y - q.y },
+                      alAncla: { x: columnaElegida.p.x - q.x, y: columnaElegida.p.y - q.y },
+                    });
+                  }}
+                />
+              ))}
+            {herramienta === "seleccionar" &&
+              mpp !== null &&
+              cotasDeLoElegido.map((c, i) => (
+                <CotaAlLadoEditable
+                  key={`${seleccion?.id}-${i}`}
+                  cota={c}
+                  mpp={mpp}
+                  u={u}
+                  alCambiar={(metros) => llevarACota(c, metros)}
+                />
+              ))}
 
             {/* Las líneas auxiliares, encima de todo para que se vean, de
                 borde a borde de lo que se ve. */}
@@ -11948,6 +12068,104 @@ function CotasDeAbertura({
  * queda y la otra va por la línea del muro. Pedido del usuario (13/12/2026):
  * ir al panel para cada cota era lento.
  */
+/**
+ * La cota de lo elegido a lo de al lado: tocándola se escribe la medida, y lo
+ * elegido se corre hasta que la cota mida eso.
+ */
+function CotaAlLadoEditable({
+  cota,
+  mpp,
+  u,
+  alCambiar,
+}: {
+  cota: CotaAlLado;
+  mpp: number;
+  u: number;
+  /** La distancia que se escribió, en metros. */
+  alCambiar: (metros: number) => void;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const { desde, hasta, normal } = cota;
+  const medio = { x: (desde.x + hasta.x) / 2, y: (desde.y + hasta.y) / 2 };
+  const marca = (q: Punto) => {
+    // La marca de arquitecto: un trazo a 45° sobre cada punta.
+    const t = 4 * u;
+    const m = { x: (normal.x - normal.y) * t, y: (normal.y + normal.x) * t };
+    return `M${q.x - m.x} ${q.y - m.y}L${q.x + m.x} ${q.y + m.y}`;
+  };
+  const leido = formatMetros(cota.largo * mpp);
+  const ancho = (leido.length * 6.5 + 12) * u;
+  const alto = 16 * u;
+  const aplicar = () => {
+    if (texto === null) return;
+    const metros = Number(texto.trim().replace(",", "."));
+    setTexto(null);
+    if (texto.trim() !== "" && Number.isFinite(metros) && metros >= 0) alCambiar(metros);
+  };
+  const campo = { ancho: 76, alto: 24 };
+  return (
+    <g>
+      <g style={{ pointerEvents: "none" }}>
+        <line x1={desde.x} y1={desde.y} x2={hasta.x} y2={hasta.y} stroke={ACENTO} strokeWidth={0.8 * u} />
+        <path d={`${marca(desde)}${marca(hasta)}`} stroke={ACENTO} strokeWidth={1.4 * u} fill="none" />
+      </g>
+      {texto !== null ? (
+        <foreignObject
+          x={medio.x - (campo.ancho / 2) * u}
+          y={medio.y - (campo.alto / 2) * u}
+          width={campo.ancho * u}
+          height={campo.alto * u}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div style={{ width: campo.ancho, height: campo.alto, transform: `scale(${u})`, transformOrigin: "0 0" }}>
+            <input
+              autoFocus
+              inputMode="decimal"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={aplicar}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") aplicar();
+                if (e.key === "Escape") setTexto(null);
+              }}
+              aria-label="Distancia, en metros"
+              style={campoDeCota}
+            />
+          </div>
+        </foreignObject>
+      ) : (
+        <g
+          style={{ cursor: "text" }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setTexto(String(Math.round(cota.largo * mpp * 1000) / 1000).replace(".", ","));
+          }}
+        >
+          <rect
+            x={medio.x - ancho / 2}
+            y={medio.y - alto / 2}
+            width={ancho}
+            height={alto}
+            rx={alto / 2}
+            fill="#ffffff"
+            stroke={ACENTO}
+            strokeWidth={0.8 * u}
+          />
+          <text x={medio.x} y={medio.y + 4 * u} textAnchor="middle" fontSize={11 * u} fontWeight={600} fill={ACENTO}>
+            {leido}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+}
+
 function CotaDeMuro({
   muro,
   cuerpo,
