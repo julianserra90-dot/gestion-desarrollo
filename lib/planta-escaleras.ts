@@ -13,11 +13,14 @@
  * arranca en su piso terminado (0,00) y llega al del piso de arriba.
  *
  * La losa rampa se dibuja y se computa escalón por escalón: cada uno es un
- * prisma de su pedada, de la cara de arriba del escalón hasta la mitad de su
- * alzada más la garganta medida en vertical. Es exactamente el hormigón de la
+ * prisma de su pedada, de la cara de arriba del escalón hasta el fondo de la
+ * losa inclinada, que corre a la garganta (medida en perpendicular) por
+ * debajo de los rincones de los escalones. Es exactamente el hormigón de la
  * losa inclinada más el triángulo del escalón —la cuenta de siempre,
- * pedada × (alzada / 2 + garganta / cos α)—, y el 3D, que sólo sabe de
- * prismas, la muestra con el fondo dentado.
+ * pedada × (alzada / 2 + garganta / cos α)— y el 3D lo muestra con el fondo
+ * liso. El descanso es una losa de su propio espesor; donde la rampa que
+ * llega lo encuentra, el fondo de la rampa sigue de largo por debajo hasta
+ * cruzarse con el del descanso, como se hormigona.
  *
  * Sin base de datos: vive en el dibujo de la planta (`Dibujo.escaleras`).
  */
@@ -69,6 +72,8 @@ export type Escalera = {
   ojo: number;
   /** La garganta: el espesor de la losa rampa, medido en perpendicular. */
   espesor: number;
+  /** El espesor de la losa del descanso, que puede no ser el de la rampa. */
+  espesorDescanso: number;
   /** Si lleva un ángulo L en el borde de cada escalón. */
   nariz: boolean;
   /** El perfil del ángulo, como lo pide el herrero. */
@@ -90,6 +95,7 @@ export const ESCALERA_INICIAL = {
   descanso: 1.2,
   ojo: 0.1,
   espesor: 0.12,
+  espesorDescanso: 0.12,
   nariz: true,
   perfilNariz: 'L 1 1/4" × 1/8"',
 };
@@ -131,11 +137,14 @@ export function proximoNombre(escaleras: Escalera[]): string {
 // ---- Las cuentas ------------------------------------------------------------
 
 /** Un escalón —o un descanso— como prisma: su huella en el plano, en
- *  píxeles, y entre qué alturas va, en metros sobre el piso terminado. */
+ *  píxeles, y entre qué alturas va, en metros sobre el piso terminado.
+ *  `fondo`, cuando está, es la altura del fondo en cada punto de la huella:
+ *  el de un escalón sigue la losa rampa, inclinado; `desde` es el más bajo. */
 export type PiezaDeEscalera = {
   huella: Punto[];
   desde: number;
   hasta: number;
+  fondo?: number[];
   descanso: boolean;
 };
 
@@ -208,7 +217,7 @@ export function calcularEscalera(
   alturaDePlanta: number
 ): CalculoDeEscalera | null {
   if (mpp === null || !(mpp > 0)) return null;
-  const { ancho: w, pedada: p, alzadaMaxima, espesor, forma, ojo } = escalera;
+  const { ancho: w, pedada: p, alzadaMaxima, espesor, espesorDescanso: eD, forma, ojo } = escalera;
   if (!(w > 0) || !(p > 0) || !(alzadaMaxima > 0)) return null;
   const { altura: H, deDonde } = alturaDeEscalera(escalera, pisoAPiso, alturaDePlanta);
   if (!(H > 0)) return null;
@@ -233,7 +242,9 @@ export function calcularEscalera(
   // Todo se arma en metros, en un sistema propio: u hacia donde sube el
   // primer tramo, v a su derecha. Después se lleva al plano.
   type Local = { u: number; v: number };
-  const piezasL: { huella: Local[]; desde: number; hasta: number; descanso: boolean }[] = [];
+  const piezasL: { huella: Local[]; desde: number; hasta: number; fondo?: number[]; descanso: boolean }[] = [];
+  /** Cuánto sube el fondo de la rampa por cada metro que avanza. */
+  const pendiente = a / p;
   const contornosL: { puntos: Local[]; descanso: boolean }[] = [];
   const naricesL: { a: Local; b: Local; nivel: number; adentro: Local }[] = [];
 
@@ -255,23 +266,61 @@ export function calcularEscalera(
     if (pedadas > 0) {
       contornosL.push({ puntos: [en(0, 0), en(pedadas * p, 0), en(pedadas * p, w), en(0, w)], descanso: false });
     }
+    // El fondo de la losa rampa: la garganta por debajo de la línea de los
+    // rincones, que pasa por (0, z0) y sube una alzada por pedada.
+    const fondoEn = (s: number) => z0 + s * pendiente - enVertical;
     for (let k = 0; k < pedadas; k++) {
       const hasta = z0 + (k + 1) * a;
-      const desde = Math.max(base, z0 + (k + 0.5) * a - enVertical);
+      rebanada(en, k * p, (k + 1) * p, hasta, fondoEn, base);
+      naricesL.push({ a: en(k * p, 0), b: en(k * p, w), nivel: hasta, adentro: e });
+    }
+    return { en, fondoEn };
+  };
+
+  /**
+   * Un pedazo del tramo, de `s0` a `s1` a lo largo: de `hasta` para abajo
+   * hasta el fondo inclinado, cortado en `base` —el piso, o el fondo del
+   * descanso—. Donde el fondo cruza la base se parte en dos: un pedazo
+   * plano y uno inclinado.
+   */
+  const rebanada = (
+    en: (s: number, t: number) => Local,
+    s0: number,
+    s1: number,
+    hasta: number,
+    fondoEn: (s: number) => number,
+    base: number
+  ) => {
+    const pedazo = (desdeS: number, hastaS: number) => {
+      if (!(hastaS - desdeS > 1e-9)) return;
+      const f0 = Math.max(base, fondoEn(desdeS));
+      const f1 = Math.max(base, fondoEn(hastaS));
+      if (!(hasta - Math.min(f0, f1) > 1e-9)) return;
+      const huella = [en(desdeS, 0), en(hastaS, 0), en(hastaS, w), en(desdeS, w)];
+      const plano = Math.abs(f1 - f0) < 1e-9;
       piezasL.push({
-        huella: [en(k * p, 0), en((k + 1) * p, 0), en((k + 1) * p, w), en(k * p, w)],
-        desde,
+        huella,
+        desde: Math.min(f0, f1),
         hasta,
+        ...(plano ? {} : { fondo: [f0, f1, f1, f0] }),
         descanso: false,
       });
-      naricesL.push({ a: en(k * p, 0), b: en(k * p, w), nivel: hasta, adentro: e });
+    };
+    const b0 = fondoEn(s0);
+    const b1 = fondoEn(s1);
+    if ((b0 - base) * (b1 - base) < 0) {
+      const corte = s0 + ((base - b0) / (b1 - b0)) * (s1 - s0);
+      pedazo(s0, corte);
+      pedazo(corte, s1);
+    } else {
+      pedazo(s0, s1);
     }
   };
 
   const izquierda = escalera.vuelta === "izquierda";
   let huellaL: Local[] = [];
 
-  tramo({ u: 0, v: -w / 2 }, { u: 1, v: 0 }, { u: 0, v: 1 }, n1, 0, 0);
+  const primero = tramo({ u: 0, v: -w / 2 }, { u: 1, v: 0 }, { u: 0, v: 1 }, n1, 0, 0);
 
   if (!conDescanso) {
     huellaL = [
@@ -279,17 +328,25 @@ export function calcularEscalera(
       { u: L1, v: 0 },
     ];
   } else {
-    // El descanso, y el borde por donde se llega a él, con su nariz.
-    const descanso = (puntos: Local[]) => {
+    // El descanso, una losa de su espesor, y el borde por donde se llega a
+    // él, con su nariz. Donde la rampa del primer tramo lo encuentra, su
+    // fondo sigue de largo por debajo del descanso hasta cruzarse con el de
+    // él: la cuña que queda colgada, de `fondo` metros de profundidad como
+    // mucho —lo que el descanso tiene en el sentido en que se sube—.
+    const fondoDelDescanso = H1 - eD;
+    const descanso = (puntos: Local[], fondo: number) => {
       contornosL.push({ puntos, descanso: true });
-      piezasL.push({ huella: puntos, desde: H1 - espesor, hasta: H1, descanso: true });
+      piezasL.push({ huella: puntos, desde: fondoDelDescanso, hasta: H1, descanso: true });
+      const cruce = (fondoDelDescanso + enVertical) / pendiente;
+      const hastaS = Math.min(cruce, L1 + fondo);
+      if (hastaS > L1 + 1e-9) rebanada(primero.en, L1, hastaS, fondoDelDescanso, primero.fondoEn, 0);
     };
     naricesL.push({ a: { u: L1, v: -w / 2 }, b: { u: L1, v: w / 2 }, nivel: H1, adentro: { u: 1, v: 0 } });
 
     if (forma === "recta") {
       const D = escalera.descanso;
-      descanso(rect(L1, L1 + D, -w / 2, w / 2));
-      tramo({ u: L1 + D, v: -w / 2 }, { u: 1, v: 0 }, { u: 0, v: 1 }, n2, H1, H1 - espesor);
+      descanso(rect(L1, L1 + D, -w / 2, w / 2), D);
+      tramo({ u: L1 + D, v: -w / 2 }, { u: 1, v: 0 }, { u: 0, v: 1 }, n2, H1, fondoDelDescanso);
       huellaL = [
         { u: 0, v: 0 },
         { u: L1 + D + L2, v: 0 },
@@ -297,8 +354,8 @@ export function calcularEscalera(
     } else if (forma === "L") {
       // El descanso es un cuadrado del ancho del tramo, y el segundo tramo
       // sale de su costado.
-      descanso(rect(L1, L1 + w, -w / 2, w / 2));
-      tramo({ u: L1 + w, v: w / 2 }, { u: 0, v: 1 }, { u: -1, v: 0 }, n2, H1, H1 - espesor);
+      descanso(rect(L1, L1 + w, -w / 2, w / 2), w);
+      tramo({ u: L1 + w, v: w / 2 }, { u: 0, v: 1 }, { u: -1, v: 0 }, n2, H1, fondoDelDescanso);
       huellaL = [
         { u: 0, v: 0 },
         { u: L1 + w / 2, v: 0 },
@@ -309,8 +366,8 @@ export function calcularEscalera(
       // al lado del primero, en sentido contrario.
       const D = escalera.descanso;
       const o = Math.max(0, ojo);
-      descanso(rect(L1, L1 + D, -w / 2, w / 2 + o + w));
-      tramo({ u: L1, v: w / 2 + o }, { u: -1, v: 0 }, { u: 0, v: 1 }, n2, H1, H1 - espesor);
+      descanso(rect(L1, L1 + D, -w / 2, w / 2 + o + w), D);
+      tramo({ u: L1, v: w / 2 + o }, { u: -1, v: 0 }, { u: 0, v: 1 }, n2, H1, fondoDelDescanso);
       huellaL = [
         { u: 0, v: 0 },
         { u: L1 + D / 2, v: 0 },
@@ -340,10 +397,12 @@ export function calcularEscalera(
     : [];
 
   const proyeccion = contornosL.reduce((t, c) => t + area(c.puntos.map(({ u, v }) => ({ x: u, y: v }))), 0);
-  const hormigon = piezasL.reduce(
-    (t, x) => t + area(x.huella.map(({ u, v }) => ({ x: u, y: v }))) * Math.max(0, x.hasta - x.desde),
-    0
-  );
+  // Con el fondo inclinado, el alto medio: las huellas son rectángulos y el
+  // fondo un plano, así que el promedio de las esquinas es exacto.
+  const hormigon = piezasL.reduce((t, x) => {
+    const fondo = x.fondo ? x.fondo.reduce((s, z) => s + z, 0) / x.fondo.length : x.desde;
+    return t + area(x.huella.map(({ u, v }) => ({ x: u, y: v }))) * Math.max(0, x.hasta - fondo);
+  }, 0);
 
   const paso = 2 * a + p;
   if (paso < BLONDEL.desde - 1e-9 || paso > BLONDEL.hasta + 1e-9) {
@@ -417,6 +476,8 @@ export function leerEscaleras(valor: unknown): Escalera[] {
       descanso: descanso !== null && descanso >= 0 ? descanso : ESCALERA_INICIAL.descanso,
       ojo: ojo !== null && ojo >= 0 ? ojo : ESCALERA_INICIAL.ojo,
       espesor: positivo(r.espesor, ESCALERA_INICIAL.espesor),
+      // Las guardadas antes del 17/12/2026 tenían un solo espesor para todo.
+      espesorDescanso: positivo(r.espesorDescanso, positivo(r.espesor, ESCALERA_INICIAL.espesorDescanso)),
       nariz: typeof r.nariz === "boolean" ? r.nariz : ESCALERA_INICIAL.nariz,
       perfilNariz: typeof r.perfilNariz === "string" ? r.perfilNariz : ESCALERA_INICIAL.perfilNariz,
       tarea: typeof r.tarea === "string" && r.tarea !== "" ? r.tarea : null,

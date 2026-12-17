@@ -2436,6 +2436,7 @@ function rotuloDeNivel(texto: string) {
 }
 
 function geometriaDe(solido: Solido): THREE.BufferGeometry {
+  if (solido.fondo && solido.fondo.length * 2 === solido.puntos.length) return conFondoInclinado(solido, solido.fondo);
   const forma = new THREE.Shape();
   for (let i = 0; i < solido.puntos.length; i += 2) {
     // La y del plano crece hacia abajo; la de la forma, hacia arriba.
@@ -2452,6 +2453,51 @@ function geometriaDe(solido: Solido): THREE.BufferGeometry {
   // el fondo y la altura hacia arriba.
   geometria.rotateX(-Math.PI / 2);
   geometria.translate(0, solido.desde, 0);
+  return geometria;
+}
+
+/**
+ * Un prisma con el fondo inclinado —un escalón, que sigue la losa rampa—: la
+ * tapa a `hasta`, el fondo con una altura por esquina y los costados entre
+ * los dos. Con las mismas cosas que la de `ExtrudeGeometry` (posición,
+ * normal y uv, sin índice) para que se funda con las demás. La huella es
+ * convexa: cada triángulo se da vuelta, si hace falta, para que mire afuera.
+ */
+function conFondoInclinado(solido: Solido, fondo: number[]): THREE.BufferGeometry {
+  const n = fondo.length;
+  const arriba: THREE.Vector3[] = [];
+  const abajo: THREE.Vector3[] = [];
+  for (let i = 0; i < n; i++) {
+    // En el modelo la y del plano es la z, y la altura la y.
+    arriba.push(new THREE.Vector3(solido.puntos[2 * i], solido.hasta, solido.puntos[2 * i + 1]));
+    abajo.push(new THREE.Vector3(solido.puntos[2 * i], fondo[i], solido.puntos[2 * i + 1]));
+  }
+  const centro = new THREE.Vector3();
+  for (const v of [...arriba, ...abajo]) centro.add(v);
+  centro.divideScalar(2 * n);
+
+  const posiciones: number[] = [];
+  const triangulo = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    if (normal.lengthSq() < 1e-14) return;
+    const medio = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3).sub(centro);
+    const [p, q, r] = normal.dot(medio) >= 0 ? [a, b, c] : [a, c, b];
+    posiciones.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+  };
+  for (let i = 1; i + 1 < n; i++) {
+    triangulo(arriba[0], arriba[i], arriba[i + 1]);
+    triangulo(abajo[0], abajo[i], abajo[i + 1]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    triangulo(arriba[i], arriba[j], abajo[j]);
+    triangulo(arriba[i], abajo[j], abajo[i]);
+  }
+
+  const geometria = new THREE.BufferGeometry();
+  geometria.setAttribute("position", new THREE.Float32BufferAttribute(posiciones, 3));
+  geometria.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((posiciones.length / 3) * 2).fill(0), 2));
+  geometria.computeVertexNormals();
   return geometria;
 }
 

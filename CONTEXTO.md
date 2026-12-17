@@ -5947,13 +5947,25 @@ de nariz**.
   pedada o el ancho no llegan al mínimo del Código (0,26 y 1,20) y si la
   planta no es de ningún piso (toma su altura de piso a techo).
 - **El hormigón, escalón por escalón**: cada uno es un prisma de su pedada,
-  de su cara de arriba hasta media alzada más la garganta medida a plomo
-  (`e·√(1 + (a/p)²)`), cortado en el piso o en el fondo del descanso. Da la
-  cuenta de siempre (pedada × (a/2 + e/cos α) por escalón) y el 3D, que sólo
-  sabe de prismas, la muestra igual con el fondo dentado. Controlado:
-  17 alzadas en 3,00 m, U de 1,20 con descanso 1,20 y ojo 0,10 = 1,50 m³ y
-  8,04 m²; el volumen dibujado en el 3D da lo mismo (salvo el redondeo al
-  milímetro de las alturas).
+  de su cara de arriba hasta el fondo de la losa rampa, que corre a la
+  garganta medida a plomo (`e·√(1 + (a/p)²)`) por debajo de la línea de los
+  rincones de los escalones; cortado en el piso o en el fondo del descanso.
+  Da la cuenta de siempre (pedada × (a/2 + e/cos α) por escalón).
+- **Losa rampa y losa del descanso, cada una con su espesor** (pedido del
+  usuario el mismo 17/12, con el 3D en la mano: "puede ser de losa 10 o 12 y
+  el descanso también tiene una losa de altura x"): `espesor` es la garganta
+  de la rampa y `espesorDescanso` la del descanso (las guardadas antes toman
+  el de la rampa). Donde la rampa que llega encuentra el descanso, su fondo
+  sigue de largo por debajo hasta cruzarse con el del descanso: una cuña que
+  también es hormigón. La que sale del descanso arranca de su fondo.
+- **El fondo inclinado en el 3D** (el usuario marcó con una cruz el fondo
+  dentado): `Solido.fondo` es la altura del fondo en cada punto de la huella
+  (`desde` queda como la más baja). `geometriaDe` arma esa pieza a mano
+  (`conFondoInclinado`, con posición, normal y uv como la extruida, para que
+  se funda) y `aristasDe` la sabe mirar (`planoPor`): por debajo se ve la losa
+  lisa, sin una línea en cada escalón. Controlado: U de 1,20, 17 alzadas en
+  3,00 m, descanso 1,20, ojo 0,10, 12 y 12 cm = 1,537 m³ (antes 1,50: la
+  cuña del descanso no se contaba) y el volumen dibujado da lo mismo.
 - **Nariz**: una por cada escalón y una en el borde del descanso
   (alzadas − 1; no en la llegada al piso de arriba, que es de la losa).
   Metros = narices × ancho. Tarea en ml o por unidad.

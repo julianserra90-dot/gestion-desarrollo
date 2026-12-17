@@ -14446,10 +14446,24 @@ function CamposDeEscalera({
       )}
 
       <h4 style={subtitulo}>Hormigón</h4>
-      <label style={campo}>
-        <span style={rotulo}>Garganta de la losa (m)</span>
-        <CampoMetros valor={valores.espesor} alCambiar={(espesor) => alCambiar({ espesor })} />
-      </label>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Losa rampa (m)</span>
+          <CampoMetros valor={valores.espesor} alCambiar={(espesor) => alCambiar({ espesor })} />
+        </label>
+        {conDescanso && (
+          <label style={campo}>
+            <span style={rotulo}>Losa del descanso (m)</span>
+            <CampoMetros
+              valor={valores.espesorDescanso}
+              alCambiar={(espesorDescanso) => alCambiar({ espesorDescanso })}
+            />
+          </label>
+        )}
+      </div>
+      <p style={nota}>
+        La de la rampa es la garganta, medida en perpendicular a la losa, por debajo del rincón de los escalones.
+      </p>
       <label style={campo}>
         <span style={rotulo}>Tarea del cómputo</span>
         <SelectorDeTipoDeMuro

@@ -148,6 +148,9 @@ export type Solido = {
   /** Entre qué alturas está, en metros sobre el piso terminado de la planta. */
   desde: number;
   hasta: number;
+  /** Cuando el fondo no es plano —el de un escalón, que sigue la losa
+   *  rampa—, su altura en cada punto de la huella. `desde` es la más baja. */
+  fondo?: number[];
   /**
    * Qué tareas lleva **esta pieza**, cuando las piezas de una cosa no llevan
    * lo mismo: el piso de un ambiente lleva el contrapiso y el porcelanato, su
@@ -329,7 +332,8 @@ export function modeloDePlanta(
     huella: Punto[],
     desde: number,
     hasta: number,
-    tareas?: string[]
+    tareas?: string[],
+    fondo?: number[]
   ) => {
     if (huella.length < 3 || !(hasta - desde > MINIMO)) return;
     enObra.push({
@@ -340,6 +344,7 @@ export function modeloDePlanta(
       desde,
       hasta,
       ...(tareas ? { tareas } : {}),
+      ...(fondo ? { fondo } : {}),
     });
   };
   /** Las tareas de unas capas, con sus subtareas: el pastinado va con el porcelanato. */
@@ -1269,8 +1274,9 @@ export function modeloDePlanta(
 
   // ---- Las escaleras -----------------------------------------------------
   // Escalón por escalón, con el hormigón que se computa (`calcularEscalera`):
-  // cada uno de su cara de arriba hasta la losa rampa, así que el fondo se ve
-  // dentado. El ángulo de nariz, un perfil de acero apenas salido del borde.
+  // cada uno de su cara de arriba hasta la losa rampa, con el fondo inclinado,
+  // así que por debajo se ve la losa lisa. El descanso, una losa de su
+  // espesor. El ángulo de nariz, un perfil de acero apenas salido del borde.
   const calculosDeEscaleras = new Map(
     dibujo.escaleras.map((e) => [e.id, calcularEscalera(e, mpp, pisoAPiso, planta.altura)] as const)
   );
@@ -1279,7 +1285,9 @@ export function modeloDePlanta(
     if (!c) continue;
     const objeto = `escalera:${escalera.id}`;
     const tareasH = escalera.tarea ? [escalera.tarea] : undefined;
-    for (const pieza of c.piezas) sumar("escalera", objeto, objeto, pieza.huella, pieza.desde, pieza.hasta, tareasH);
+    for (const pieza of c.piezas) {
+      sumar("escalera", objeto, objeto, pieza.huella, pieza.desde, pieza.hasta, tareasH, pieza.fondo);
+    }
     for (const n of c.narices) {
       // El ala de arriba y la de adelante del ángulo, como una barra de su
       // ancho que sobresale 3 mm, para que no se pierda en la cara.
@@ -1312,7 +1320,8 @@ export function modeloDePlanta(
         ["Escalones", `${c.alzadas} alzadas de ${cm(c.alzada)} · pedada ${cm(escalera.pedada)}`],
         ["Tramos", c.tramos.map((t) => `${t.alzadas} alzadas`).join(" + ")],
         ["Ancho", formatMetros(escalera.ancho)],
-        ["Garganta", cm(escalera.espesor)],
+        ["Losa rampa", `${cm(escalera.espesor)} de garganta`],
+        ...((c.tramos.length > 1 ? [["Losa del descanso", cm(escalera.espesorDescanso)]] : []) as Renglon[]),
         ["Proyección", formatM2(c.proyeccion)],
         ["Hormigón", formatM3(c.hormigon), [{ texto: formatM3(c.hormigon), tarea: escalera.tarea }]],
         ...((escalera.nariz
@@ -1609,6 +1618,7 @@ export function modeloDePlanta(
     }),
     desde: alMm(s.desde),
     hasta: alMm(s.hasta),
+    ...(s.fondo ? { fondo: s.fondo.map(alMm) } : {}),
   }));
 
   // ---- Las aristas, de cada conjunto -------------------------------------
@@ -1626,13 +1636,14 @@ export function modeloDePlanta(
   }
 
   return {
-    solidos: corridos.map(({ clase, objeto, puntos, desde, hasta, tareas }) => ({
+    solidos: corridos.map(({ clase, objeto, puntos, desde, hasta, tareas, fondo }) => ({
       clase,
       objeto,
       puntos,
       desde,
       hasta,
       ...(tareas ? { tareas } : {}),
+      ...(fondo ? { fondo } : {}),
     })),
     aristas: Array.from(porClase, ([clase, lineas]) => ({ clase, lineas })),
     objetos,
@@ -1670,6 +1681,10 @@ type Prisma = {
   huella: Punto[];
   desde: number;
   hasta: number;
+  /** La altura del fondo en cada punto de la huella (null: plano, en
+   *  `desde`), y en cualquier punto de adentro. */
+  fondo: number[] | null;
+  abajo: (x: number, y: number) => number;
   /** Lo que ocupa en planta, para descartar rápido. */
   minX: number;
   minY: number;
@@ -1684,6 +1699,26 @@ type P3 = { x: number; y: number; z: number };
 const CERCA = 0.003;
 /** En cuántas direcciones se mira alrededor de una arista. */
 const VUELTAS = 24;
+
+/** El plano que pasa por las esquinas de una huella a las alturas dadas: la
+ *  altura en cualquier punto. Se toman tres esquinas que no estén en fila. */
+function planoPor(huella: Punto[], alturas: number[]): (x: number, y: number) => number {
+  const a = huella[0];
+  for (let i = 1; i < huella.length; i++) {
+    for (let j = i + 1; j < huella.length; j++) {
+      const b = huella[i];
+      const c = huella[j];
+      const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+      if (Math.abs(det) < 1e-12) continue;
+      const dzb = alturas[i] - alturas[0];
+      const dzc = alturas[j] - alturas[0];
+      const gx = (dzb * (c.y - a.y) - dzc * (b.y - a.y)) / det;
+      const gy = ((b.x - a.x) * dzc - (c.x - a.x) * dzb) / det;
+      return (x, y) => alturas[0] + gx * (x - a.x) + gy * (y - a.y);
+    }
+  }
+  return () => alturas[0];
+}
 
 function puntoEnHuella(x: number, y: number, huella: Punto[]): boolean {
   let adentro = false;
@@ -1720,14 +1755,17 @@ function puntoEnHuella(x: number, y: number, huella: Punto[]): boolean {
  * de una puerta es un filo hasta el dintel y una junta de ahí para arriba—,
  * así que antes cada una se parte donde otro prisma del conjunto la cruza.
  */
-export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta">[]): number[] {
+export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "fondo">[]): number[] {
   const prismas: Prisma[] = solidos.map((s) => {
     const huella: Punto[] = [];
     for (let i = 0; i < s.puntos.length; i += 2) huella.push({ x: s.puntos[i], y: s.puntos[i + 1] });
+    const fondo = s.fondo && s.fondo.length === huella.length ? s.fondo : null;
     return {
       huella,
       desde: s.desde,
       hasta: s.hasta,
+      fondo,
+      abajo: fondo ? planoPor(huella, fondo) : () => s.desde,
       minX: Math.min(...huella.map((p) => p.x)),
       maxX: Math.max(...huella.map((p) => p.x)),
       minY: Math.min(...huella.map((p) => p.y)),
@@ -1739,6 +1777,7 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta">[])
     for (const s of prismas) {
       if (p.z <= s.desde || p.z >= s.hasta) continue;
       if (p.x < s.minX || p.x > s.maxX || p.y < s.minY || p.y > s.maxY) continue;
+      if (s.fondo && p.z <= s.abajo(p.x, p.y)) continue;
       if (puntoEnHuella(p.x, p.y, s.huella)) return true;
     }
     return false;
@@ -1814,8 +1853,9 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta">[])
   };
 
   for (const prisma of prismas) {
-    const { huella, desde, hasta } = prisma;
-    const alto = hasta - desde;
+    const { huella, desde, hasta, fondo } = prisma;
+    /** El fondo en la esquina `i`: con el fondo inclinado, cada una el suyo. */
+    const piso = (i: number) => (fondo ? fondo[i % huella.length] : desde);
 
     for (let i = 0; i < huella.length; i++) {
       const p = huella[i];
@@ -1823,11 +1863,15 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta">[])
 
       // La arista parada en cada esquina de la huella: se parte en cada
       // altura donde algún prisma empieza o termina.
-      recorrer(
-        { x: p.x, y: p.y, z: desde },
-        { x: p.x, y: p.y, z: hasta },
-        todasLasAlturas.filter((z) => z > desde && z < hasta).map((z) => (z - desde) / alto)
-      );
+      const abajo = piso(i);
+      const alto = hasta - abajo;
+      if (alto > MINIMO) {
+        recorrer(
+          { x: p.x, y: p.y, z: abajo },
+          { x: p.x, y: p.y, z: hasta },
+          todasLasAlturas.filter((z) => z > abajo && z < hasta).map((z) => (z - abajo) / alto)
+        );
+      }
 
       // Y las dos acostadas de cada lado, abajo y arriba: se parten donde el
       // lado cruza el borde de otro prisma o pasa por una de sus esquinas.
@@ -1863,9 +1907,8 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta">[])
           if (cruce > 0 && cruce < 1 && enElOtro >= 0 && enElOtro <= 1) cortes.push(cruce);
         }
       }
-      for (const z of [desde, hasta]) {
-        recorrer({ x: p.x, y: p.y, z }, { x: q.x, y: q.y, z }, cortes);
-      }
+      recorrer({ x: p.x, y: p.y, z: piso(i) }, { x: q.x, y: q.y, z: piso(i + 1) }, cortes);
+      recorrer({ x: p.x, y: p.y, z: hasta }, { x: q.x, y: q.y, z: hasta }, cortes);
     }
   }
 
