@@ -94,6 +94,12 @@ const num = (v: string) => {
 
 const cantidadAR = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 4 });
 
+/** La misma unidad, escrita "m2" o "m²". */
+const igualALaTarea = (unidad: string, deLaTarea: string) => {
+  const limpiar = (u: string) => u.trim().toLowerCase().replace(/\s/g, "").replace("²", "2").replace("³", "3");
+  return limpiar(unidad) !== "" && limpiar(unidad) === limpiar(deLaTarea);
+};
+
 /** Los decimales que la base guarda de una cantidad: más no se escriben. */
 const cuatroDecimales = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -190,6 +196,14 @@ export default function DesgloseTarea({
 
   const cambiar = (clave: string, campo: keyof Renglon, valor: string | boolean) =>
     aplicar(clave, { [campo]: valor } as Partial<Renglon>);
+
+  // En la unidad de la tarea —m² de mano de obra en una tarea de m²— va una
+  // por cada una: se carga sólo el precio y se multiplica por lo computado.
+  const cambiarUnidad = (clave: string, unidad: string) =>
+    aplicar(
+      clave,
+      igualALaTarea(unidad, unidadTarea) ? { unidad, cantidad: "1", consumo: "", consumoUnidad: "" } : { unidad }
+    );
 
   // Una sola forma de agregar: el tipo se elige en la fila, como cualquier
   // otro dato de la subtarea.
@@ -471,7 +485,7 @@ export default function DesgloseTarea({
                   <td style={celdaCentro}>
                     <SelectorUnidad
                       value={r.unidad}
-                      onChange={(u) => cambiar(r.clave, "unidad", u)}
+                      onChange={(u) => cambiarUnidad(r.clave, u)}
                       extras={[...unidadesUsadas, ...renglones.map((x) => x.unidad)]}
                       corto
                       style={{ ...inputBase, width: "100px", textAlign: "left" }}

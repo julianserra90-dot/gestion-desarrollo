@@ -5903,3 +5903,14 @@ cuánto mover un muro.
 - En Andonaegui: Buña Perimetral Z para Durlock, 191,96 ml del plano (4
   pisos); el cómputo tenía 52,64 ml. No se pasó nada: sólo se miró la vista
   previa.
+
+## Desglose: en la unidad de la tarea va una por cada una (17/12/2026)
+
+- Pedido del usuario: cargar la mano de obra de hormigón directo por m²
+  ($210.000) y que se multiplique por lo computado, sin desglosar.
+- En `DesgloseTarea`, elegir para un renglón la unidad de la tarea (m² en
+  una tarea de m², "m2" o "m²") pone la cantidad en 1 por unidad: en la obra
+  queda lo computado (465,12) y sólo se escribe el precio. Se puede cambiar
+  después (una membrana con desperdicio, 1,10 m² por m²).
+- Sólo al cambiar la unidad: un renglón ya guardado en m² con otra cantidad
+  queda como está. El de Andonaegui tenía 0,98 en la obra ($441 por m²).
