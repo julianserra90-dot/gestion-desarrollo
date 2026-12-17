@@ -225,6 +225,22 @@ import {
   ubicarCopia,
   type CopiaDeUnidad,
 } from "@/lib/repetir-unidad";
+import {
+  borrarPiezas,
+  cajaDePuntos,
+  centroDeLaCaja,
+  espejoSobre,
+  llevarPiezas,
+  movidaCorrida,
+  movidaDeCopia,
+  moverPunto,
+  piezasEnRectangulo,
+  puntosDePiezas,
+  resumenDePiezas,
+  type Movida,
+  type Pieza,
+  type TipoDePieza,
+} from "@/lib/copiar-elementos";
 
 type Herramienta =
   | "seleccionar"
@@ -254,7 +270,12 @@ type Herramienta =
   | "construccion"
   | "lote"
   | "cochera"
-  | "repetir";
+  | "repetir"
+  // Las dos de lo elegido entre varios (`Varios`): la copia que sigue al
+  // puntero y el espejo sobre una línea que se marca. No van en la caja de
+  // herramientas: se llega desde el panel o con Ctrl+V.
+  | "pegar"
+  | "espejo";
 
 /** De qué clase es la superficie que dibuja cada herramienta; null si no dibuja una. */
 function claseDeHerramienta(h: Herramienta): ClaseDeSuperficie | null {
@@ -325,7 +346,9 @@ type Eje = { a: Punto; b: Punto };
 /** Las listas de piezas de la estructura, sin lo que es de toda ella. */
 type ClaseDePieza = "columnas" | "vigas" | "losas";
 
-type Seleccion = {
+type Seleccion = Una | Varios | null;
+
+type Una = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
@@ -333,7 +356,51 @@ type Seleccion = {
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
-} | null;
+};
+
+/**
+ * Varias cosas elegidas a la vez, para copiarlas o espejarlas
+ * (`lib/copiar-elementos.ts`, pedido del usuario, 16/12/2026). Va en la
+ * selección, y no en estados nuevos, por lo mismo que la copia de Repetir
+ * unidad: sumarle hooks al editor lo rehace al recargarse en caliente y se
+ * pierde lo que no se guardó.
+ */
+type Varios = {
+  tipo: "varios";
+  id: "";
+  tramo?: never;
+  piezas: Pieza[];
+  /** El rectángulo que se está tirando con Seleccionar, desde un lugar
+   *  vacío. `x0`, `y0`: dónde se apretó, en la pantalla. */
+  rectangulo?: { a: Punto; b: Punto; x0: number; y0: number; movido: boolean; sumar: boolean };
+  /** Con la herramienta Pegar: lo que se copia, que sigue al puntero. */
+  copia?: { piezas: Pieza[]; giro: number; espejada: boolean };
+  /** Con la herramienta Espejo: si queda el original (`copia`) y el primer
+   *  punto de la línea, ya marcado. */
+  eje?: { copia: boolean; a: Punto | null };
+};
+
+/** Lo que se copió con Ctrl+C. Fuera de React: no es nada que se dibuje. */
+let portapapeles: Pieza[] = [];
+/** Si el toque que está eligiendo algo vino con Shift: suma o saca de lo
+ *  elegido en vez de reemplazarlo. Lo pone el lienzo antes que las figuras. */
+let sumandoConShift = false;
+
+function anotarShift(con: boolean) {
+  sumandoConShift = con;
+}
+
+function guardarEnPortapapeles(piezas: Pieza[]) {
+  portapapeles = piezas;
+}
+
+/** Lo elegido, de unas piezas: una sola es una selección como cualquier
+ *  otra, con su ficha; varias, `Varios`. */
+function seleccionDePiezas(piezas: Pieza[]): Seleccion {
+  if (piezas.length === 0) return null;
+  if (piezas.length === 1) return { tipo: piezas[0].tipo, id: piezas[0].id };
+  return { tipo: "varios", id: "", piezas };
+}
 
 /**
  * Lo que se está arrastrando. De un muro, un extremo, por dónde está: los
@@ -1429,8 +1496,175 @@ export default function EditorPlanta({
 
   /** Elige algo del plano y abre su ficha: es para verla que se lo tocó. */
   const elegir = (cual: NonNullable<Seleccion>) => {
+    // Con Shift, lo tocado se suma a lo elegido, o sale si ya estaba.
+    if (sumandoConShift && cual.tipo !== "varios") {
+      anotarShift(false);
+      const pieza = piezaDe(cual);
+      if (pieza) {
+        const antes = piezasDeLaSeleccion(seleccion);
+        const ya = antes.some((p) => p.tipo === pieza.tipo && p.id === pieza.id);
+        setSeleccion(
+          seleccionDePiezas(ya ? antes.filter((p) => p.tipo !== pieza.tipo || p.id !== pieza.id) : [...antes, pieza])
+        );
+        setSolapa("propiedades");
+        return;
+      }
+    }
     setSeleccion(cual);
     setSolapa("propiedades");
+  };
+
+  /**
+   * Lo que se lleva al copiar algo elegido: lo que vive encima de otra cosa
+   * —una abertura, una boca en un muro, un tramo de capa, una puerta de
+   * herrería— va con lo suyo, así que se elige lo suyo.
+   */
+  const piezaDe = (sel: Una): Pieza | null => {
+    switch (sel.tipo) {
+      case "abertura": {
+        const muroId = dibujo.aberturas.find((a) => a.id === sel.id)?.muroId;
+        return muroId ? { tipo: "muro", id: muroId } : null;
+      }
+      case "capa": {
+        const capa = dibujo.capas.find((c) => c.id === sel.id);
+        const muroId = capa?.tramos[sel.tramo ?? 0]?.muroId ?? capa?.tramos[0]?.muroId;
+        return muroId ? { tipo: "muro", id: muroId } : null;
+      }
+      case "buna":
+        return { tipo: "ambiente", id: sel.id };
+      case "modulo": {
+        const tramoId = herreria.modulos.find((m) => m.id === sel.id)?.tramoId;
+        return tramoId ? { tipo: "herreria", id: tramoId } : null;
+      }
+      case "boca": {
+        const boca = dibujo.electricidad.bocas.find((b) => b.id === sel.id);
+        if (!boca) return null;
+        return boca.en === "muro" ? { tipo: "muro", id: boca.muroId } : { tipo: "boca", id: boca.id };
+      }
+      default:
+        return { tipo: sel.tipo, id: sel.id };
+    }
+  };
+
+  /** Lo elegido, una cosa o varias, como piezas. */
+  const piezasDeLaSeleccion = (sel: Seleccion): Pieza[] => {
+    if (!sel) return [];
+    if (sel.tipo === "varios") return sel.piezas;
+    const pieza = piezaDe(sel);
+    return pieza ? [pieza] : [];
+  };
+
+  /** Si una clase de cosa está a la vista: el rectángulo no elige lo oculto. */
+  const seVePieza = (tipo: TipoDePieza, s?: Superficie): boolean => {
+    switch (tipo) {
+      case "muro":
+        return ve("muros");
+      case "ambiente":
+        return ve("ambientes");
+      case "cajon":
+        return ve("cajones");
+      case "banquina":
+        return ve("banquinas");
+      case "herreria":
+        return ve("herreria");
+      case "columna":
+      case "viga":
+      case "losa":
+        return ve("estructura");
+      case "boca":
+        return ve("electricidad");
+      case "superficie":
+        return !!s && ve(CAPA_DE_CLASE[s.clase]);
+    }
+  };
+
+  /** Arranca la copia de lo elegido: sigue al puntero y cada clic pone una. */
+  const empezarCopia = (piezas: Pieza[]) => {
+    if (piezas.length === 0) return;
+    elegirHerramienta("pegar");
+    setSeleccion({ tipo: "varios", id: "", piezas, copia: { piezas, giro: 0, espejada: false } });
+    setSolapa("propiedades");
+  };
+
+  /** Cómo cae la copia si se hace clic en `punto`: centrada ahí, girada y
+   *  espejada como se pidió, y pegada a lo dibujado. */
+  const movidaDeLaCopia = (copia: NonNullable<Varios["copia"]>, punto: Punto): Movida | null => {
+    const puntos = puntosDePiezas(dibujo, copia.piezas);
+    const centro = centroDeLaCaja(puntos);
+    if (!centro) return null;
+    const movida = movidaDeCopia(centro, punto, copia.giro, copia.espejada);
+    const en = corrimientoParaPegar(
+      puntos.map((p) => moverPunto(movida, p)),
+      verticesMenos(),
+      lineasDeApoyo(),
+      IMAN * u
+    );
+    return movidaCorrida(movida, en);
+  };
+
+  /** Pone una copia donde se hizo clic. Se siguen poniendo; la última queda
+   *  elegida, para espejarla o copiarla de nuevo. */
+  const ponerCopiaDeVarios = (punto: Punto) => {
+    if (seleccion?.tipo !== "varios" || !seleccion.copia) return;
+    const movida = movidaDeLaCopia(seleccion.copia, punto);
+    if (!movida) return;
+    const hecho = llevarPiezas(dibujo, seleccion.copia.piezas, movida, {
+      copia: true,
+      nuevoId: () => crypto.randomUUID(),
+      unidades: unidadesDeLaPlanta,
+    });
+    cambiar({ escala, dibujo: hecho.dibujo });
+    setSeleccion({ ...seleccion, piezas: hecho.piezas });
+  };
+
+  /** Espeja lo elegido, o una copia, con esa movida. Queda elegido lo
+   *  espejado. */
+  const aplicarEspejo = (piezas: Pieza[], movida: Movida, copia: boolean) => {
+    const hecho = llevarPiezas(dibujo, piezas, movida, {
+      copia,
+      nuevoId: () => crypto.randomUUID(),
+      unidades: unidadesDeLaPlanta,
+    });
+    cambiar({ escala, dibujo: hecho.dibujo });
+    setSeleccion(seleccionDePiezas(hecho.piezas));
+  };
+
+  /**
+   * Espeja sobre una línea vertical u horizontal. Lo elegido se da vuelta en
+   * su lugar, sobre su centro; una copia sale al lado, pegada a su borde de
+   * la derecha o de abajo: la unidad de al lado.
+   */
+  const espejarSobreEje = (piezas: Pieza[], eje: "vertical" | "horizontal", copia: boolean) => {
+    const caja = cajaDePuntos(puntosDePiezas(dibujo, piezas));
+    if (!caja) return;
+    const x = copia ? caja.max.x : (caja.min.x + caja.max.x) / 2;
+    const y = copia ? caja.max.y : (caja.min.y + caja.max.y) / 2;
+    aplicarEspejo(
+      piezas,
+      eje === "vertical" ? espejoSobre({ x, y: 0 }, { x, y: 1 }) : espejoSobre({ x: 0, y }, { x: 1, y }),
+      copia
+    );
+  };
+
+  /** Espejar sobre una línea que se marca con dos clics. */
+  const empezarEje = (piezas: Pieza[], copia: boolean) => {
+    if (piezas.length === 0) return;
+    elegirHerramienta("espejo");
+    setSeleccion({ tipo: "varios", id: "", piezas, eje: { copia, a: null } });
+  };
+
+  /** Un punto de la línea del espejo: el primero se guarda; con el segundo,
+   *  se espeja. */
+  const marcarEje = (p: Punto) => {
+    if (seleccion?.tipo !== "varios" || !seleccion.eje) return;
+    const { eje, piezas } = seleccion;
+    if (!eje.a) {
+      setSeleccion({ ...seleccion, eje: { ...eje, a: p } });
+      return;
+    }
+    if (mismoPunto(eje.a, p)) return;
+    elegirHerramienta("seleccionar");
+    aplicarEspejo(piezas, espejoSobre(eje.a, p), eje.copia);
   };
 
   const elegirHerramienta = (h: Herramienta) => {
@@ -1457,7 +1691,12 @@ export default function EditorPlanta({
     }
     setRecienPuesta(null);
     // Una herramienta de dibujar muestra sus opciones, no lo que estaba elegido.
-    if (h !== "seleccionar" && h !== "mover") setSeleccion(null);
+    // Pegar y Espejo trabajan sobre lo elegido entre varios; al volver a
+    // Seleccionar, lo elegido queda y la copia o la línea se sueltan.
+    if (h !== "seleccionar" && h !== "mover" && h !== "pegar" && h !== "espejo") setSeleccion(null);
+    else if (h === "seleccionar" || h === "mover") {
+      setSeleccion((s) => (s?.tipo === "varios" && (s.copia || s.eje) ? seleccionDePiezas(s.piezas) : s));
+    }
     // Las que traen opciones —el espesor del muro, la sección de la viga— las
     // muestran en Propiedades.
     if (h !== "seleccionar" && h !== "mover" && h !== "ambiente") setSolapa("propiedades");
@@ -2060,6 +2299,12 @@ export default function EditorPlanta({
 
   const borrarSeleccion = () => {
     if (!seleccion) return;
+    if (seleccion.tipo === "varios") {
+      cambiar({ escala, dibujo: borrarPiezas(dibujo, seleccion.piezas) });
+      setSeleccion(null);
+      if (herramienta === "pegar" || herramienta === "espejo") elegirHerramienta("seleccionar");
+      return;
+    }
     const { tipo, id } = seleccion;
     if (tipo === "capa") {
       cambiar({ escala, dibujo: { ...dibujo, capas: dibujo.capas.filter((c) => c.id !== id) } });
@@ -3310,7 +3555,28 @@ export default function EditorPlanta({
     if (herramienta === "seleccionar") {
       // Llegó hasta acá: no se tocó ninguna figura. En el modo cielorraso lo
       // elegido se queda: soltarlo apagaría el modo de rebote.
-      if (!enCielorraso) setSeleccion(null);
+      if (enCielorraso) return;
+      // Desde un lugar vacío se tira un rectángulo que elige todo lo que
+      // agarra (`alSoltar`); con Shift, lo suma a lo que ya estaba. Un clic
+      // sin arrastrar suelta lo elegido.
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const p = aPlano(e);
+      setSeleccion({
+        tipo: "varios",
+        id: "",
+        piezas: e.shiftKey ? piezasDeLaSeleccion(seleccion) : [],
+        rectangulo: { a: p, b: p, x0: e.clientX, y0: e.clientY, movido: false, sumar: e.shiftKey },
+      });
+      return;
+    }
+
+    if (herramienta === "pegar") {
+      ponerCopiaDeVarios(aPlano(e));
+      return;
+    }
+
+    if (herramienta === "espejo") {
+      marcarEje(ajustarAlDibujar(aPlano(e)).punto);
       return;
     }
 
@@ -3461,6 +3727,14 @@ export default function EditorPlanta({
   };
 
   const alMover = (e: React.PointerEvent<SVGSVGElement>) => {
+    // El rectángulo que elige: recién cuenta cuando el puntero se fue un poco.
+    if (seleccion?.tipo === "varios" && seleccion.rectangulo) {
+      const r = seleccion.rectangulo;
+      if (!r.movido && Math.hypot(e.clientX - r.x0, e.clientY - r.y0) < UMBRAL_DE_ARRASTRE) return;
+      setSeleccion({ ...seleccion, rectangulo: { ...r, b: aPlano(e), movido: true } });
+      return;
+    }
+
     const auxiliar = auxiliarAgarrada.current;
     if (auxiliar) {
       if (!auxiliar.movido) {
@@ -4207,7 +4481,7 @@ export default function EditorPlanta({
 
     // La cochera sigue al puntero por su centro; lo que se pega son sus
     // esquinas (ubicarCochera), no el puntero. La unidad repetida, igual.
-    if (herramienta === "cochera" || herramienta === "repetir") {
+    if (herramienta === "cochera" || herramienta === "repetir" || herramienta === "pegar") {
       setCursor({ punto: aPlano(e), iman: false });
       setGuias([]);
       return;
@@ -4216,6 +4490,7 @@ export default function EditorPlanta({
     if (
       herramienta === "escala" ||
       herramienta === "guia" ||
+      herramienta === "espejo" ||
       herramienta === "muro" ||
       herramienta === "ambiente" ||
       herramienta === "medir" ||
@@ -4301,6 +4576,24 @@ export default function EditorPlanta({
   const alSoltar = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    // El rectángulo soltado: de izquierda a derecha elige lo que quedó entero
+    // adentro; de derecha a izquierda, lo que toca. Lo oculto no se elige.
+    if (seleccion?.tipo === "varios" && seleccion.rectangulo) {
+      const { a, b, movido } = seleccion.rectangulo;
+      let piezas = seleccion.piezas;
+      if (movido) {
+        const caja = {
+          min: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+          max: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) },
+        };
+        const tomadas = piezasEnRectangulo(dibujo, caja, b.x >= a.x, seVePieza, huellas).filter(
+          (t) => !piezas.some((p) => p.tipo === t.tipo && p.id === t.id)
+        );
+        piezas = [...piezas, ...tomadas];
+      }
+      setSeleccion(seleccionDePiezas(piezas));
+      if (piezas.length > 0) setSolapa("propiedades");
     }
     // El calco soltado sin moverlo fue un clic: el punto guía va ahí, con el
     // imán, y el calco lo sigue.
@@ -4577,7 +4870,12 @@ export default function EditorPlanta({
     if (e.key === "Enter" && donde?.tagName === "BUTTON") return;
 
     if (e.key === "Escape") {
-      if (puntosDeCapa.length > 0) setPuntosDeCapa([]);
+      // La línea del espejo empezada se suelta; si no, Pegar o Espejo
+      // vuelven a Seleccionar con lo elegido.
+      if (herramienta === "espejo" && seleccion?.tipo === "varios" && seleccion.eje?.a) {
+        setSeleccion({ ...seleccion, eje: { ...seleccion.eje, a: null } });
+      } else if (herramienta === "pegar" || herramienta === "espejo") elegirHerramienta("seleccionar");
+      else if (puntosDeCapa.length > 0) setPuntosDeCapa([]);
       else if (enCurso.length > 0) setEnCurso([]);
       else if (reglaMarcada) setReglaMarcada(null);
       else if (medicion) setMedicion(null);
@@ -4604,6 +4902,16 @@ export default function EditorPlanta({
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       deshacer();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+      // Copiar y pegar lo elegido, una cosa o varias: la copia sigue al
+      // puntero como con el botón del panel.
+      const piezas = piezasDeLaSeleccion(seleccion);
+      if (piezas.length > 0) guardarEnPortapapeles(piezas);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+      if (portapapeles.length > 0) {
+        e.preventDefault();
+        empezarCopia(portapapeles);
+      }
     } else if (
       e.key.startsWith("Arrow") &&
       seleccion?.tipo === "muro" &&
@@ -5177,7 +5485,11 @@ export default function EditorPlanta({
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
   // mismo imán: el guía se clava en la esquina exacta.
   const marcando =
-    dibujando || herramienta === "columna" || herramienta === "centro" || herramienta === "guia";
+    dibujando ||
+    herramienta === "columna" ||
+    herramienta === "centro" ||
+    herramienta === "guia" ||
+    herramienta === "espejo";
   // Las figuras sólo se dejan tocar con Seleccionar: dibujando, un clic sobre
   // un muro es un punto nuevo que se le pega, no una selección. Y sólo las del
   // modo en que se está: las del otro se ven, pero no se tocan.
@@ -5368,6 +5680,27 @@ export default function EditorPlanta({
     herramienta === "repetir" && moldeDeSuperficie.copia && cursor
       ? ubicarCopia(moldeDeSuperficie.copia, cursor.punto, verticesMenos(), lineasDeApoyo(), IMAN * u)
       : null;
+  /** Varias cosas elegidas, si es eso lo elegido. */
+  const varios = seleccion?.tipo === "varios" ? seleccion : null;
+  /**
+   * Dónde caería la copia de lo elegido, o su reflejo sobre la línea que se
+   * está marcando: el dibujo con lo elegido ya llevado, para verlo antes del
+   * clic.
+   */
+  const fantasmaDeVarios = (() => {
+    if (!varios || !cursor) return null;
+    let movida: Movida | null = null;
+    let piezas: Pieza[] = [];
+    if (herramienta === "pegar" && varios.copia) {
+      movida = movidaDeLaCopia(varios.copia, cursor.punto);
+      piezas = varios.copia.piezas;
+    } else if (herramienta === "espejo" && varios.eje?.a && !mismoPunto(varios.eje.a, cursor.punto)) {
+      movida = espejoSobre(varios.eje.a, cursor.punto);
+      piezas = varios.piezas;
+    }
+    if (!movida) return null;
+    return { piezas, dibujo: llevarPiezas(dibujo, piezas, movida, { copia: false, nuevoId: () => "" }).dibujo };
+  })();
   /** La unidad con la que sale la próxima copia. */
   const unidadDeLaCopia = moldeDeSuperficie.copia
     ? siguienteUnidad(moldeDeSuperficie.copia.superficies[0]?.unidad ?? "", unidadesDeLaPlanta)
@@ -6078,6 +6411,11 @@ export default function EditorPlanta({
                 ? `${v.x} ${v.y} ${tamano.w / v.k} ${tamano.h / v.k}`
                 : `0 0 ${imagen.ancho} ${imagen.alto}`
             }
+            onPointerDownCapture={(e) => {
+              // Antes que las figuras: si el toque que elige algo viene con
+              // Shift, lo suma a lo elegido (`elegir`).
+              anotarShift(e.shiftKey && herramienta === "seleccionar");
+            }}
             onPointerDown={alBajar}
             onPointerMove={alMover}
             onPointerUp={alSoltar}
@@ -6982,6 +7320,52 @@ export default function EditorPlanta({
                 stroke={COLOR_DE_SUPERFICIE[moldeDeSuperficie.tipo]}
                 strokeWidth={1.5 * u}
                 strokeDasharray={`${4 * u} ${3 * u}`}
+                style={{ pointerEvents: "none" }}
+              />
+            )}
+
+            {/* Lo elegido entre varios, encima de todo; la copia o el reflejo
+                que saldría, punteados; y el rectángulo que se está tirando:
+                lleno de izquierda a derecha (lo que queda entero adentro),
+                punteado de derecha a izquierda (lo que toca). */}
+            {varios && varios.piezas.length > 0 && (
+              <SiluetaDePiezas dibujo={dibujo} piezas={varios.piezas} mpp={mpp} u={u} color={mesa.MESA.acento} />
+            )}
+            {fantasmaDeVarios && (
+              <SiluetaDePiezas
+                dibujo={fantasmaDeVarios.dibujo}
+                piezas={fantasmaDeVarios.piezas}
+                mpp={mpp}
+                u={u}
+                color={ACENTO}
+                punteada
+              />
+            )}
+            {herramienta === "espejo" && varios?.eje?.a && cursor && (
+              <line
+                x1={varios.eje.a.x}
+                y1={varios.eje.a.y}
+                x2={cursor.punto.x}
+                y2={cursor.punto.y}
+                stroke={ACENTO}
+                strokeWidth={1.5 * u}
+                strokeDasharray={`${8 * u} ${4 * u} ${2 * u} ${4 * u}`}
+                style={{ pointerEvents: "none" }}
+              />
+            )}
+            {varios?.rectangulo?.movido && (
+              <rect
+                x={Math.min(varios.rectangulo.a.x, varios.rectangulo.b.x)}
+                y={Math.min(varios.rectangulo.a.y, varios.rectangulo.b.y)}
+                width={Math.abs(varios.rectangulo.b.x - varios.rectangulo.a.x)}
+                height={Math.abs(varios.rectangulo.b.y - varios.rectangulo.a.y)}
+                fill={mesa.MESA.acento}
+                fillOpacity={0.06}
+                stroke={mesa.MESA.acento}
+                strokeWidth={1 * u}
+                strokeDasharray={
+                  varios.rectangulo.b.x < varios.rectangulo.a.x ? `${5 * u} ${3 * u}` : undefined
+                }
                 style={{ pointerEvents: "none" }}
               />
             )}
@@ -8875,6 +9259,64 @@ export default function EditorPlanta({
                 </Seccion>
               </section>
             )}
+
+            {varios && varios.piezas.length > 0 && !varios.rectangulo && (() => {
+              const pegando = herramienta === "pegar" ? varios.copia : undefined;
+              const cambiarCopia = (cambios: Partial<NonNullable<Varios["copia"]>>) =>
+                pegando && setSeleccion({ ...varios, copia: { ...pegando, ...cambios } });
+              const espejar = (copia: boolean) => (eje: "vertical" | "horizontal" | "linea") =>
+                eje === "linea" ? empezarEje(varios.piezas, copia) : espejarSobreEje(varios.piezas, eje, copia);
+              return (
+                <section style={bloqueDePanel}>
+                  <Encabezado
+                    icono="duplicar"
+                    color={mesa.MESA.acento}
+                    titulo={pegando ? "Copia" : `${varios.piezas.length} elementos`}
+                    detalle={resumenDePiezas(dibujo, pegando?.piezas ?? varios.piezas)}
+                  >
+                    {pegando ? (
+                      <BotonIcono
+                        icono="quitar"
+                        nombre="Soltar la copia"
+                        onClick={() => elegirHerramienta("seleccionar")}
+                      />
+                    ) : (
+                      <>
+                        <BotonIcono icono="duplicar" nombre="Copiar lo elegido" onClick={() => empezarCopia(varios.piezas)} />
+                        <BotonIcono icono="borrar" nombre="Borrar" peligro onClick={borrarSeleccion} />
+                      </>
+                    )}
+                  </Encabezado>
+                  {pegando ? (
+                    <Seccion titulo="Copia">
+                      <Fila icono="invertir" nombre="Sentido">
+                        <Desplegable
+                          valor={pegando.espejada ? "espejada" : "igual"}
+                          opciones={SENTIDOS_DE_COPIA}
+                          alCambiar={(s) => cambiarCopia({ espejada: s === "espejada" })}
+                        />
+                      </Fila>
+                      <Fila icono="agarre" nombre="Giro">
+                        <Desplegable
+                          valor={String(pegando.giro) as "0" | "1" | "2" | "3"}
+                          opciones={GIROS_DE_COPIA}
+                          alCambiar={(g) => cambiarCopia({ giro: Number(g) })}
+                        />
+                      </Fila>
+                    </Seccion>
+                  ) : (
+                    <Seccion titulo="Espejar">
+                      <Fila icono="invertir" nombre="Lo elegido">
+                        <BotonesDeEspejo alEspejar={espejar(false)} />
+                      </Fila>
+                      <Fila icono="duplicar" nombre="Una copia">
+                        <BotonesDeEspejo alEspejar={espejar(true)} />
+                      </Fila>
+                    </Seccion>
+                  )}
+                </section>
+              );
+            })()}
 
             {herramienta === "repetir" && moldeDeSuperficie.copia && (() => {
               const copia = moldeDeSuperficie.copia;
@@ -11235,13 +11677,17 @@ export default function EditorPlanta({
       <div style={mesa.barraDeEstado}>
         <span style={herramientaEnEstado}>
           <IconoHerramienta nombre={herramienta} size={13} />
-          {HERRAMIENTAS[modo].find((h) => h.valor === herramienta)?.nombre ?? ""}
+          {HERRAMIENTAS[modo].find((h) => h.valor === herramienta)?.nombre ?? NOMBRE_SUELTO[herramienta] ?? ""}
         </span>
         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
           {pistaDe(
             herramienta,
             modo,
-            herramienta === "capa" ? puntosDeCapa.length : enCurso.length,
+            herramienta === "capa"
+              ? puntosDeCapa.length
+              : herramienta === "espejo"
+                ? Number(!!varios?.eje?.a)
+                : enCurso.length,
             reglaMarcada !== null,
             herramienta === "repetir" ? !!moldeDeSuperficie.copia : copiado !== null,
             capaAMano
@@ -12808,6 +13254,156 @@ function enPuntos(puntos: Punto[]) {
   return puntos.map((p) => `${p.x},${p.y}`).join(" ");
 }
 
+/**
+ * Lo elegido entre varios, marcado encima del dibujo; o, punteado, dónde
+ * caería su copia o su reflejo (`dibujo` es entonces el de lo ya llevado).
+ * Las aberturas, las bocas en muro y las capas van con su muro.
+ */
+function SiluetaDePiezas({
+  dibujo,
+  piezas,
+  mpp,
+  u,
+  color,
+  punteada = false,
+}: {
+  dibujo: Dibujo;
+  piezas: Pieza[];
+  mpp: number | null;
+  u: number;
+  color: string;
+  punteada?: boolean;
+}) {
+  const ids = (tipo: TipoDePieza) => new Set(piezas.filter((p) => p.tipo === tipo).map((p) => p.id));
+  const trazo = {
+    fill: color,
+    fillOpacity: 0.1,
+    stroke: color,
+    strokeWidth: 2 * u,
+    strokeLinejoin: "round" as const,
+    strokeDasharray: punteada ? `${5 * u} ${3 * u}` : undefined,
+  };
+  const muros = ids("muro");
+  const ambientes = ids("ambiente");
+  const cajones = ids("cajon");
+  const banquinas = ids("banquina");
+  const losas = ids("losa");
+  const superficies = ids("superficie");
+  const columnas = ids("columna");
+  const vigas = ids("viga");
+  const tramos = ids("herreria");
+  const bocas = ids("boca");
+  const contornos = [
+    ...dibujo.ambientes.filter((a) => ambientes.has(a.id)),
+    ...dibujo.cajones.filter((c) => cajones.has(c.id)),
+    ...dibujo.banquinas.filter((b) => banquinas.has(b.id)),
+    ...dibujo.estructura.losas.filter((l) => losas.has(l.id)),
+    ...dibujo.superficies.filter((s) => superficies.has(s.id)),
+  ];
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      {contornos.map((c) => (
+        <polygon key={c.id} points={enPuntos(c.puntos)} {...trazo} fillOpacity={0.06} />
+      ))}
+      {dibujo.muros
+        .filter((m) => muros.has(m.id))
+        .map((m) => {
+          const cuerpo = cuerpoDeMuro(m, dibujo.muros, mpp, u);
+          const largo = distancia(cuerpo.a, cuerpo.b);
+          if (!(largo > 0)) return null;
+          const nx = (-(cuerpo.b.y - cuerpo.a.y) / largo) * (cuerpo.grosor / 2);
+          const ny = ((cuerpo.b.x - cuerpo.a.x) / largo) * (cuerpo.grosor / 2);
+          const esquinas = [
+            { x: cuerpo.a.x + nx, y: cuerpo.a.y + ny },
+            { x: cuerpo.b.x + nx, y: cuerpo.b.y + ny },
+            { x: cuerpo.b.x - nx, y: cuerpo.b.y - ny },
+            { x: cuerpo.a.x - nx, y: cuerpo.a.y - ny },
+          ];
+          return <polygon key={m.id} points={enPuntos(esquinas)} {...trazo} fillOpacity={0.25} />;
+        })}
+      {dibujo.estructura.columnas
+        .filter((c) => columnas.has(c.id))
+        .map((c) =>
+          mpp !== null ? (
+            <polygon key={c.id} points={enPuntos(huellaDeColumna(c, mpp))} {...trazo} fillOpacity={0.25} />
+          ) : (
+            <circle key={c.id} cx={c.p.x} cy={c.p.y} r={6 * u} {...trazo} />
+          )
+        )}
+      {dibujo.estructura.vigas
+        .filter((v) => vigas.has(v.id))
+        .map((v) =>
+          mpp !== null ? (
+            <polygon key={v.id} points={enPuntos(huellaDeViga(v, mpp))} {...trazo} />
+          ) : (
+            <line key={v.id} x1={v.a.x} y1={v.a.y} x2={v.b.x} y2={v.b.y} {...trazo} />
+          )
+        )}
+      {dibujo.herreria.tramos
+        .filter((t) => tramos.has(t.id))
+        .map((t) => (
+          <line key={t.id} x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} {...trazo} strokeWidth={4 * u} />
+        ))}
+      {dibujo.electricidad.bocas.map((b) =>
+        b.en === "techo" && bocas.has(b.id) ? (
+          <circle key={b.id} cx={b.p.x} cy={b.p.y} r={7 * u} {...trazo} />
+        ) : null
+      )}
+    </g>
+  );
+}
+
+/** Dos botones de una acción, de la misma familia que `Segmentado`. */
+function BotonesDeEspejo({
+  alEspejar,
+}: {
+  alEspejar: (eje: "vertical" | "horizontal" | "linea") => void;
+}) {
+  const ejes = [
+    { valor: "vertical" as const, nombre: "Sobre una vertical", icono: "espejoVertical" as const },
+    { valor: "horizontal" as const, nombre: "Sobre una horizontal", icono: "espejoHorizontal" as const },
+    { valor: "linea" as const, nombre: "Sobre una línea", icono: "espejo" as const },
+  ];
+  return (
+    <div style={botonesDeEspejo}>
+      {ejes.map((e) => (
+        <button
+          key={e.valor}
+          type="button"
+          title={e.nombre}
+          aria-label={e.nombre}
+          onClick={() => alEspejar(e.valor)}
+          style={botonDeEspejo}
+        >
+          <IconoHerramienta nombre={e.icono} size={16} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const botonesDeEspejo = {
+  display: "inline-flex",
+  gap: "2px",
+  background: "#F3F4F6",
+  borderRadius: "6px",
+  padding: "2px",
+};
+
+const botonDeEspejo = {
+  width: "30px",
+  height: "24px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  border: "1px solid transparent",
+  borderRadius: "4px",
+  background: "transparent",
+  color: "#4A525D",
+  padding: 0,
+  cursor: "pointer",
+};
+
 function medio(a: Punto, b: Punto): Punto {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
@@ -13253,6 +13849,10 @@ function pistaDe(
       return puntos < 3
         ? "Clic en cada esquina de la banquina: lo de arriba y sus frentes, los lados que no van contra un muro."
         : "Para cerrarla, clic en la primera esquina o Enter.";
+    case "pegar":
+      return "Clic donde va la copia: se pega a las esquinas y a las guías. Esc para terminar.";
+    case "espejo":
+      return puntos === 0 ? "Clic en un punto de la línea del espejo." : "Clic en el otro punto de la línea.";
     case "copiar":
       return copiado
         ? "Clic en cada uno que va igual. Esc para tomar otro."
@@ -13278,7 +13878,7 @@ function pistaDe(
       }
       return modo === "estructura"
         ? "Clic en una columna, una viga o una losa para verla y moverla. La punta de una viga se estira derecha; lejos de su línea, gira. Doble clic en un lado de una losa le suma un punto. Supr borra."
-        : "Clic en algo para verlo y moverlo. La punta de un muro se estira derecha; lejos de su línea, gira. Doble clic parte un muro o suma un punto a un ambiente. Supr borra.";
+        : "Clic en algo para verlo y moverlo. La punta de un muro se estira derecha; lejos de su línea, gira. Doble clic parte un muro o suma un punto a un ambiente. Un rectángulo o Shift+clic eligen varios. Supr borra.";
     case "esquina":
       return modo === "estructura"
         ? "Clic en una viga y después en la otra: se alargan o se recortan hasta unirse en escuadra."
@@ -13408,6 +14008,10 @@ const SENTIDOS_DE_COCHERA = [
   { valor: "parada" as const, nombre: "Parada (2,5 × 5)" },
   { valor: "acostada" as const, nombre: "Acostada (5 × 2,5)" },
 ];
+
+/** El nombre, en la barra de estado, de las herramientas que no están en la
+ *  caja: se llega a ellas desde lo elegido. */
+const NOMBRE_SUELTO: Partial<Record<Herramienta, string>> = { pegar: "Copiar lo elegido", espejo: "Espejar" };
 
 /** Cómo sale la unidad repetida: igual, o espejada para la de enfrente. */
 const SENTIDOS_DE_COPIA = [

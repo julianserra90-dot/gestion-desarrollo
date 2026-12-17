@@ -35,6 +35,10 @@ export type NombreHerramienta =
   | "lote"
   | "cochera"
   | "repetir"
+  | "pegar"
+  | "espejo"
+  | "espejoVertical"
+  | "espejoHorizontal"
   | "deshacer"
   | "encuadrar"
   | "pintura";
@@ -136,6 +140,37 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M3 4.5h8v15H3z" />
       <path d="M14 4.5h7v15h-7z" strokeDasharray="2.6 2" />
+    </>
+  ),
+  // Lo elegido y su copia corrida, punteada: por poner.
+  pegar: (
+    <>
+      <path d="M3 3h11v11H3z" />
+      <path d="M10 10h11v11H10z" strokeDasharray="2.6 2" />
+    </>
+  ),
+  // Una figura y su reflejo sobre una línea en diagonal, marcada.
+  espejo: (
+    <>
+      <path d="M4 20L20 4" strokeDasharray="2.6 2" />
+      <path d="M3 13V3h10z" />
+      <path d="M11 21h10V11z" />
+    </>
+  ),
+  // Una figura y su reflejo de izquierda a derecha, sobre la línea vertical.
+  espejoVertical: (
+    <>
+      <path d="M12 2.5v19" strokeDasharray="2.6 2" />
+      <path d="M9.5 6v12H3z" />
+      <path d="M14.5 6v12H21z" />
+    </>
+  ),
+  // Lo mismo de arriba abajo, sobre la horizontal.
+  espejoHorizontal: (
+    <>
+      <path d="M2.5 12h19" strokeDasharray="2.6 2" />
+      <path d="M6 9.5h12V3z" />
+      <path d="M6 14.5h12V21z" />
     </>
   ),
   // Un muro en esquina y, pegada a su cara, la capa que da la vuelta.

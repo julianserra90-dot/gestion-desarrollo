@@ -5782,3 +5782,54 @@ ficha del proveedor no cuentan para lo "adelantado". Se cambia con el tilde
 en cualquier obra. La plantilla lo pasa a las obras nuevas
 (`sembrar_rubros_de_obra`). En pantallas angostas la lista de rubros va de a
 uno por renglón (`.grilla-de-rubros` en `app/celular.css`).
+
+## Copiar y espejar varias cosas en la planta (16/12/2026)
+
+Pedido del usuario: copiar elementos —muros, por ejemplo— y espejarlos, para
+armar una unidad y repetirla espejada al lado. Elegido por el usuario: elegir
+con **rectángulo y Shift+clic**, los botones **en el panel**, el eje
+**vertical, horizontal o una línea marcada**, y que el rectángulo tome **todo
+lo visible** de cualquier modo.
+
+- **Elegir varios**: con Seleccionar, arrastrar desde un lugar vacío tira un
+  rectángulo. De izquierda a derecha (línea llena) toma lo que queda entero
+  adentro; de derecha a izquierda (punteado), lo que toca. Shift+clic suma o
+  saca uno; Shift con el rectángulo suma. Lo oculto en Capas no se elige. Una
+  sola cosa queda como una selección común, con su ficha.
+- Lo que vive encima de otra cosa va con ella: las aberturas, las bocas en
+  muro, los tramos de capa y las caras con capas propias (`Dibujo.caras`) con
+  su muro; las puertas y portones con su baranda. Shift+clic sobre una
+  abertura, una capa o una boca en muro elige su muro.
+- **Panel "N elementos"**: Copiar lo elegido, Borrar, y Espejar con tres
+  botones (sobre una vertical, una horizontal o una línea) para "Lo elegido"
+  (se da vuelta en su lugar, sobre su centro) o "Una copia" (sale pegada al
+  borde de la derecha o de abajo: la unidad de al lado). La línea se marca con
+  dos clics que se pegan como al dibujar.
+- **Copiar**: como Repetir unidad, la copia sigue al puntero por su centro,
+  con Sentido (igual o espejada) y Giro, se pega a esquinas y guías
+  (`corrimientoParaPegar`) y cada clic pone otra. Esc termina y deja elegida
+  la última. También Ctrl+C / Ctrl+V, con una cosa o con varias.
+- Lo copiado sale con ids nuevos y conserva tipos, tareas y terminaciones. Las
+  columnas, vigas y losas siguen la numeración (`siguienteNombre`); las
+  superficies de venta salen con la unidad que sigue (`siguienteUnidad`).
+- **Espejar sin dar vuelta las caras**: un muro espejado cambia de punta
+  (a ↔ b), así su lado 1 sigue siendo el mismo y las capas, el revestimiento,
+  el zócalo y el `lado` de aberturas y bocas no cambian; lo que va a lo largo
+  se mide desde la otra punta (t → 1 − t, cantos a ↔ b). Lo que cambia es la
+  mano de puertas y portones. Las columnas cambian de ancla (si ↔ sd, ii ↔
+  id), giran al revés y sus lados vistos 1 ↔ 3; las vigas, sus puntas vistas.
+- `lib/copiar-elementos.ts` (sin React): `llevarPiezas` (copia o en su
+  lugar), `borrarPiezas`, `piezasEnRectangulo`, `movidaDeCopia`,
+  `espejoSobre`. En el editor, lo elegido entre varios es un tipo más de
+  `Seleccion` (`Varios`), con el rectángulo, la copia y la línea adentro, y
+  las herramientas `pegar` y `espejo` no van en la caja: **no se sumaron
+  hooks al editor** (la recarga en caliente lo rehace y se pierde lo no
+  guardado). El portapapeles y el Shift del toque van fuera de React.
+- La herramienta **Copiar** de Modificar sigue siendo la de terminaciones.
+- Probado en LAR Andonaegui, Planta tipo, en una pestaña aparte: el
+  rectángulo tomó la unidad (51 elementos); la copia espejada al lado dio
+  vuelta la mano de las puertas, las capas y las bocas; Shift+clic, Ctrl+C /
+  Ctrl+V con el imán y el espejo sobre una línea en diagonal. Se guardó una
+  copia espejada, el 3D la mostró con el balcón, las barandas, las ventanas,
+  las losas y las columnas del otro lado, y se deshizo y se volvió a guardar.
+- Pendiente: arrastrar varios a la vez (hoy se copian, se espejan o se borran).
