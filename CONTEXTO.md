@@ -5914,3 +5914,12 @@ cuánto mover un muro.
   después (una membrana con desperdicio, 1,10 m² por m²).
 - Sólo al cambiar la unidad: un renglón ya guardado en m² con otra cantidad
   queda como está. El de Andonaegui tenía 0,98 en la obra ($441 por m²).
+
+## Cómputo: el total de cada rubro, alineado (17/12/2026)
+
+- La fila "Subtotal" del rubro estaba corrida una columna (el nombre ocupaba
+  3 y no 4): los materiales caían bajo Unitario y la mano de obra pegada al
+  total. Ahora es "Total {rubro}", cada suma bajo su Subtotal, el total del
+  rubro en 15 px bajo Total, sobre una banda gris (`filaPie`).
+- Subtotal pasa de 104 a 128 px y Total de 124 a 150: con decenas de millones
+  los montos se pisaban.

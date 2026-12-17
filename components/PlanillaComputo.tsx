@@ -704,22 +704,24 @@ export default function PlanillaComputo({
                         </Fragment>
                       );
                     })}
-                    <tr>
-                      <td colSpan={3} style={celdaPie}>
-                        Subtotal {r.rubro}
+                    {/* Cada suma debajo de su columna de subtotal, y el
+                        total del rubro, más grande, debajo de Total. */}
+                    <tr style={filaPie}>
+                      <td colSpan={4} style={celdaPie}>
+                        Total {r.rubro}
                       </td>
                       <td style={celdaPie} />
-                      <td style={celdaPieNumero}>{formatMoney(t.mat)}</td>
+                      <td style={celdaPieNumero}>{monto(t.mat)}</td>
                       <td style={celdaPie} />
-                      <td style={celdaPieNumero}>{formatMoney(t.mo)}</td>
+                      <td style={celdaPieNumero}>{monto(t.mo)}</td>
                       {conIntegrado && (
                         <>
                           <td style={celdaPie} />
-                          <td style={celdaPieNumero}>{formatMoney(t.int)}</td>
+                          <td style={celdaPieNumero}>{monto(t.int)}</td>
                         </>
                       )}
-                      <td style={celdaPieNumero}>{formatMoney(totalDe(t))}</td>
-                      <td />
+                      <td style={celdaPieTotal}>{formatMoney(totalDe(t))}</td>
+                      <td style={celdaPie} />
                     </tr>
                   </tbody>
                 </table>
@@ -839,8 +841,8 @@ const ANCHO_TAREA = 220;
 const ANCHO_UNIDAD = 40;
 const ANCHO_CANTIDAD = 108;
 const ANCHO_UNITARIO = 100;
-const ANCHO_SUBTOTAL = 104;
-const ANCHO_TOTAL = 124;
+const ANCHO_SUBTOTAL = 128;
+const ANCHO_TOTAL = 150;
 // Las dos botoneras (118 cada una), el tacho y los aires entre ellos.
 const ANCHO_BOTON_FILA = 118;
 const ANCHO_ACCIONES = 292;
@@ -1019,6 +1021,17 @@ const celdaPieNumero = {
   ...celdaPie,
   textAlign: "right" as const,
   whiteSpace: "nowrap" as const,
+};
+
+const celdaPieTotal = {
+  ...celdaPieNumero,
+  fontSize: "15px",
+  fontWeight: 700,
+};
+
+const filaPie = {
+  background: "#F7F8F9",
+  borderTop: "2px solid #D9DDE2",
 };
 
 // Una tarea tildada sin cantidad no suma nada: va apagada, para que salte a la
