@@ -243,6 +243,16 @@ import {
   type TipoDePieza,
 } from "@/lib/copiar-elementos";
 import { cotasAlLado, type CotaAlLado } from "@/lib/cotas-al-lado";
+import {
+  calcularEscalera,
+  escaleraNueva,
+  ESCALERA_INICIAL,
+  FORMAS_DE_ESCALERA,
+  proximoNombre as proximaEscalera,
+  type CalculoDeEscalera,
+  type Escalera,
+} from "@/lib/planta-escaleras";
+import { esPorMetro, esPorUnidad } from "@/lib/avance-del-plano";
 
 type Herramienta =
   | "seleccionar"
@@ -264,6 +274,7 @@ type Herramienta =
   | "viga"
   | "tabique"
   | "losa"
+  | "escalera"
   | "boca"
   | "centro"
   | "debiles"
@@ -354,7 +365,7 @@ type Una = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
-  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie" | "herreria" | "modulo";
+  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie" | "herreria" | "modulo" | "escalera";
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
@@ -455,6 +466,8 @@ type Agarre =
   // Agarrada de una esquina de su huella, lo que se pega es esa esquina, y
   // `alAncla` es cuánto hay de ella al punto marcado.
   | { tipo: "columna"; id: string; corrida: Punto; alAncla?: Punto }
+  // Una escalera entera, como una columna: lo que se pega es su arranque.
+  | { tipo: "escalera"; id: string; corrida: Punto }
   | { tipo: "abertura"; id: string }
   // Una boca de electricidad: la de muro se desliza sobre su muro y puede
   // pasar a la otra cara; el centro va adonde se lo lleve.
@@ -577,6 +590,9 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     { valor: "viga", nombre: "Viga" },
     { valor: "tabique", nombre: "Tabique" },
     { valor: "losa", nombre: "Losa" },
+    // Recta, en L o en U: un clic donde arranca y otro hacia donde sube
+    // (pedido del usuario, 17/12/2026).
+    { valor: "escalera", nombre: "Escalera" },
     { valor: "esquina", nombre: "Esquina" },
     { valor: "medir", nombre: "Medir" },
     // En la estructura también: el eje de una columna que sube por todo el
@@ -631,7 +647,7 @@ const GRUPOS_DE_HERRAMIENTAS: Record<Modo, { nombre: string; valores: Herramient
   ],
   estructura: [
     { nombre: "Elegir", valores: ["seleccionar", "mover"] },
-    { nombre: "Dibujar", valores: ["columna", "viga", "tabique", "losa"] },
+    { nombre: "Dibujar", valores: ["columna", "viga", "tabique", "losa", "escalera"] },
     { nombre: "Modificar", valores: ["esquina"] },
     { nombre: "Medir y ubicar", valores: ["medir", "guia"] },
   ],
@@ -1065,6 +1081,18 @@ export default function EditorPlanta({
   }>({ clase: "baranda", tipos: {} });
   /** Dónde caería la puerta o el portón si se hiciera clic ahora. */
   const [fantasmaDeModulo, setFantasmaDeModulo] = useState<{ tramoId: string; t: number; lado: 1 | -1 } | null>(null);
+  /**
+   * Con qué sale la próxima escalera: todo menos dónde va. El nombre vacío
+   * es "el que sigue" (E1, E2…).
+   */
+  const [moldeDeEscalera, setMoldeDeEscalera] = useState<Omit<Escalera, "id" | "p" | "giro">>({
+    ...ESCALERA_INICIAL,
+    nombre: "",
+    altura: null,
+    primerTramo: null,
+    tarea: null,
+    tareaNariz: null,
+  });
   /** Los puntos de la capa que se marca a mano, cada uno sobre una cara. */
   const [puntosDeCapa, setPuntosDeCapa] = useState<PuntoEnCara[]>([]);
   /**
@@ -1547,6 +1575,9 @@ export default function EditorPlanta({
         if (!boca) return null;
         return boca.en === "muro" ? { tipo: "muro", id: boca.muroId } : { tipo: "boca", id: boca.id };
       }
+      // La escalera todavía no se copia ni se espeja con lo demás.
+      case "escalera":
+        return null;
       default:
         return { tipo: sel.tipo, id: sel.id };
     }
@@ -2142,6 +2173,36 @@ export default function EditorPlanta({
     elegir({ tipo: "banquina", id });
   };
 
+  // ---- Escaleras ------------------------------------------------------------
+
+  const escaleras = dibujo.escaleras;
+  /** Las cuentas de cada escalera, con la altura de piso a piso de su piso. */
+  const calcular = (e: Escalera) => calcularEscalera(e, mpp, pisoAPiso, Number(altura) || 0);
+  const calculosDeEscaleras = new Map(escaleras.map((e) => [e.id, calcular(e)] as const));
+  const conEscaleras = (lista: Escalera[]) => cambiar({ escala, dibujo: { ...dibujo, escaleras: lista } });
+  /** Corrige una escalera; lo que se tipea no entra al historial letra por letra. */
+  const cambiarEscalera = (id: string, cambios: Partial<Escalera>, alHistorial = true) => {
+    const nuevo = { escala, dibujo: { ...dibujo, escaleras: escaleras.map((e) => (e.id === id ? { ...e, ...cambios } : e)) } };
+    if (alHistorial) {
+      cambiar(nuevo);
+    } else {
+      setTrazo(nuevo);
+      setSucio(true);
+    }
+  };
+  /** Hacia dónde sube, en grados, de un punto a otro del plano. */
+  const giroHacia = (desde: Punto, hacia: Punto) =>
+    Math.round((Math.atan2(hacia.y - desde.y, hacia.x - desde.x) * 180) / Math.PI * 100) / 100;
+  /** La escalera nueva: arranca en `p` y sube hacia `hacia`. */
+  const colocarEscalera = (p: Punto, hacia: Punto) => {
+    const nueva = escaleraNueva(escaleras, p, giroHacia(p, hacia), moldeDeEscalera);
+    conEscaleras([...escaleras, nueva]);
+    // El nombre escrito era de ésta: la que sigue continúa su serie.
+    setMoldeDeEscalera({ ...moldeDeEscalera, nombre: "" });
+    setEnCurso([]);
+    elegir({ tipo: "escalera", id: nueva.id });
+  };
+
   // ---- Herrería -------------------------------------------------------------
 
   const herreria = dibujo.herreria;
@@ -2317,6 +2378,11 @@ export default function EditorPlanta({
       return;
     }
     const { tipo, id } = seleccion;
+    if (tipo === "escalera") {
+      conEscaleras(escaleras.filter((e) => e.id !== id));
+      setSeleccion(null);
+      return;
+    }
     if (tipo === "capa") {
       cambiar({ escala, dibujo: { ...dibujo, capas: dibujo.capas.filter((c) => c.id !== id) } });
       setSeleccion(null);
@@ -3433,6 +3499,14 @@ export default function EditorPlanta({
       return;
     }
 
+    if (herramienta === "escalera") {
+      // Dos clics: donde arranca —el medio del primer escalón— y hacia dónde
+      // sube. Con la escuadra, el segundo va derecho.
+      if (!ultimo) setEnCurso([p]);
+      else if (!mismoPunto(ultimo, p)) colocarEscalera(ultimo, p);
+      return;
+    }
+
     if (herramienta === "herreria") {
       // Como un muro: el tramo que sigue arranca donde terminó éste.
       if (ultimo && !mismoPunto(ultimo, p)) {
@@ -4313,6 +4387,33 @@ export default function EditorPlanta({
         return;
       }
 
+      if (agarrado.tipo === "escalera") {
+        // Entera, como una columna: lo que se pega a una esquina o se alinea
+        // es su arranque.
+        const p = aPlano(e);
+        const ajuste = ajustar(
+          { x: p.x - agarrado.corrida.x, y: p.y - agarrado.corrida.y },
+          {
+            previo: null,
+            ortogonal: false,
+            tolerancia: IMAN * u,
+            vertices: verticesMenos(),
+            muros: lineasDeApoyo(),
+            guias: conGuias,
+          }
+        );
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            escaleras: dibujo.escaleras.map((x) => (x.id === agarrado.id ? { ...x, p: ajuste.punto } : x)),
+          },
+        });
+        setGuias(ajuste.guias);
+        setSucio(true);
+        return;
+      }
+
       if (agarrado.tipo === "columna") {
         // La columna va entera; lo que se pega a una esquina o se alinea es
         // su punto marcado —el centro o la esquina de la que se agarra—.
@@ -4517,6 +4618,7 @@ export default function EditorPlanta({
       herramienta === "losa" ||
       herramienta === "cajon" ||
       herramienta === "banquina" ||
+      herramienta === "escalera" ||
       claseDeHerramienta(herramienta) !== null ||
       trazandoHerreria
     ) {
@@ -5129,6 +5231,8 @@ export default function EditorPlanta({
   const medidaDelCajon = cajonElegido
     ? terminaciones?.cajones.find((c) => c.id === cajonElegido.id) ?? null
     : null;
+  const escaleraElegida =
+    seleccion?.tipo === "escalera" ? escaleras.find((e) => e.id === seleccion.id) ?? null : null;
   const banquinaElegida =
     seleccion?.tipo === "banquina" ? dibujo.banquinas.find((b) => b.id === seleccion.id) ?? null : null;
   const tiposDeHerreria = new Map(herreria.tipos.map((t) => [t.id, t]));
@@ -5496,6 +5600,7 @@ export default function EditorPlanta({
     herramienta === "losa" ||
     herramienta === "cajon" ||
     herramienta === "banquina" ||
+    herramienta === "escalera" ||
     claseDeHerramienta(herramienta) !== null ||
     trazandoHerreria;
   // La columna y el punto guía no trazan nada, pero su punto se marca con el
@@ -7373,6 +7478,64 @@ export default function EditorPlanta({
                       );
                     })
                   )}
+              </g>
+            )}
+
+            {/* Las escaleras: los tramos y descansos con el rayado del
+                hormigón, una línea por escalón —gruesa si lleva ángulo de
+                nariz— y la línea de huella con su flecha, que dice para dónde
+                se sube. Como el resto de la estructura, atenuadas fuera de su
+                modo. */}
+            {mpp !== null && ve("estructura") && (escaleras.length > 0 || (herramienta === "escalera" && cursor)) && (
+              <g opacity={modo === "estructura" ? 1 : modo === "electricidad" || modo === "venta" ? 0.35 : 0.7}>
+                {escaleras.map((e) => {
+                  const c = calculosDeEscaleras.get(e.id);
+                  if (!c) return null;
+                  const elegida = seleccion?.tipo === "escalera" && seleccion.id === e.id;
+                  return (
+                    <g key={e.id}>
+                      <DibujoDeEscalera calculo={c} nombre={modo === "estructura" ? e.nombre : null} color={elegida ? ACENTO : HORMIGON} u={u} />
+                      {c.contornos.map((contorno, i) => (
+                        <polygon
+                          key={i}
+                          points={enPuntos(contorno.puntos)}
+                          fill="transparent"
+                          style={{
+                            pointerEvents: tocableDeEstructura,
+                            cursor: tocableDeEstructura === "auto" ? "move" : undefined,
+                          }}
+                          onPointerDown={(ev) => {
+                            if (ev.button !== 0) return;
+                            lienzo.current?.focus({ preventScroll: true });
+                            elegir({ tipo: "escalera", id: e.id });
+                            const p = aPlano(ev);
+                            agarrar(ev, { tipo: "escalera", id: e.id, corrida: { x: p.x - e.p.x, y: p.y - e.p.y } });
+                          }}
+                        />
+                      ))}
+                    </g>
+                  );
+                })}
+                {/* La que va a salir: desde el arranque marcado hacia el
+                    puntero; antes del primer clic, sólo el arranque. */}
+                {herramienta === "escalera" &&
+                  cursor &&
+                  enCurso[0] &&
+                  !mismoPunto(enCurso[0], cursor.punto) &&
+                  (() => {
+                    const c = calcular({
+                      ...moldeDeEscalera,
+                      id: "",
+                      nombre: moldeDeEscalera.nombre.trim() || proximaEscalera(escaleras),
+                      p: enCurso[0],
+                      giro: giroHacia(enCurso[0], cursor.punto),
+                    });
+                    return c ? (
+                      <g opacity={0.6} style={{ pointerEvents: "none" }}>
+                        <DibujoDeEscalera calculo={c} nombre={null} color={ACENTO} u={u} />
+                      </g>
+                    ) : null;
+                  })()}
               </g>
             )}
 
@@ -9958,6 +10121,66 @@ export default function EditorPlanta({
                     alCambiar={setReferencia}
                   />
                 </label>
+              </section>
+            )}
+
+            {herramienta === "escalera" && !escaleraElegida && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Escalera a colocar</h3>
+                <p style={nota}>
+                  Clic en el medio del primer escalón y otro hacia donde sube. Los escalones salen de la
+                  altura a salvar: alzadas iguales que no pasan la máxima.
+                </p>
+                <CamposDeEscalera
+                  valores={moldeDeEscalera}
+                  calculo={calcular({ ...moldeDeEscalera, id: "", p: { x: 0, y: 0 }, giro: 0 })}
+                  pisoAPiso={pisoAPiso}
+                  proximo={proximaEscalera(escaleras)}
+                  tareasDeHormigon={tareasDePieza(tiposDeMuro, "losas")}
+                  tareasDeNariz={tiposDeMuro.filter((t) => esPorMetro(t.unidad) || esPorUnidad(t.unidad))}
+                  alCambiar={(cambios) => setMoldeDeEscalera({ ...moldeDeEscalera, ...cambios })}
+                />
+              </section>
+            )}
+
+            {escaleraElegida && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Escalera seleccionada</h3>
+                <div style={dosCampos}>
+                  <button
+                    type="button"
+                    onClick={() => cambiarEscalera(escaleraElegida.id, { giro: (escaleraElegida.giro + 90) % 360 })}
+                    style={botonChico}
+                  >
+                    Girar 90°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      // Que suba para el otro lado desde el mismo borde: en L y
+                      // en U es también doblar para el otro lado.
+                      cambiarEscalera(escaleraElegida.id, {
+                        giro: (escaleraElegida.giro + 180) % 360,
+                        vuelta: escaleraElegida.vuelta === "derecha" ? "izquierda" : "derecha",
+                      })
+                    }
+                    style={botonChico}
+                  >
+                    Subir al revés
+                  </button>
+                </div>
+                <CamposDeEscalera
+                  valores={escaleraElegida}
+                  calculo={calculosDeEscaleras.get(escaleraElegida.id) ?? null}
+                  pisoAPiso={pisoAPiso}
+                  proximo={proximaEscalera(escaleras.filter((e) => e.id !== escaleraElegida.id))}
+                  tareasDeHormigon={tareasDePieza(tiposDeMuro, "losas")}
+                  tareasDeNariz={tiposDeMuro.filter((t) => esPorMetro(t.unidad) || esPorUnidad(t.unidad))}
+                  alCambiar={(cambios, alHistorial) => cambiarEscalera(escaleraElegida.id, cambios, alHistorial)}
+                />
+                <button type="button" onClick={borrarSeleccion} style={botonBorrar}>
+                  Borrar escalera
+                </button>
               </section>
             )}
 
@@ -14083,6 +14306,294 @@ function encuadrar(
   };
 }
 
+/** Un largo en centímetros, con un decimal: 17,1 cm. */
+const enCm = (m: number) => `${(Math.round(m * 1000) / 10).toLocaleString("es-AR")} cm`;
+
+/**
+ * Lo que se le pone a una escalera, la nueva o la elegida: la forma, los
+ * escalones —pedada y alzada máxima; la app saca cuántos y de cuánto—, el
+ * descanso, la nariz y sus tareas. Abajo, lo que resulta.
+ */
+function CamposDeEscalera({
+  valores,
+  calculo,
+  pisoAPiso,
+  proximo,
+  tareasDeHormigon,
+  tareasDeNariz,
+  alCambiar,
+}: {
+  valores: Omit<Escalera, "id" | "p" | "giro">;
+  calculo: CalculoDeEscalera | null;
+  pisoAPiso: number | null;
+  /** El nombre que le toca si se deja vacío. */
+  proximo: string;
+  tareasDeHormigon: TipoDeMuro[];
+  tareasDeNariz: TipoDeMuro[];
+  alCambiar: (cambios: Partial<Escalera>, alHistorial?: boolean) => void;
+}) {
+  const { forma } = valores;
+  const conDescanso = forma !== "recta" || valores.descanso > 0;
+  return (
+    <>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Nombre</span>
+          <input
+            type="text"
+            value={valores.nombre}
+            placeholder={proximo}
+            onChange={(e) => alCambiar({ nombre: e.target.value }, false)}
+            style={ui.input}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>Forma</span>
+          <select
+            value={forma}
+            onChange={(e) => alCambiar({ forma: e.target.value as Escalera["forma"] })}
+            style={ui.input}
+          >
+            {FORMAS_DE_ESCALERA.map((f) => (
+              <option key={f.valor} value={f.valor}>
+                {f.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {forma !== "recta" && (
+        <label style={campo}>
+          <span style={rotulo}>El segundo tramo dobla hacia</span>
+          <select
+            value={valores.vuelta}
+            onChange={(e) => alCambiar({ vuelta: e.target.value === "izquierda" ? "izquierda" : "derecha" })}
+            style={ui.input}
+          >
+            <option value="derecha">La derecha, subiendo</option>
+            <option value="izquierda">La izquierda, subiendo</option>
+          </select>
+        </label>
+      )}
+
+      <h4 style={subtitulo}>Escalones</h4>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Pedada (m)</span>
+          <CampoMetros valor={valores.pedada} alCambiar={(pedada) => alCambiar({ pedada })} />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>Alzada máxima (m)</span>
+          <CampoMetros valor={valores.alzadaMaxima} alCambiar={(alzadaMaxima) => alCambiar({ alzadaMaxima })} />
+        </label>
+      </div>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Altura a salvar (m)</span>
+          <CampoMetros
+            valor={valores.altura}
+            vacio={pisoAPiso !== null ? `${formatMetros(pisoAPiso)}, piso a piso` : "La de la planta"}
+            alCambiar={(altura) => alCambiar({ altura })}
+            alVaciar={() => alCambiar({ altura: null })}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>Ancho del tramo (m)</span>
+          <CampoMetros valor={valores.ancho} alCambiar={(ancho) => alCambiar({ ancho })} />
+        </label>
+      </div>
+      {calculo && (
+        <p style={nota}>
+          <strong>
+            {calculo.alzadas} alzadas de {enCm(calculo.alzada)}
+          </strong>{" "}
+          y pedada de {enCm(valores.pedada)}: 2 alzadas + 1 pedada = {enCm(calculo.paso)}.
+          {calculo.tramos.length > 1 &&
+            ` Tramos de ${calculo.tramos.map((t) => t.alzadas).join(" + ")} alzadas (${calculo.tramos
+              .map((t) => formatMetros(t.largo))
+              .join(" y ")} de largo).`}
+          {calculo.tramos.length === 1 && ` Un tramo de ${formatMetros(calculo.tramos[0].largo)} de largo.`}
+        </p>
+      )}
+
+      <h4 style={subtitulo}>Descanso</h4>
+      {forma === "L" ? (
+        <p style={nota}>En L el descanso es un cuadrado del ancho del tramo.</p>
+      ) : (
+        <div style={dosCampos}>
+          <label style={campo}>
+            <span style={rotulo}>{forma === "recta" ? "Largo (m), 0 sin descanso" : "Fondo (m)"}</span>
+            <CampoMetros valor={valores.descanso} desdeCero alCambiar={(descanso) => alCambiar({ descanso })} />
+          </label>
+          {forma === "U" && (
+            <label style={campo}>
+              <span style={rotulo}>Ojo entre tramos (m)</span>
+              <CampoMetros valor={valores.ojo} desdeCero alCambiar={(ojo) => alCambiar({ ojo })} />
+            </label>
+          )}
+        </div>
+      )}
+      {conDescanso && (
+        <label style={campo}>
+          <span style={rotulo}>Alzadas hasta el descanso</span>
+          <CampoMetros
+            valor={valores.primerTramo}
+            vacio={calculo && calculo.tramos.length > 1 ? `${calculo.tramos[0].alzadas}, la mitad` : "La mitad"}
+            alCambiar={(n) => alCambiar({ primerTramo: Math.max(1, Math.round(n)) })}
+            alVaciar={() => alCambiar({ primerTramo: null })}
+          />
+        </label>
+      )}
+
+      <h4 style={subtitulo}>Hormigón</h4>
+      <label style={campo}>
+        <span style={rotulo}>Garganta de la losa (m)</span>
+        <CampoMetros valor={valores.espesor} alCambiar={(espesor) => alCambiar({ espesor })} />
+      </label>
+      <label style={campo}>
+        <span style={rotulo}>Tarea del cómputo</span>
+        <SelectorDeTipoDeMuro
+          valor={valores.tarea}
+          tipos={tareasDeHormigon}
+          alCambiar={(tarea) => alCambiar({ tarea })}
+          primero={["Estructuras"]}
+          vacio="Sin tarea: no se pasa"
+        />
+      </label>
+
+      <h4 style={subtitulo}>Nariz</h4>
+      <label style={casilla}>
+        <input
+          type="checkbox"
+          checked={valores.nariz}
+          onChange={(e) => alCambiar({ nariz: e.target.checked })}
+          style={casillaAzul}
+        />
+        Ángulo L en el borde de cada escalón
+      </label>
+      {valores.nariz && (
+        <>
+          <label style={campo}>
+            <span style={rotulo}>Perfil</span>
+            <input
+              type="text"
+              value={valores.perfilNariz}
+              placeholder='L 1 1/4" × 1/8"'
+              onChange={(e) => alCambiar({ perfilNariz: e.target.value }, false)}
+              style={ui.input}
+            />
+          </label>
+          <label style={campo}>
+            <span style={rotulo}>Tarea del cómputo (ml o u)</span>
+            <SelectorDeTipoDeMuro
+              valor={valores.tareaNariz}
+              tipos={tareasDeNariz}
+              alCambiar={(tareaNariz) => alCambiar({ tareaNariz })}
+              primero={["Herrería", "Estructuras"]}
+              vacio="Sin tarea: no se pasa"
+            />
+          </label>
+        </>
+      )}
+
+      {calculo && (
+        <Medidas
+          valores={[
+            { valor: formatM3(calculo.hormigon), nombre: "de hormigón" },
+            { valor: formatM2(calculo.proyeccion), nombre: "en planta" },
+            valores.nariz
+              ? { valor: formatMetros(calculo.metrosDeNariz), nombre: `de nariz (${calculo.narices.length})` }
+              : { valor: String(calculo.alzadas), nombre: "alzadas" },
+          ]}
+        />
+      )}
+      {calculo?.avisos.map((a) => (
+        <p key={a} style={alerta}>
+          {a}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Una escalera en planta, como en un plano: el contorno de tramos y
+ * descansos, una línea por escalón, el ángulo de nariz en gris acero sobre el
+ * borde de cada escalón, y la línea de huella —un círculo donde se arranca y
+ * una flecha hacia donde se sube—.
+ */
+function DibujoDeEscalera({
+  calculo,
+  nombre,
+  color,
+  u,
+}: {
+  calculo: CalculoDeEscalera;
+  nombre: string | null;
+  color: string;
+  u: number;
+}) {
+  const huella = calculo.huella;
+  const fin = huella[huella.length - 1];
+  const antes = huella[huella.length - 2];
+  const flecha = (() => {
+    if (!fin || !antes) return null;
+    const largo = Math.hypot(fin.x - antes.x, fin.y - antes.y);
+    if (!(largo > 0)) return null;
+    const d = { x: (fin.x - antes.x) / largo, y: (fin.y - antes.y) / largo };
+    const t = 9 * u;
+    return `${fin.x},${fin.y} ${fin.x - d.x * t - d.y * t * 0.5},${fin.y - d.y * t + d.x * t * 0.5} ${fin.x - d.x * t + d.y * t * 0.5},${fin.y - d.y * t - d.x * t * 0.5}`;
+  })();
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      {calculo.contornos.map((c, i) => (
+        <polygon
+          key={`c${i}`}
+          points={c.puntos.map((p) => `${p.x},${p.y}`).join(" ")}
+          fill="#ffffff"
+          fillOpacity={0.85}
+          stroke={color}
+          strokeWidth={1.4 * u}
+        />
+      ))}
+      {calculo.piezas
+        .filter((p) => !p.descanso)
+        .map((p, i) => (
+          <polygon key={`p${i}`} points={p.huella.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={color} strokeWidth={0.8 * u} />
+        ))}
+      {calculo.narices.map((n, i) => (
+        <line key={`n${i}`} x1={n.a.x} y1={n.a.y} x2={n.b.x} y2={n.b.y} stroke={ACERO} strokeWidth={2.4 * u} strokeLinecap="butt" />
+      ))}
+      {huella.length > 1 && (
+        <polyline
+          points={huella.map((p) => `${p.x},${p.y}`).join(" ")}
+          fill="none"
+          stroke={color}
+          strokeWidth={1 * u}
+          strokeDasharray={`${5 * u} ${3 * u}`}
+        />
+      )}
+      {huella[0] && <circle cx={huella[0].x} cy={huella[0].y} r={3 * u} fill="#ffffff" stroke={color} strokeWidth={1.2 * u} />}
+      {flecha && <polygon points={flecha} fill={color} />}
+      {nombre && huella[0] && (
+        <text
+          x={huella[0].x}
+          y={huella[0].y - 8 * u}
+          textAnchor="middle"
+          fontSize={11 * u}
+          fontWeight={600}
+          fill={color}
+          stroke="#ffffff"
+          strokeWidth={3 * u}
+          paintOrder="stroke"
+        >
+          {nombre}
+        </text>
+      )}
+    </g>
+  );
+}
+
 /** Las hojas de una puerta o un portón de herrería: la hoja abierta y su barrido. */
 function HojasDeHerreria({ hojas, color, u }: { hojas: HojaEnPlanta[]; color: string; u: number }) {
   return (
@@ -14218,6 +14729,10 @@ function pistaDe(
       return puntos === 0
         ? "Baranda: clic en cada punto. Puerta o portón: clic sobre una baranda, del lado hacia donde abre."
         : "Clic donde termina: el siguiente arranca ahí. Doble clic o Esc para cortar.";
+    case "escalera":
+      return puntos === 0
+        ? "Clic en el medio del primer escalón, donde se arranca a subir."
+        : "Clic hacia donde sube. Con A escuadra va derecha. Esc para soltarla.";
   }
 }
 

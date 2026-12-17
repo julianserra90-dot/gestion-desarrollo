@@ -30,6 +30,7 @@ import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@
 import { medirEstructura } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import { medirHerreria } from "@/lib/planta-herreria";
+import { calcularEscalera } from "@/lib/planta-escaleras";
 import type { Composicion } from "@/lib/tipos-de-muro";
 import { cuantoDeBanquina, cuantoDelRevestimiento, medirCaras, type FilaDeCapa } from "@/lib/planta-trazo";
 
@@ -225,6 +226,7 @@ export function delPlano(
       else if (pieza.tarea === null) pendientes.piezasSinTarea += 1;
     }
     pendientes.piezasSinTarea += losas.filter((l) => l.tarea === null).length;
+    pendientes.piezasSinTarea += planta.dibujo.escaleras.filter((e) => e.tarea === null).length;
 
     for (const lugarDePlanta of ubicacionesDe(planta, pisos)) {
       const medida = medirCaras(
@@ -409,6 +411,32 @@ export function delPlano(
               });
             }
           }
+        }
+      }
+
+      // Las escaleras, una por una: "E1 · 1.º piso". Cada piso con su altura
+      // de piso a piso, que es de donde salen sus escalones. El hormigón en
+      // m³ —o la proyección en planta si la tarea va en m², que es como el
+      // contratista cobra la mano de obra—, y el ángulo de nariz en metros
+      // —o por unidad, uno por escalón—.
+      for (const e of planta.dibujo.escaleras) {
+        const calculo = calcularEscalera(e, mpp, lugarDePlanta.pisoAPiso, planta.altura);
+        if (!calculo) continue;
+        agregarPieza(e.tarea, e.nombre, (unidad) =>
+          esVolumen(unidad)
+            ? { forma: "directo", a: null, b: null, c: alCentimetroCubico(calculo.hormigon) }
+            : esSuperficie(unidad)
+              ? { forma: "directo", a: null, b: null, c: alCentimetro(calculo.proyeccion) }
+              : null,
+        );
+        if (e.nariz) {
+          agregarPieza(e.tareaNariz, `${e.nombre.trim() || "Escalera"} · nariz`, (unidad) =>
+            esLargo(unidad)
+              ? { forma: "directo", a: null, b: null, c: alCentimetro(calculo.metrosDeNariz) }
+              : esPorUnidad(unidad)
+                ? { forma: "directo", a: null, b: null, c: calculo.narices.length }
+                : null,
+          );
         }
       }
 

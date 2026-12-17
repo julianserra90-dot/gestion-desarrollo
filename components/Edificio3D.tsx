@@ -2530,6 +2530,8 @@ const CAPA_DE: Record<ClaseDeSolido, CapaDeVista> = {
   viga: "estructura",
   columna: "estructura",
   metal: "estructura",
+  escalera: "estructura",
+  nariz: "estructura",
   boca: "electricidad",
   ventaCubierta: "superficies",
   ventaSemicubierta: "superficies",
@@ -2605,6 +2607,10 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   viga: { color: "#9aa1ad", opacidad: 1 },
   columna: { color: "#8a919e", opacidad: 1 },
   metal: { color: "#3f4754", opacidad: 1 },
+  // La escalera, un poco más clara que la losa: se distingue el hormigón
+  // de los escalones. El ángulo de nariz, del gris del acero.
+  escalera: { color: "#c9cdd4", opacidad: 1 },
+  nariz: { color: "#3f4754", opacidad: 1 },
   // Amarillo de electricidad: se ven de lejos sobre el blanco de las paredes.
   boca: { color: "#e8401c", opacidad: 1 },
   // Los mismos colores que en el modo Venta de la planta, translúcidos: se

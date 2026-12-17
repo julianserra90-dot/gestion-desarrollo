@@ -80,6 +80,7 @@ import {
   vanosDeMuro,
 } from "@/lib/planta-trazo";
 import { CLASES_DE_HERRERIA, enTramo, intervaloDeModulo, medirHerreria } from "@/lib/planta-herreria";
+import { calcularEscalera, FORMAS_DE_ESCALERA } from "@/lib/planta-escaleras";
 
 /** Qué es cada sólido: decide de qué color va y con qué se prende o apaga. */
 export type ClaseDeSolido =
@@ -113,6 +114,10 @@ export type ClaseDeSolido =
   | "viga"
   | "columna"
   | "metal"
+  /** Una escalera de hormigón: sus escalones y sus descansos. */
+  | "escalera"
+  /** El ángulo L del borde de cada escalón. */
+  | "nariz"
   /** Una boca de electricidad: la tapa de su caja, o el centro en el techo. */
   | "boca"
   /** Las superficies de venta: una lámina sobre el piso, del color de su
@@ -273,6 +278,8 @@ const PIEL_DE_PINTURA = 0.004;
 const FINO = 0.02;
 /** El de la hoja de una puerta. */
 const HOJA = 0.04;
+/** El ala del ángulo de nariz de un escalón: 1 1/4", lo más común. */
+const ALA_DE_NARIZ = 0.032;
 /** Menos que esto no es un tramo de muro: un milímetro. */
 const MINIMO = 0.001;
 
@@ -1260,6 +1267,69 @@ export function modeloDePlanta(
     }
   }
 
+  // ---- Las escaleras -----------------------------------------------------
+  // Escalón por escalón, con el hormigón que se computa (`calcularEscalera`):
+  // cada uno de su cara de arriba hasta la losa rampa, así que el fondo se ve
+  // dentado. El ángulo de nariz, un perfil de acero apenas salido del borde.
+  const calculosDeEscaleras = new Map(
+    dibujo.escaleras.map((e) => [e.id, calcularEscalera(e, mpp, pisoAPiso, planta.altura)] as const)
+  );
+  for (const escalera of dibujo.escaleras) {
+    const c = calculosDeEscaleras.get(escalera.id);
+    if (!c) continue;
+    const objeto = `escalera:${escalera.id}`;
+    const tareasH = escalera.tarea ? [escalera.tarea] : undefined;
+    for (const pieza of c.piezas) sumar("escalera", objeto, objeto, pieza.huella, pieza.desde, pieza.hasta, tareasH);
+    for (const n of c.narices) {
+      // El ala de arriba y la de adelante del ángulo, como una barra de su
+      // ancho que sobresale 3 mm, para que no se pierda en la cara.
+      const hacia = ALA_DE_NARIZ / mpp;
+      const fuera = 0.003 / mpp;
+      const ax = n.adentro.x;
+      const ay = n.adentro.y;
+      sumar(
+        "nariz",
+        objeto,
+        `${objeto}:nariz`,
+        [
+          { x: n.a.x - ax * fuera, y: n.a.y - ay * fuera },
+          { x: n.b.x - ax * fuera, y: n.b.y - ay * fuera },
+          { x: n.b.x + ax * hacia, y: n.b.y + ay * hacia },
+          { x: n.a.x + ax * hacia, y: n.a.y + ay * hacia },
+        ],
+        n.nivel - ALA_DE_NARIZ,
+        n.nivel + 0.003,
+        escalera.nariz && escalera.tareaNariz ? [escalera.tareaNariz] : undefined
+      );
+    }
+    const deDonde = c.deDonde === "escalera" ? "la cargada" : c.deDonde === "piso" ? "de piso a piso" : "de la planta";
+    objetos[objeto] = {
+      titulo: "Escalera",
+      nombre: escalera.nombre,
+      renglones: [
+        ["Forma", FORMAS_DE_ESCALERA.find((f) => f.valor === escalera.forma)?.nombre ?? ""],
+        ["Altura", `${formatMetros(c.altura)} (${deDonde})`],
+        ["Escalones", `${c.alzadas} alzadas de ${cm(c.alzada)} · pedada ${cm(escalera.pedada)}`],
+        ["Tramos", c.tramos.map((t) => `${t.alzadas} alzadas`).join(" + ")],
+        ["Ancho", formatMetros(escalera.ancho)],
+        ["Garganta", cm(escalera.espesor)],
+        ["Proyección", formatM2(c.proyeccion)],
+        ["Hormigón", formatM3(c.hormigon), [{ texto: formatM3(c.hormigon), tarea: escalera.tarea }]],
+        ...((escalera.nariz
+          ? [
+              [
+                "Nariz",
+                `${escalera.perfilNariz || "Ángulo L"} · ${formatMetros(c.metrosDeNariz)}`,
+                [{ texto: `${escalera.perfilNariz || "Ángulo L"} · ${formatMetros(c.metrosDeNariz)}`, tarea: escalera.tareaNariz }],
+              ],
+            ]
+          : []) as Renglon[]),
+        ["Tarea", tarea(escalera.tarea), [{ texto: tarea(escalera.tarea), tarea: escalera.tarea }]],
+      ],
+      campos: [],
+    };
+  }
+
   // ---- Las bocas de electricidad -----------------------------------------
   // Para ver dónde quedan, no para detallarlas: la caja en muro es su tapa,
   // un rectángulo de 5 × 10 o 5 × 5 apenas salido de la cara, a su altura; el
@@ -1442,6 +1512,16 @@ export function modeloDePlanta(
         anotar(objeto, encofrado, p.comun, 0);
         anotar(objeto, encofradoVisto, p.visto, 0);
       }
+    }
+  }
+  // Cada escalera, con lo mismo que pasa al cómputo: la proyección y el
+  // hormigón para su tarea, y el ángulo por metro y por escalón.
+  for (const escalera of dibujo.escaleras) {
+    const c = calculosDeEscaleras.get(escalera.id);
+    if (!c) continue;
+    anotar(`escalera:${escalera.id}`, escalera.tarea, c.proyeccion, c.hormigon);
+    if (escalera.nariz) {
+      anotar(`escalera:${escalera.id}`, escalera.tareaNariz, 0, 0, c.metrosDeNariz, c.narices.length);
     }
   }
   // Cada abertura, una por tarea: su vano en m², su perímetro en metros.

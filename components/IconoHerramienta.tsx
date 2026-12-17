@@ -26,6 +26,7 @@ export type NombreHerramienta =
   | "viga"
   | "tabique"
   | "losa"
+  | "escalera"
   | "boca"
   | "centro"
   | "debiles"
@@ -262,6 +263,13 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M3 13l6-5h12l-6 5z" />
       <path d="M3 13v3h12v-3M15 16l6-5V8" />
+    </>
+  ),
+  // Una escalera de perfil: los escalones y la losa rampa por debajo.
+  escalera: (
+    <>
+      <path d="M3 20h4v-4h4v-4h4V8h4V4h2" />
+      <path d="M8 21.5L21 11" />
     </>
   ),
   // La tapa de un toma sobre la cara del muro: el muro, la caja y sus patas.

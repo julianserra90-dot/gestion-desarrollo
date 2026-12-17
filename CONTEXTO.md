@@ -2803,9 +2803,9 @@ traía mano de obra por m³, hay que sacarla de ahí para no pagarla dos veces.
   está estirado hasta la esquina, y en un núcleo de cuatro las esquinas iban
   dos veces (2,00 × 2,00 a ejes, 2,60 de alto: 20,80 m², no 22,36). El 3D le
   da al tabique esa misma superficie, para el avance.
-- **La escalera** (por hacer): donde está no hay losa, así que no suma m² de
-  losa. El contratista la cobra por **m² de proyección en planta**, tramos y
-  descansos.
+- **La escalera** (hecha el 17/12/2026, ver "Herramienta Escalera" al final):
+  donde está no hay losa, así que no suma m² de losa. El contratista la cobra
+  por **m² de proyección en planta**, tramos y descansos.
 - **El encofrado, común y visto, en m²** (el usuario: en las caras que quedan
   de hormigón visto "se contempla un fenólico para el encofrado que es negro
   que permite que quede mejor la superficie"; decidió que se computen los dos,
@@ -5923,3 +5923,53 @@ cuánto mover un muro.
   rubro en 15 px bajo Total, sobre una banda gris (`filaPie`).
 - Subtotal pasa de 104 a 128 px y Total de 124 a 150: con decenas de millones
   los montos se pisaban.
+
+## Herramienta Escalera en el modo Estructura (17/12/2026)
+
+Pedido del usuario: "la parte de la escalera para armarla me gustaría detallar
+altura de alzada y altura de pedada, descanso y ver si en los bordes de los
+escalones agregar ángulos L de nariz para que no se rompa". Elegido con el
+usuario: **recta, en L y en U**; **la app calcula los escalones** (se pone la
+pedada y la alzada máxima); al cómputo pasan **m³ de hormigón y ml de ángulo
+de nariz**.
+
+- Modelo: `lib/planta-escaleras.ts` → `Dibujo.escaleras` (en el JSON de la
+  planta, sin migración). Cada una: arranque `p` (el medio del borde del primer
+  escalón), `giro` (hacia dónde sube), forma, vuelta (para qué lado dobla el
+  segundo tramo), ancho, pedada, alzada máxima, altura (null = piso a piso del
+  piso de la obra), alzadas del primer tramo (null = la mitad), descanso, ojo
+  (U), garganta, nariz + perfil, y dos tareas: `tarea` (hormigón) y
+  `tareaNariz`.
+- `calcularEscalera`: alzadas = techo(altura / alzada máxima), todas iguales.
+  Cada tramo de `m` alzadas tiene `m − 1` pedadas (la última alzada llega al
+  descanso o al piso). En L el descanso es un cuadrado del ancho del tramo; en
+  U cubre los dos tramos y el ojo. Avisa si 2a + p sale de 60–65 cm, si la
+  pedada o el ancho no llegan al mínimo del Código (0,26 y 1,20) y si la
+  planta no es de ningún piso (toma su altura de piso a techo).
+- **El hormigón, escalón por escalón**: cada uno es un prisma de su pedada,
+  de su cara de arriba hasta media alzada más la garganta medida a plomo
+  (`e·√(1 + (a/p)²)`), cortado en el piso o en el fondo del descanso. Da la
+  cuenta de siempre (pedada × (a/2 + e/cos α) por escalón) y el 3D, que sólo
+  sabe de prismas, la muestra igual con el fondo dentado. Controlado:
+  17 alzadas en 3,00 m, U de 1,20 con descanso 1,20 y ojo 0,10 = 1,50 m³ y
+  8,04 m²; el volumen dibujado en el 3D da lo mismo (salvo el redondeo al
+  milímetro de las alturas).
+- **Nariz**: una por cada escalón y una en el borde del descanso
+  (alzadas − 1; no en la llegada al piso de arriba, que es de la losa).
+  Metros = narices × ancho. Tarea en ml o por unidad.
+- 2D (`EditorPlanta`): herramienta "escalera" en Estructura → Dibujar. Dos
+  clics: el arranque y hacia dónde sube (con imán y escuadra). Se dibuja con
+  contorno, una línea por escalón, la nariz en gris acero y la línea de huella
+  con su flecha. Seleccionar la elige y la arrastra; el panel tiene Girar 90°,
+  Subir al revés y Borrar. Va con la capa de vista "estructura". **No entra
+  todavía en Copiar/Espejar ni en el rectángulo de Varios** (`piezaDe` la
+  deja afuera).
+- 3D (`lib/planta-3d.ts`): clases de sólido "escalera" (hormigón, un poco más
+  claro que la losa) y "nariz" (acero), las dos en la capa Estructura. Ficha
+  con forma, altura, escalones, tramos, proyección, hormigón y nariz. Sus
+  tareas van con proyección y volumen (hormigón) y con metros y unidades
+  (nariz), para el avance.
+- Cómputo (`delPlano`): un renglón por escalera y piso con `agregarPieza`
+  ("E1"), en m³ o —si la tarea va en m²— la proyección; la nariz en otro
+  ("E1 · nariz"), en ml o u. Cada piso con su altura de piso a piso. Una
+  escalera sin tarea suma a "piezas sin tarea".
