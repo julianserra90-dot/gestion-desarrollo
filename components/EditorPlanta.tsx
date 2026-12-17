@@ -386,12 +386,24 @@ type Agarre =
   // Una boca de electricidad: la de muro se desliza sobre su muro y puede
   // pasar a la otra cara; el centro va adonde se lo lleve.
   | { tipo: "boca"; id: string }
+  // La herrería. Una baranda entera, agarrada de su línea: se corre lo que se
+  // movió el puntero desde `inicio`, con sus puertas y portones encima. Una
+  // punta de baranda, desde su círculo. Una puerta o un portón, que se
+  // desliza sobre su baranda como una abertura sobre su muro.
+  | { tipo: "barandaEntera"; id: string; inicio: Punto }
+  | { tipo: "puntaDeBaranda"; id: string; punta: "a" | "b" }
+  | { tipo: "moduloDeHerreria"; id: string }
   // Una punta de un tramo de capa: se corre a lo largo de su cara.
   | { tipo: "puntaDeCapa"; capaId: string; tramo: number; fin: "desde" | "hasta"; cara: Cara }
   // Una esquina de una abertura: la abertura se desliza igual, pero la que se
   // pega a lo que haya cerca es esa esquina y no su centro. `alLargo` dice de
   // qué jamba es: la del lado del primer punto del muro (-1) o la otra (1).
   | { tipo: "esquina"; id: string; alLargo: 1 | -1 };
+
+/** Las puntas de las otras barandas: una se arma contra la otra en las esquinas. */
+function puntasDeOtrasBarandas(herreria: Herreria, menos: string): Punto[] {
+  return herreria.tramos.filter((t) => t.id !== menos).flatMap((t) => [t.a, t.b]);
+}
 
 /**
  * La terminación que se tomó con Copiar, para ponérsela a otros. De una cara
@@ -1907,6 +1919,15 @@ export default function EditorPlanta({
     e.stopPropagation();
     lienzo.current?.focus({ preventScroll: true });
     elegir(cual);
+    // Pedido del usuario (16/12/2026): "al seleccionar las barandas no las
+    // puedo mover". Elegida, ya queda agarrada, como un muro o una boca.
+    if (herramienta !== "seleccionar") return;
+    agarrar(
+      e,
+      cual.tipo === "modulo"
+        ? { tipo: "moduloDeHerreria", id: cual.id }
+        : { tipo: "barandaEntera", id: cual.id, inicio: aPlano(e) }
+    );
   };
   /** La puerta o el portón, sobre la baranda más cercana y del lado del clic. */
   const colocarModulo = (p: Punto) => {
@@ -3907,6 +3928,102 @@ export default function EditorPlanta({
               : conPuntos(agarrado.de, agarrado.id, corrido.puntos)
         );
         setGuias(alineadoCon ? [{ desde: alineadoCon, hasta: corrido.a }] : []);
+        setSucio(true);
+        return;
+      }
+
+      if (agarrado.tipo === "barandaEntera") {
+        const base = alAgarrar.current?.dibujo ?? dibujo;
+        const antes = base.herreria.tramos.find((t) => t.id === agarrado.id);
+        if (!antes) return;
+        const p = aPlano(e);
+        // Se pega como una superficie entera: una punta contra una esquina —la
+        // de otra baranda, un muro—, o de costado contra las líneas guía.
+        const llevada = correr([antes.a, antes.b], { x: p.x - agarrado.inicio.x, y: p.y - agarrado.inicio.y });
+        const [a, b] = correr(
+          llevada,
+          corrimientoParaPegar(
+            llevada,
+            [...verticesMenos(), ...puntasDeOtrasBarandas(base.herreria, antes.id)],
+            lineasDeApoyo(),
+            IMAN * u
+          )
+        );
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            herreria: {
+              ...dibujo.herreria,
+              tramos: dibujo.herreria.tramos.map((t) => (t.id === antes.id ? { ...t, a, b } : t)),
+            },
+          },
+        });
+        setSucio(true);
+        return;
+      }
+
+      if (agarrado.tipo === "puntaDeBaranda") {
+        const base = alAgarrar.current?.dibujo ?? dibujo;
+        const antes = base.herreria.tramos.find((t) => t.id === agarrado.id);
+        if (!antes) return;
+        const fija = agarrado.punta === "a" ? antes.b : antes.a;
+        const ajuste = ajustar(aPlano(e), {
+          previo: null,
+          ortogonal: false,
+          tolerancia: IMAN * u,
+          // Su otra punta atrae: es contra la que se la deja a escuadra.
+          vertices: [...verticesMenos(), ...puntasDeOtrasBarandas(base.herreria, antes.id), fija],
+          muros: lineasDeApoyo(),
+          guias: conGuias,
+        });
+        const movida = { ...antes, [agarrado.punta]: ajuste.punto };
+        // Las puertas y portones quedan a la misma distancia de la punta que
+        // no se mueve: estirar la baranda no los corre.
+        const largoAntes = distancia(antes.a, antes.b);
+        const largoAhora = distancia(movida.a, movida.b);
+        const escalar = (t: number) => {
+          if (!(largoAntes > 0) || !(largoAhora > 0)) return t;
+          const r = largoAntes / largoAhora;
+          const nuevo = agarrado.punta === "b" ? t * r : 1 - (1 - t) * r;
+          return Math.min(1, Math.max(0, nuevo));
+        };
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            herreria: {
+              ...dibujo.herreria,
+              tramos: dibujo.herreria.tramos.map((t) => (t.id === antes.id ? movida : t)),
+              modulos: dibujo.herreria.modulos.map((m) => {
+                if (m.tramoId !== antes.id) return m;
+                const original = base.herreria.modulos.find((o) => o.id === m.id);
+                return original ? { ...m, t: escalar(original.t) } : m;
+              }),
+            },
+          },
+        });
+        setGuias(ajuste.guias);
+        setSucio(true);
+        return;
+      }
+
+      if (agarrado.tipo === "moduloDeHerreria") {
+        const modulo = dibujo.herreria.modulos.find((m) => m.id === agarrado.id);
+        const tramo = modulo && dibujo.herreria.tramos.find((t) => t.id === modulo.tramoId);
+        if (!modulo || !tramo) return;
+        const ancho = dibujo.herreria.tipos.find((t) => t.id === modulo.tipo)?.ancho ?? 0;
+        const t = posicionEnTramo(aPlano(e), tramo, ancho, mpp);
+        setTrazo({
+          escala,
+          dibujo: {
+            ...dibujo,
+            herreria: {
+              ...dibujo.herreria,
+              modulos: dibujo.herreria.modulos.map((m) => (m.id === modulo.id ? { ...m, t } : m)),
+            },
+          },
+        });
         setSucio(true);
         return;
       }
@@ -7819,6 +7936,30 @@ export default function EditorPlanta({
                         id: vigaElegida.id,
                         punta: i === 0 ? "a" : "b",
                         eje: ejeDesde(i === 0 ? vigaElegida.b : vigaElegida.a, p),
+                      })
+                    }
+                  />
+                ))}
+              </>
+            )}
+            {/* Las dos puntas de la baranda elegida: de ahí se la estira. */}
+            {herramienta === "seleccionar" && tramoElegido && (
+              <>
+                {[tramoElegido.a, tramoElegido.b].map((p, i) => (
+                  <circle
+                    key={i}
+                    cx={p.x}
+                    cy={p.y}
+                    r={6 * u}
+                    fill="#ffffff"
+                    stroke={ACENTO}
+                    strokeWidth={2 * u}
+                    style={{ cursor: "move" }}
+                    onPointerDown={(e) =>
+                      agarrar(e, {
+                        tipo: "puntaDeBaranda",
+                        id: tramoElegido.id,
+                        punta: i === 0 ? "a" : "b",
                       })
                     }
                   />
