@@ -11163,6 +11163,47 @@ export default function EditorPlanta({
                 </button>
               </section>
             )}
+
+            {/* Una sola cosa elegida también se copia y se espeja, como varias.
+                Lo que vive encima de otra —una abertura, una capa— no: se
+                llevaría lo suyo entero. */}
+            {seleccion &&
+              seleccion.tipo !== "varios" &&
+              (herramienta === "seleccionar" || herramienta === "mover") &&
+              (() => {
+                const pieza = piezaDe(seleccion);
+                if (!pieza || pieza.id !== seleccion.id) return null;
+                const piezas = [pieza];
+                const espejar = (copia: boolean) => (eje: "vertical" | "horizontal" | "linea" | "medio") =>
+                  eje === "linea" || eje === "medio"
+                    ? empezarEje(piezas, copia, eje === "medio")
+                    : espejarSobreEje(piezas, eje, copia);
+                return (
+                  <section key={`copiar-${seleccion.tipo}-${seleccion.id}`} style={bloqueDePanel}>
+                    <Seccion titulo="Copiar y espejar">
+                      <Fila icono="copiar" nombre="Copiar">
+                        <div style={botonesDeEspejo}>
+                          <button
+                            type="button"
+                            title="Copiar lo elegido"
+                            aria-label="Copiar lo elegido"
+                            onClick={() => empezarCopia(piezas)}
+                            style={botonDeEspejo}
+                          >
+                            <IconoHerramienta nombre="pegar" size={16} />
+                          </button>
+                        </div>
+                      </Fila>
+                      <Fila icono="invertir" nombre="Lo elegido">
+                        <BotonesDeEspejo alEspejar={espejar(false)} />
+                      </Fila>
+                      <Fila icono="duplicar" nombre="Una copia">
+                        <BotonesDeEspejo alEspejar={espejar(true)} />
+                      </Fila>
+                    </Seccion>
+                  </section>
+                );
+              })()}
           </div>
 
           <div style={solapa === "medidas" ? contenidoDeSolapa : oculto}>

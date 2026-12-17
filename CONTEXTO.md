@@ -5868,3 +5868,14 @@ cuánto mover un muro.
 - Probado en Andonaegui, sin guardar: un muro de 3,76 m se corrió escribiendo
   1,20 y desde su esquina, sin cambiar el largo ni el agarre; la columna C04
   se corrió escribiendo 0,10 y desde una esquina. Todo se deshizo.
+
+## Copiar y espejar con una sola cosa elegida (17/12/2026)
+
+- Con una sola cosa elegida, Propiedades suma al final el bloque "Copiar y
+  espejar": Copiar (la copia que sigue al puntero) y los cuatro espejos, para
+  lo elegido y para una copia, igual que con varios.
+- No aparece en lo que vive encima de otra cosa (abertura, capa, módulo de
+  herrería, boca en un muro): copiarlo se llevaría el muro o el tramo entero.
+- Probado en Andonaegui, sin guardar, con la banquina de la cocina: la copia
+  espejada salió al lado y Copiar dejó la copia siguiendo al puntero. Se
+  deshizo.
