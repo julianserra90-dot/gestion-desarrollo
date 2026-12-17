@@ -229,6 +229,7 @@ import {
   borrarPiezas,
   cajaDePuntos,
   centroDeLaCaja,
+  espejoEntre,
   espejoSobre,
   llevarPiezas,
   movidaCorrida,
@@ -377,7 +378,7 @@ type Varios = {
   copia?: { piezas: Pieza[]; giro: number; espejada: boolean };
   /** Con la herramienta Espejo: si queda el original (`copia`) y el primer
    *  punto de la línea, ya marcado. */
-  eje?: { copia: boolean; a: Punto | null };
+  eje?: { copia: boolean; a: Punto | null; medio?: boolean };
 };
 
 /** Lo que se copió con Ctrl+C. Fuera de React: no es nada que se dibuje. */
@@ -1646,12 +1647,17 @@ export default function EditorPlanta({
     );
   };
 
-  /** Espejar sobre una línea que se marca con dos clics. */
-  const empezarEje = (piezas: Pieza[], copia: boolean) => {
+  /** Espejar sobre una línea que se marca con dos clics, o (`medio`) sobre
+   *  el medio entre dos puntos: lo del primero cae justo sobre el segundo. */
+  const empezarEje = (piezas: Pieza[], copia: boolean, medio = false) => {
     if (piezas.length === 0) return;
     elegirHerramienta("espejo");
-    setSeleccion({ tipo: "varios", id: "", piezas, eje: { copia, a: null } });
+    setSeleccion({ tipo: "varios", id: "", piezas, eje: { copia, a: null, medio } });
   };
+
+  /** El espejo de la línea marcada, con su segundo punto en `b`. */
+  const espejoDelEje = (eje: NonNullable<Varios["eje"]> & { a: Punto }, b: Punto): Movida =>
+    eje.medio ? espejoEntre(eje.a, b) : espejoSobre(eje.a, b);
 
   /** Un punto de la línea del espejo: el primero se guarda; con el segundo,
    *  se espeja. */
@@ -1664,7 +1670,7 @@ export default function EditorPlanta({
     }
     if (mismoPunto(eje.a, p)) return;
     elegirHerramienta("seleccionar");
-    aplicarEspejo(piezas, espejoSobre(eje.a, p), eje.copia);
+    aplicarEspejo(piezas, espejoDelEje({ ...eje, a: eje.a }, p), eje.copia);
   };
 
   const elegirHerramienta = (h: Herramienta) => {
@@ -5695,7 +5701,7 @@ export default function EditorPlanta({
       movida = movidaDeLaCopia(varios.copia, cursor.punto);
       piezas = varios.copia.piezas;
     } else if (herramienta === "espejo" && varios.eje?.a && !mismoPunto(varios.eje.a, cursor.punto)) {
-      movida = espejoSobre(varios.eje.a, cursor.punto);
+      movida = espejoDelEje({ ...varios.eje, a: varios.eje.a }, cursor.punto);
       piezas = varios.piezas;
     }
     if (!movida) return null;
@@ -7341,6 +7347,29 @@ export default function EditorPlanta({
                 punteada
               />
             )}
+            {herramienta === "espejo" && varios?.eje?.a && cursor && varios.eje.medio && (() => {
+              // El eje que va a salir: la mediatriz de los dos puntos, larga
+              // para que se lea como una línea del plano.
+              const { a } = varios.eje;
+              const b = cursor.punto;
+              const largo = Math.hypot(b.x - a.x, b.y - a.y);
+              if (!(largo > 0)) return null;
+              const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+              const k = (Math.max(largo, 400 * u) * 1.5) / largo;
+              const n = { x: -(b.y - a.y) * k, y: (b.x - a.x) * k };
+              return (
+                <line
+                  x1={m.x - n.x}
+                  y1={m.y - n.y}
+                  x2={m.x + n.x}
+                  y2={m.y + n.y}
+                  stroke={ACENTO}
+                  strokeWidth={1.5 * u}
+                  strokeDasharray={`${8 * u} ${4 * u} ${2 * u} ${4 * u}`}
+                  style={{ pointerEvents: "none" }}
+                />
+              );
+            })()}
             {herramienta === "espejo" && varios?.eje?.a && cursor && (
               <line
                 x1={varios.eje.a.x}
@@ -7348,8 +7377,10 @@ export default function EditorPlanta({
                 x2={cursor.punto.x}
                 y2={cursor.punto.y}
                 stroke={ACENTO}
-                strokeWidth={1.5 * u}
-                strokeDasharray={`${8 * u} ${4 * u} ${2 * u} ${4 * u}`}
+                strokeWidth={(varios.eje.medio ? 1 : 1.5) * u}
+                strokeDasharray={
+                  varios.eje.medio ? `${3 * u} ${3 * u}` : `${8 * u} ${4 * u} ${2 * u} ${4 * u}`
+                }
                 style={{ pointerEvents: "none" }}
               />
             )}
@@ -9264,8 +9295,10 @@ export default function EditorPlanta({
               const pegando = herramienta === "pegar" ? varios.copia : undefined;
               const cambiarCopia = (cambios: Partial<NonNullable<Varios["copia"]>>) =>
                 pegando && setSeleccion({ ...varios, copia: { ...pegando, ...cambios } });
-              const espejar = (copia: boolean) => (eje: "vertical" | "horizontal" | "linea") =>
-                eje === "linea" ? empezarEje(varios.piezas, copia) : espejarSobreEje(varios.piezas, eje, copia);
+              const espejar = (copia: boolean) => (eje: "vertical" | "horizontal" | "linea" | "medio") =>
+                eje === "linea" || eje === "medio"
+                  ? empezarEje(varios.piezas, copia, eje === "medio")
+                  : espejarSobreEje(varios.piezas, eje, copia);
               return (
                 <section style={bloqueDePanel}>
                   <Encabezado
@@ -11686,7 +11719,7 @@ export default function EditorPlanta({
             herramienta === "capa"
               ? puntosDeCapa.length
               : herramienta === "espejo"
-                ? Number(!!varios?.eje?.a)
+                ? Number(!!varios?.eje?.a) + (varios?.eje?.medio ? 2 : 0)
                 : enCurso.length,
             reglaMarcada !== null,
             herramienta === "repetir" ? !!moldeDeSuperficie.copia : copiado !== null,
@@ -13357,12 +13390,13 @@ function SiluetaDePiezas({
 function BotonesDeEspejo({
   alEspejar,
 }: {
-  alEspejar: (eje: "vertical" | "horizontal" | "linea") => void;
+  alEspejar: (eje: "vertical" | "horizontal" | "linea" | "medio") => void;
 }) {
   const ejes = [
     { valor: "vertical" as const, nombre: "Sobre una vertical", icono: "espejoVertical" as const },
     { valor: "horizontal" as const, nombre: "Sobre una horizontal", icono: "espejoHorizontal" as const },
     { valor: "linea" as const, nombre: "Sobre una línea", icono: "espejo" as const },
+    { valor: "medio" as const, nombre: "Entre dos puntos", icono: "espejoMedio" as const },
   ];
   return (
     <div style={botonesDeEspejo}>
@@ -13852,6 +13886,9 @@ function pistaDe(
     case "pegar":
       return "Clic donde va la copia: se pega a las esquinas y a las guías. Esc para terminar.";
     case "espejo":
+      // Con 2 y 3, entre dos puntos: el eje es el medio entre los dos.
+      if (puntos === 2) return "Clic en el punto de lo elegido que se lleva.";
+      if (puntos === 3) return "Clic donde tiene que caer: el eje queda en el medio.";
       return puntos === 0 ? "Clic en un punto de la línea del espejo." : "Clic en el otro punto de la línea.";
     case "copiar":
       return copiado

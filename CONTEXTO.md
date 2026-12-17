@@ -5832,4 +5832,12 @@ lo visible** de cualquier modo.
   Ctrl+V con el imán y el espejo sobre una línea en diagonal. Se guardó una
   copia espejada, el 3D la mostró con el balcón, las barandas, las ventanas,
   las losas y las columnas del otro lado, y se deshizo y se volvió a guardar.
+- **Entre dos puntos** (pedido del usuario, 16/12/2026): un cuarto botón de
+  Espejar, para lo elegido o una copia. Dos clics que se pegan como al
+  dibujar: el punto de lo elegido que se lleva (1) y dónde tiene que caer (2).
+  El eje es la mediatriz de 1–2 —perpendicular, por el punto medio—, así el 1
+  queda justo sobre el 2: la esquina de una unidad sobre la de la otra, del
+  otro lado del palier. Mientras se marca se ven el eje y lo espejado
+  (`espejoEntre` en `lib/copiar-elementos.ts`). Probado en Andonaegui, sin
+  guardar: la copia de la unidad izquierda cayó sobre la del frente.
 - Pendiente: arrastrar varios a la vez (hoy se copian, se espejan o se borran).

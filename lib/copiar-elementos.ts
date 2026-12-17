@@ -107,6 +107,17 @@ export function espejoSobre(a: Punto, b: Punto): Movida {
   return { m, t: { x: a.x - llevado.x, y: a.y - llevado.y } };
 }
 
+/**
+ * El espejo que lleva `a` justo sobre `b`: sobre la mediatriz del segmento,
+ * la recta que pasa por su punto medio y es perpendicular a él. Pedido del
+ * usuario, 16/12/2026: marcar la esquina de una unidad y la de la otra, del
+ * otro lado del palier, y que el eje sea el medio entre las dos.
+ */
+export function espejoEntre(a: Punto, b: Punto): Movida {
+  const medio = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return espejoSobre(medio, { x: medio.x - (b.y - a.y), y: medio.y + (b.x - a.x) });
+}
+
 /** Cuánto gira la movida, en grados y en el sentido del reloj, una vez
  *  sacado el espejo de izquierda a derecha (que va primero). */
 function giroEnGrados(movida: Movida): number {

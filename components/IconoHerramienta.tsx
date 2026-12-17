@@ -39,6 +39,7 @@ export type NombreHerramienta =
   | "espejo"
   | "espejoVertical"
   | "espejoHorizontal"
+  | "espejoMedio"
   | "deshacer"
   | "encuadrar"
   | "pintura";
@@ -163,6 +164,15 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
       <path d="M12 2.5v19" strokeDasharray="2.6 2" />
       <path d="M9.5 6v12H3z" />
       <path d="M14.5 6v12H21z" />
+    </>
+  ),
+  // Dos puntos marcados y, en el medio, el eje punteado: uno cae en el otro.
+  espejoMedio: (
+    <>
+      <path d="M12 2.5v19" strokeDasharray="2.6 2" />
+      <path d="M4 12h16" />
+      <circle cx="4" cy="12" r="1.8" fill="currentColor" />
+      <circle cx="20" cy="12" r="1.8" fill="currentColor" />
     </>
   ),
   // Lo mismo de arriba abajo, sobre la horizontal.
