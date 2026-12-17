@@ -22,6 +22,7 @@ import {
   areaDe,
   centroDe,
   distancia,
+  perimetroDe,
 } from "@/lib/planta-dibujo";
 import {
   huellaDeColumna,
@@ -2170,6 +2171,10 @@ export type MedidaDeCaras = {
   /** Cada capa de piso y de cielorraso, sumando los ambientes. */
   pisos: FilaDeCapa[];
   cielorrasos: FilaDeCapa[];
+  /** Los metros de borde de cada capa de cielorraso: el contorno de los
+   *  ambientes que la llevan. Una subtarea en metros —la buña perimetral del
+   *  durlock— se mide por acá. */
+  bordesDeCielorraso: { capa: string; largo: number }[];
   /** m² de ambiente que todavía no tienen piso, o cielorraso. */
   sinPiso: number;
   sinCielorraso: number;
@@ -2594,6 +2599,7 @@ export function medirCaras(
 
   const pisos = new Acumulado();
   const cielorrasos = new Acumulado();
+  const bordesDeCielorraso = new Map<string, number>();
   let sinPiso = 0;
   let sinCielorraso = 0;
 
@@ -2670,11 +2676,16 @@ export function medirCaras(
     // El cielorraso mide su contorno, que es el del ambiente salvo que se le
     // haya dibujado uno propio: el durlock que muere contra un placard no
     // cubre el ambiente entero.
-    const bajoTecho = areaDe(contornoDeCielorraso(ambiente)) * mpp * mpp;
+    const contorno = contornoDeCielorraso(ambiente);
+    const bajoTecho = areaDe(contorno) * mpp * mpp;
+    const borde = perimetroDe(contorno) * mpp;
     const delCielorraso = Math.max(0, bajoTecho - (bajoCajones.get(ambiente.id) ?? 0));
     if (ambiente.cielorraso.length === 0) sinCielorraso += delCielorraso;
     for (const capa of sinRepetir(ambiente.piso)) pisos.sumar(capa, superficie);
-    for (const capa of sinRepetir(ambiente.cielorraso)) cielorrasos.sumar(capa, delCielorraso);
+    for (const capa of sinRepetir(ambiente.cielorraso)) {
+      cielorrasos.sumar(capa, delCielorraso);
+      bordesDeCielorraso.set(capa.tarea, (bordesDeCielorraso.get(capa.tarea) ?? 0) + borde);
+    }
   }
 
   // Donde hay hormigón no hay ladrillo: a cada muro se le saca la columna que
@@ -2708,6 +2719,7 @@ export function medirCaras(
     sinTerminacion,
     pisos: pisos.lista(),
     cielorrasos: cielorrasos.lista(),
+    bordesDeCielorraso: Array.from(bordesDeCielorraso, ([capa, largo]) => ({ capa, largo })),
     sinPiso,
     sinCielorraso,
     muros: Array.from(porTipo, ([capa, m]) => ({ capa, ...m })),

@@ -5891,3 +5891,15 @@ cuánto mover un muro.
   su nombre: "Pastinado de juntas" (gl) y "Buña Perimetral Z" (ml), subtarea
   del cielorraso de placa de yeso (m²): una subtarea sólo copia la medida de
   su madre si mide lo mismo.
+
+## La buña perimetral, subtarea del cielorraso, va por su borde (17/12/2026)
+
+- Pedido del usuario: una subtarea en metros de un cielorraso en m² se mide
+  por el **perímetro del cielorraso** (el contorno propio, o el del
+  ambiente), no se deja afuera.
+- `medirCaras` devuelve `bordesDeCielorraso` (metros de borde por capa de
+  cielorraso, sólo ambientes; los cajones no suman). `delPlano` le pone
+  `borde` al renglón del cielorraso, y la subtarea en ml sale de ahí.
+- En Andonaegui: Buña Perimetral Z para Durlock, 191,96 ml del plano (4
+  pisos); el cómputo tenía 52,64 ml. No se pasó nada: sólo se miró la vista
+  previa.

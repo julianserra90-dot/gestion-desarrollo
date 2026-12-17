@@ -191,7 +191,9 @@ export function delPlano(
 ): LoDelPlano {
   // `hijasHechas`: las subtareas de ese renglón ya se midieron en su propia
   // unidad (las de una pieza de estructura) y no se copian de la madre.
-  const renglones: (RenglonDelPlano & { orden: number; hijasHechas?: true })[] = [];
+  // `borde`: los metros de borde de un cielorraso, para una subtarea en
+  // metros.
+  const renglones: (RenglonDelPlano & { orden: number; hijasHechas?: true; borde?: number })[] = [];
   const noSeMiden = new Map<string, string | null>();
   const sinEscala: string[] = [];
   const pendientes: Pendientes = {
@@ -244,7 +246,7 @@ export function delPlano(
       // después, en el de la lista.
       const orden = lugar.get(nivel) ?? pisos.length + indice;
 
-      const agregar = (etiqueta: string, fila: FilaDeCapa) => {
+      const agregar = (etiqueta: string, fila: FilaDeCapa, borde?: number) => {
         const unidad = unidadDe(fila.capa);
         const medidas = medidasDe(fila, unidad);
         if (!medidas) {
@@ -263,6 +265,7 @@ export function delPlano(
           ...elemento,
           cantidad,
           orden,
+          ...(borde !== undefined ? { borde } : {}),
         });
       };
 
@@ -415,7 +418,8 @@ export function delPlano(
       }
       for (const c of medida.porCapa) agregar(ETIQUETAS.paredes, c);
       for (const c of medida.pisos) agregar(ETIQUETAS.pisos, c);
-      for (const c of medida.cielorrasos) agregar(ETIQUETAS.cielorrasos, c);
+      const bordes = new Map(medida.bordesDeCielorraso.map((b) => [b.capa, b.largo] as const));
+      for (const c of medida.cielorrasos) agregar(ETIQUETAS.cielorrasos, c, bordes.get(c.capa));
 
       // Las banquinas: cada capa en la unidad de su tarea, que es la que dice
       // qué medida le toca —el ladrillo en m³ su volumen, el revoque en m² lo
@@ -560,11 +564,17 @@ export function delPlano(
 
   // Cada subtarea, detrás de su madre y con sus mismos renglones: el
   // pastinado mide lo que mide el porcelanato. Sólo si se cotiza en algo que
-  // mide lo mismo; una en gl no se pasa, y se avisa.
+  // mide lo mismo; una en gl no se pasa, y se avisa. La excepción es una en
+  // metros de un cielorraso: la buña perimetral va por su borde.
   const conSubtareas = renglones.flatMap((r) => [
     r,
     ...(r.hijasHechas ? [] : subtareas.get(r.tareaId) ?? []).flatMap((hija) => {
       const mide = queMide(unidadDe(hija));
+      if (mide === "largo" && r.borde !== undefined) {
+        const elemento = { forma: "directo" as const, a: null, b: null, c: alCentimetro(r.borde), unidades: r.unidades };
+        const cantidad = cantidadDeElemento(elemento);
+        return cantidad > 0 ? [{ ...r, tareaId: hija, ...elemento, cantidad }] : [];
+      }
       if (mide === null || mide !== queMide(unidadDe(r.tareaId))) {
         noSeMiden.set(hija, unidadDe(hija));
         return [];
