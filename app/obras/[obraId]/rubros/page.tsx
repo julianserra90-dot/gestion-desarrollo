@@ -33,7 +33,7 @@ export default async function RubrosPage({
   ] = await Promise.all([
       supabase
         .from("rubros")
-        .select("id, nombre, orden, activo")
+        .select("id, nombre, orden, activo, lleva_avance")
         .eq("obra_id", obra.id)
         .order("nombre"),
       supabase.from("gastos").select("rubro_id").eq("obra_id", obra.id),
@@ -65,6 +65,7 @@ export default async function RubrosPage({
     id: r.id,
     nombre: r.nombre,
     activo: r.activo,
+    llevaAvance: r.lleva_avance,
     usos: usos.get(r.id) ?? 0,
     tareas: tareasPorRubro.get(r.nombre.toLowerCase()) ?? 0,
   }));

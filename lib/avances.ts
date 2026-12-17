@@ -41,7 +41,9 @@ export type CargaDeAvance = {
 
 /**
  * Los rubros que la obra usa, con su avance. Los desmarcados no aparecen: sus
- * cargas quedan guardadas por si se vuelven a marcar.
+ * cargas quedan guardadas por si se vuelven a marcar. Tampoco los que no
+ * llevan avance —impuestos, trámites, honorarios—: se pagan pero no se
+ * construyen, y con su costo como peso hundían el avance general.
  */
 export async function getAvancePorRubro(
   obraId: string
@@ -55,6 +57,7 @@ export async function getAvancePorRubro(
         .select("id, nombre, orden")
         .eq("obra_id", obraId)
         .eq("activo", true)
+        .eq("lleva_avance", true)
         .order("nombre"),
       supabase
         .from("avances")

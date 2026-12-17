@@ -2884,6 +2884,7 @@ export type Database = {
         Row: {
           activo: boolean
           id: string
+          lleva_avance: boolean
           nombre: string
           obra_id: string | null
           orden: number
@@ -2895,6 +2896,7 @@ export type Database = {
         Insert: {
           activo?: boolean
           id?: string
+          lleva_avance?: boolean
           nombre: string
           obra_id?: string | null
           orden?: number
@@ -2906,6 +2908,7 @@ export type Database = {
         Update: {
           activo?: boolean
           id?: string
+          lleva_avance?: boolean
           nombre?: string
           obra_id?: string | null
           orden?: number

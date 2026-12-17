@@ -5769,3 +5769,16 @@ Pedido del usuario: una herramienta Herrería con barandas (se define la altura)
 - 3D (`lib/planta-3d.ts`): postes cada ~1,20 m, pasamanos y zócalo; hojas cerradas. Clase de sólido "herreria", una ficha por tipo (`herreria:<tipoId>`).
 - Cómputo (`delPlano`): un renglón por tipo con tarea; gl o u = cuántas (barandas por corrida), ml = metros, m² = paño. `esGlobal` cuenta "gl".
 - Pendiente: solapa Documentación (PDF de detalle por tipo, visible en 2D y 3D). El 3D no se probó en pantalla porque requería guardar una planta real.
+
+## Rubros sin avance: trámites, impuestos y honorarios (16/12/2026)
+`rubros.lleva_avance` (migración `20261216200000_rubros_sin_avance`, aplicada).
+En false: Gastos Administrativos, Impuestos, Asesor Estructural, Trámites y
+Gestiones Municipales, Estudio de Suelos y Terreno. Esos rubros no aparecen en
+Avances ni pesan en el avance general (`getAvancePorRubro` filtra, y la vista
+`obra_resumen` también: las dos fórmulas tienen que decir lo mismo). En la
+ficha del proveedor no cuentan para lo "adelantado". Se cambia con el tilde
+**Avance** de Rubros y Tareas, y el cambio va a todas las filas con ese nombre
+(plantilla y todas las obras, sin mayúsculas ni acentos): un trámite es trámite
+en cualquier obra. La plantilla lo pasa a las obras nuevas
+(`sembrar_rubros_de_obra`). En pantallas angostas la lista de rubros va de a
+uno por renglón (`.grilla-de-rubros` en `app/celular.css`).

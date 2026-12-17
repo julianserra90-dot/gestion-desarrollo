@@ -8,6 +8,8 @@ export type RubroDeObra = {
   id: string;
   nombre: string;
   activo: boolean;
+  /** Si se sigue en Avances. Los trámites e impuestos no. */
+  llevaAvance: boolean;
   /** Cuántos gastos, avances o fotos lo usan. */
   usos: number;
   /** Cuántas tareas tiene en el catálogo. */
@@ -33,6 +35,9 @@ export default function RubrosSelector({
   // El estado vive acá para poder marcar de a varios y guardar una sola vez.
   const [marcados, setMarcados] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(rubros.map((r) => [r.id, r.activo]))
+  );
+  const [conAvance, setConAvance] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(rubros.map((r) => [r.id, r.llevaAvance]))
   );
   const [buscar, setBuscar] = useState("");
 
@@ -126,7 +131,7 @@ export default function RubrosSelector({
           {visibles.length === 0 ? (
             <p style={ui.vacio}>Ningún rubro coincide con “{buscar}”.</p>
           ) : (
-            <div style={grilla}>
+            <div className="grilla-de-rubros" style={grilla}>
               {visibles.map((rubro) => (
                 <div
                   key={rubro.id}
@@ -157,6 +162,21 @@ export default function RubrosSelector({
                     required
                     style={ui.input}
                   />
+
+                  <label style={celdaAvance}>
+                    <input
+                      type="checkbox"
+                      name={`avance_${rubro.id}`}
+                      checked={conAvance[rubro.id] ?? true}
+                      onChange={(e) =>
+                        setConAvance((antes) => ({
+                          ...antes,
+                          [rubro.id]: e.target.checked,
+                        }))
+                      }
+                    />
+                    Avance
+                  </label>
 
                   {/* Las tareas del rubro se configuran en su página: el
                       catálogo de tareas, común a todas las obras. */}
@@ -223,7 +243,9 @@ const grilla = {
 
 const fila = {
   display: "grid",
-  gridTemplateColumns: "auto 1fr auto auto",
+  // Todo lo que sigue al nombre tiene ancho fijo: así cada columna arranca en
+  // la misma vertical en todas las filas, diga "1 tarea" o "12 tareas".
+  gridTemplateColumns: "auto minmax(0, 1fr) auto 76px 96px",
   alignItems: "center",
   gap: "12px",
   padding: "8px 10px",
@@ -241,6 +263,16 @@ const celdaCheck = {
   display: "flex",
   alignItems: "center",
   cursor: "pointer",
+};
+
+const celdaAvance = {
+  display: "flex",
+  alignItems: "center",
+  gap: "6px",
+  fontSize: "13px",
+  color: "#4A525D",
+  cursor: "pointer",
+  whiteSpace: "nowrap" as const,
 };
 
 const celdaUso = {

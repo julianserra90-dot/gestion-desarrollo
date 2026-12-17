@@ -143,7 +143,11 @@ export async function getFichaDeProveedor(
 
   const totalCotizado = rubros.reduce((s, r) => s + r.cotizado, 0);
   const totalPagado = rubros.reduce((s, r) => s + r.pagado, 0);
-  const cotizados = rubros.filter((r) => r.cotizado > 0);
+  // Lo que le corresponde cobrar se mide sólo en los rubros que llevan
+  // avance. Un honorario o un trámite (Asesor Estructural) no avanza: si
+  // entrara, todo lo que se le pagó saldría como adelantado.
+  const cotizados = rubros.filter((r) => r.cotizado > 0 && r.avance !== null);
+  const cotizadoConAvance = cotizados.reduce((s, r) => s + r.cotizado, 0);
   const segunAvance = cotizados.reduce((s, r) => s + r.segunAvance, 0);
   const pagadoEnCotizados = cotizados.reduce((s, r) => s + r.pagado, 0);
 
@@ -187,7 +191,7 @@ export async function getFichaDeProveedor(
       cotizado: totalCotizado,
       pagado: totalPagado,
       falta: totalCotizado - totalPagado,
-      avance: totalCotizado > 0 ? (segunAvance / totalCotizado) * 100 : null,
+      avance: cotizadoConAvance > 0 ? (segunAvance / cotizadoConAvance) * 100 : null,
       segunAvance,
       adelantado: Math.max(0, pagadoEnCotizados - segunAvance),
     },

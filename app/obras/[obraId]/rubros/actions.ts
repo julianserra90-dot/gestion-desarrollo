@@ -66,7 +66,7 @@ export async function guardarRubros(formData: FormData) {
   const { data: actuales, error: errorLectura } = await supabase
     .from("rubros")
     .select(
-      "id, orden, obra_id, usa_materiales, usa_mano_obra, usa_mano_obra_y_materiales, usa_administrativo"
+      "id, nombre, orden, obra_id, lleva_avance, usa_materiales, usa_mano_obra, usa_mano_obra_y_materiales, usa_administrativo"
     )
     .eq("obra_id", obraId);
 
@@ -75,6 +75,9 @@ export async function guardarRubros(formData: FormData) {
   }
 
   const filas = [];
+  // Los rubros a los que se les cambió si llevan avance, por su nombre de
+  // antes: es el que tienen en las otras obras.
+  const cambiosDeAvance = new Map<string, boolean>();
 
   for (const rubro of actuales ?? []) {
     // Con el buscador puesto sólo viajan las filas visibles; las demás quedan
@@ -93,6 +96,7 @@ export async function guardarRubros(formData: FormData) {
       orden: rubro.orden,
       nombre,
       activo: formData.get(`activo_${rubro.id}`) === "on",
+      lleva_avance: formData.get(`avance_${rubro.id}`) === "on",
       usa_materiales: rubro.usa_materiales,
       usa_mano_obra: rubro.usa_mano_obra,
       usa_mano_obra_y_materiales: rubro.usa_mano_obra_y_materiales,
@@ -102,6 +106,11 @@ export async function guardarRubros(formData: FormData) {
       // ver que es un update.
       usa_administrativo: rubro.usa_administrativo,
     });
+
+    const llevaAvance = formData.get(`avance_${rubro.id}`) === "on";
+    if (llevaAvance !== rubro.lleva_avance) {
+      cambiosDeAvance.set(comparable(rubro.nombre), llevaAvance);
+    }
   }
 
   if (filas.length > 0) {
@@ -109,6 +118,34 @@ export async function guardarRubros(formData: FormData) {
 
     if (error) {
       volver(slug, mensaje(error, ""));
+    }
+  }
+
+  // Un trámite es trámite en cualquier obra: el cambio va a todas las filas
+  // con ese nombre, la plantilla incluida, así una obra nueva ya lo trae.
+  if (cambiosDeAvance.size > 0) {
+    const { data: todos, error: errorTodos } = await supabase
+      .from("rubros")
+      .select("id, nombre");
+
+    if (errorTodos) volver(slug, errorTodos.message);
+
+    for (const valor of [true, false]) {
+      const ids = (todos ?? [])
+        .filter((r) => cambiosDeAvance.get(comparable(r.nombre)) === valor)
+        .map((r) => r.id);
+      if (ids.length === 0) continue;
+
+      const { data, error } = await supabase
+        .from("rubros")
+        .update({ lleva_avance: valor })
+        .in("id", ids)
+        .select("id");
+
+      if (error) volver(slug, error.message);
+      if (noTocoNada(data)) {
+        volver(slug, sinPermisoPara("cambiar qué rubros llevan avance"));
+      }
     }
   }
 
@@ -151,6 +188,15 @@ function mensaje(error: { code?: string; message: string }, nombre: string) {
   return nombre
     ? `Esta obra ya tiene un rubro llamado "${nombre}".`
     : "Quedaron dos rubros con el mismo nombre en esta obra.";
+}
+
+/** El nombre sin mayúsculas ni acentos: "Trámites" y "Tramites" son el mismo rubro. */
+function comparable(nombre: string) {
+  return nombre
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 function volver(slug: string, texto: string): never {

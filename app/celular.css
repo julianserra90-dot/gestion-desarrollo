@@ -36,6 +36,12 @@
   /* Las tablas de columnas fijas (Resumen de materiales, Entregas) siguen
      siendo tablas y llenan el ancho; si no entran, se corre de costado el
      marco que las envuelve. */
+  /* Los rubros de la obra van de a uno por renglón: cada fila lleva nombre,
+     tilde de avance, tareas y botón, y a dos columnas el nombre no entra. */
+  .marco-de-pantalla:not(.marco-completo) .grilla-de-rubros {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
   .marco-de-pantalla:not(.marco-completo) table.tabla-fija {
     display: table;
     max-width: none;
