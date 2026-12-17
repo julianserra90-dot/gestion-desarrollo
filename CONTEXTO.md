@@ -5879,3 +5879,15 @@ cuánto mover un muro.
 - Probado en Andonaegui, sin guardar, con la banquina de la cocina: la copia
   espejada salió al lado y Copiar dejó la copia siguiendo al puntero. Se
   deshizo.
+
+## El pase al cómputo perdía las subtareas y las capas de los tipos de muro (17/12/2026)
+
+- `getPase` buscaba nombre y unidad sólo de las tareas que el dibujo nombra;
+  las subtareas y las capas de los tipos de muro se sumaban después, sin
+  unidad. Salían "Una tarea que ya no está en el catálogo" y no se pasaban.
+  Ahora usa el catálogo entero (`getTareasDelCatalogo`, que ya se leía).
+- En Andonaegui apareció para pasar "Premezcla impermeable, grueso y fino
+  exterior (manual)", 44,76 m², de un tipo de muro. Siguen sin pasarse, con
+  su nombre: "Pastinado de juntas" (gl) y "Buña Perimetral Z" (ml), subtarea
+  del cielorraso de placa de yeso (m²): una subtarea sólo copia la medida de
+  su madre si mide lo mismo.

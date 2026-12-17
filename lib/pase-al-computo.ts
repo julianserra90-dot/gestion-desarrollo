@@ -57,8 +57,6 @@ export type Pase = {
 /** La etiqueta de los renglones de bocas (`delPlano`). */
 const BOCAS = "Bocas";
 
-const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Arma el pase de una obra. Devuelve el error en vez de un pase vacío: "el
  * plano no mide nada" y "no se pudo leer el cómputo" no pueden verse igual.
@@ -110,56 +108,11 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
   if (alLeerComputo) return { error: alLeerComputo.message };
   if (alLeerItems) return { error: alLeerItems.message };
 
-  // Las tareas que el dibujo nombra: el tipo de cada muro, cada capa, la
-  // tarea de cada pieza de la estructura y las del encofrado.
-  const usadas = new Set<string>();
-  for (const planta of plantas) {
-    const d = planta.dibujo;
-    for (const m of d.muros) if (m.tarea) usadas.add(m.tarea);
-    for (const a of d.ambientes) {
-      for (const c of [...a.capas, ...a.piso, ...a.cielorraso]) usadas.add(c.tarea);
-      if (a.buna?.tarea) usadas.add(a.buna.tarea);
-    }
-    for (const capas of Object.values(d.caras)) for (const c of capas) usadas.add(c.tarea);
-    for (const c of d.capas) if (c.tarea) usadas.add(c.tarea);
-    for (const cajon of d.cajones) {
-      for (const c of cajon.capas) usadas.add(c.tarea);
-      for (const p of cajon.pinturas) usadas.add(p.tarea);
-    }
-    for (const banquina of d.banquinas) {
-      for (const c of banquina.capas) usadas.add(c.tarea);
-      if (banquina.revestimiento?.tarea) usadas.add(banquina.revestimiento.tarea);
-    }
-    for (const m of d.muros) {
-      if (m.zocalo.exterior) usadas.add(m.zocalo.exterior);
-      if (m.zocalo.interior) usadas.add(m.zocalo.interior);
-    }
-    const { columnas, vigas, losas, encofrado, encofradoVisto } = d.estructura;
-    for (const p of [...columnas, ...vigas, ...losas]) if (p.tarea) usadas.add(p.tarea);
-    // El encofrado de la planta, común y visto: sin su unidad no se mide.
-    if (encofrado) usadas.add(encofrado);
-    if (encofradoVisto) usadas.add(encofradoVisto);
-    for (const a of d.aberturas) for (const t of a.tareas) usadas.add(t);
-    for (const b of d.electricidad.bocas) if (b.tarea) usadas.add(b.tarea);
-    for (const t of d.herreria.tipos) if (t.tarea) usadas.add(t.tarea);
-  }
-  // Las que el cómputo tiene con renglones del plano también hacen falta por
-  // su nombre, aunque el dibujo ya no las use.
-  for (const i of items ?? []) {
-    if (i.tarea_id && i.computo_item_medicion.some((m) => m.origen === "plano")) {
-      usadas.add(i.tarea_id);
-    }
-  }
-
-  // Un id que no es un uuid no está en el catálogo, y preguntarle a la base
-  // por él hace fallar la consulta entera.
-  const ids = [...usadas].filter((id) => ES_UUID.test(id));
-  const { data: tareas, error: alLeerTareas } = ids.length
-    ? await supabase.from("tareas").select("id, nombre, rubro, unidad").in("id", ids)
-    : { data: [], error: null };
-  if (alLeerTareas) return { error: alLeerTareas.message };
-
-  const deCatalogo = new Map((tareas ?? []).map((t) => [t.id, t] as const));
+  // Los nombres y unidades salen del catálogo entero, no sólo de lo que el
+  // dibujo nombra: las subtareas y las capas de los tipos de muro también
+  // se pasan, y sin su unidad no se medían y salían "ya no está en el
+  // catálogo".
+  const deCatalogo = new Map(catalogo.map((t) => [t.id, t] as const));
   const enComputo = new Map<string, NonNullable<typeof items>[number]>();
   for (const i of items ?? []) {
     if (i.tarea_id && !enComputo.has(i.tarea_id)) enComputo.set(i.tarea_id, i);
@@ -170,12 +123,6 @@ export async function getPase(obraId: string): Promise<{ pase: Pase } | { error:
   const unidadDe = (tareaId: string) =>
     enComputo.get(tareaId)?.unidad ?? deCatalogo.get(tareaId)?.unidad ?? null;
 
-  // Las capas de los tipos de muro también son tareas que se pasan.
-  for (const t of tiposDeMuro) {
-    for (const c of [...t.exterior, ...t.interior]) if (c.tarea) usadas.add(c.tarea);
-  }
-  // Y las subtareas de todo lo que el dibujo lleva.
-  for (const id of Array.from(usadas)) for (const hija of subtareas.get(id) ?? []) usadas.add(hija);
   const mapaDeTipos = new Map(tiposDeMuro.map((t) => [t.id, t]));
   const plano = delPlano(
     // Los muros con lo de su tipo al día, aunque la planta no se haya vuelto
