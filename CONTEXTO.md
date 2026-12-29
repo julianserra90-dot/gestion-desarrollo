@@ -6066,6 +6066,16 @@ Elegido con el usuario:
 - Cómputo (`delPlano`): un renglón por base y piso ("B1") en m³, y la
   limpieza aparte ("B1 · limpieza") en m³ o m². Una base sin tarea suma a
   "piezas sin tarea".
+- **Tronco en cuña** (pedido del usuario, 29/12/2026: "el tronco puede
+  tener una medida inferior y otra superior"): `troncoAnchoArriba` y
+  `troncoProfundidadArriba` (null = igual que abajo; nunca más ancho que
+  abajo). Se angosta hacia el eje, salvo del lado al ras de la medianera, que
+  sigue a plomo (`troncoDeArriba`). El hormigón del tronco también es un
+  prismatoide; en el 3D las caras van con la tapa inclinada, como las de la
+  pirámide. La viga y la columna se buscan sobre el tronco de arriba
+  (`huellaDeTronco`). El rótulo suma "B1/B2 sup.".
+- **Esquema en el panel** (`EsquemaDeBase`): planta y corte dibujados con
+  las medidas cargadas, con las letras de los campos.
 - Pendiente: que una columna dibujada sobre una base arranque sola en la
   punta del tronco (hoy hay que darle su "Desde NPT"); si se superponen, su
   hormigón se cuenta dos veces.

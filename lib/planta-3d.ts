@@ -1319,7 +1319,14 @@ export function modeloDePlanta(
         ["Tipo", TIPOS_DE_BASE.find((t) => t.valor === tipo)?.nombre ?? ""],
         ["A1 × A2", `${cm(c.a1)} × ${cm(c.a2)}`],
         ["D / T", `${cm(base.altura)} / ${cm(Math.min(base.talon, base.altura))}`],
-        ["Tronco", `${cm(base.troncoAncho)} × ${cm(base.troncoProfundidad)} · ${cm(c.alturaDeTronco)} de alto`],
+        [
+          "Tronco",
+          `${cm(base.troncoAncho)} × ${cm(base.troncoProfundidad)}` +
+            (c.aristasDelTronco.length > 0
+              ? `, arriba ${cm(c.troncoAnchoArriba)} × ${cm(c.troncoProfundidadArriba)}`
+              : "") +
+            ` · ${cm(c.alturaDeTronco)} de alto`,
+        ],
         ...((columna ? [["Columna", `${cm(columna.ancho)} × ${cm(columna.profundidad)}`]] : []) as Renglon[]),
         ["Nivel", `${formatNivel(0)} a ${formatNivel(c.troncoHasta)}`],
         ["Hormigón", formatM3(c.hormigon), [{ texto: formatM3(c.hormigon), tarea: base.tarea }]],

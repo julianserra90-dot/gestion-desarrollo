@@ -26,7 +26,7 @@ import {
   areaDe,
   distancia,
 } from "@/lib/planta-dibujo";
-import type { Base } from "@/lib/planta-bases";
+import { troncoDeArriba, type Base } from "@/lib/planta-bases";
 
 // ---- Las huellas ----------------------------------------------------------
 
@@ -881,19 +881,19 @@ export function troncosHasta(
   return resultado;
 }
 
-/** El rectángulo del tronco de una base en el plano, en píxeles. */
+/** El rectángulo de arriba del tronco de una base en el plano, en píxeles:
+ *  donde apoya la viga y arranca la columna (en cuña, el más chico). */
 export function huellaDeTronco(base: Base, mpp: number): Punto[] {
-  const b1 = base.troncoAncho / 2 / mpp;
-  const b2 = base.troncoProfundidad / 2 / mpp;
+  const t = troncoDeArriba(base);
   const angulo = (base.giro * Math.PI) / 180;
   const cos = Math.cos(angulo);
   const sen = Math.sin(angulo);
   return [
-    [-b1, -b2],
-    [b1, -b2],
-    [b1, b2],
-    [-b1, b2],
-  ].map(([u, v]) => ({ x: base.p.x + u * cos - v * sen, y: base.p.y + u * sen + v * cos }));
+    [t.u0, t.v0],
+    [t.u1, t.v0],
+    [t.u1, t.v1],
+    [t.u0, t.v1],
+  ].map(([u, v]) => ({ x: base.p.x + (u * cos - v * sen) / mpp, y: base.p.y + (u * sen + v * cos) / mpp }));
 }
 
 /**

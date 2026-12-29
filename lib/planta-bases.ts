@@ -14,7 +14,9 @@
  *   tronco     B1 × B2, de la punta de la pirámide **hasta el fondo de la viga
  *              de fundación** que pasa por encima (elegido con el usuario). Su
  *              altura no se carga: sale de la viga (`troncosHasta`, en
- *              `planta-estructura.ts`).
+ *              `planta-estructura.ts`). Puede ir **en cuña** (pedido del
+ *              usuario, 29/12/2026: "el tronco puede tener una medida
+ *              inferior y otra superior"): arriba, más angosto.
  *
  * **El corrimiento se carga como en el plano**: del eje de la columna a cada
  * borde, dos cotas por dirección. A1 es izquierda + derecha y A2 arriba +
@@ -77,6 +79,12 @@ export type Base = {
   /** El tronco, centrado en el eje: B1 en el sentido de A1, B2 en el de A2. */
   troncoAncho: number;
   troncoProfundidad: number;
+  /** El tronco arriba, donde apoya la viga, si es en cuña: null, igual que
+   *  abajo. Nunca más ancho que abajo (se angosta hacia la columna). Del lado
+   *  al ras de la medianera la cara sigue a plomo; de los otros, se angosta
+   *  hacia el eje. */
+  troncoAnchoArriba: number | null;
+  troncoProfundidadArriba: number | null;
   /** D: del fondo a la punta de la pirámide, en metros. */
   altura: number;
   /** T: el talón, la parte recta de abajo. */
@@ -102,6 +110,8 @@ export const BASE_INICIAL = {
   abajo: 0.6,
   troncoAncho: 0.25,
   troncoProfundidad: 0.25,
+  troncoAnchoArriba: null as number | null,
+  troncoProfundidadArriba: null as number | null,
   altura: 0.6,
   talon: 0.3,
   limpieza: 0.05,
@@ -254,6 +264,33 @@ export function conLados(
   return alRas(estirada, ladosAlRas(base), base.troncoAncho / 2, base.troncoProfundidad / 2);
 }
 
+/**
+ * El tronco arriba, en metros alrededor del eje y sin girar: de `u0` a `u1`
+ * en el sentido de A1 y de `v0` a `v1` en el de A2. Sin cuña es el mismo de
+ * abajo. En cuña se angosta hacia el eje, salvo del lado al ras de la
+ * medianera, que sigue a plomo: ahí la cara del tronco es la medianera.
+ */
+export function troncoDeArriba(
+  base: Pick<Base, LadoDeBase | "troncoAncho" | "troncoProfundidad" | "troncoAnchoArriba" | "troncoProfundidadArriba">
+) {
+  const b1 = base.troncoAncho / 2;
+  const b2 = base.troncoProfundidad / 2;
+  const ancho = Math.min(base.troncoAnchoArriba ?? base.troncoAncho, base.troncoAncho);
+  const profundidad = Math.min(base.troncoProfundidadArriba ?? base.troncoProfundidad, base.troncoProfundidad);
+  const ras = ladosAlRas(base);
+  const [u0, u1] = ras.includes("izquierda")
+    ? [-b1, -b1 + ancho]
+    : ras.includes("derecha")
+      ? [b1 - ancho, b1]
+      : [-ancho / 2, ancho / 2];
+  const [v0, v1] = ras.includes("arriba")
+    ? [-b2, -b2 + profundidad]
+    : ras.includes("abajo")
+      ? [b2 - profundidad, b2]
+      : [-profundidad / 2, profundidad / 2];
+  return { u0, u1, v0, v1, ancho, profundidad, enCuna: ancho < base.troncoAncho - RAS || profundidad < base.troncoProfundidad - RAS };
+}
+
 // ---- Las cuentas ------------------------------------------------------------
 
 /** Un pedazo de la base como prisma, para el 3D: su huella en el plano, en
@@ -274,8 +311,16 @@ export type CalculoDeBase = {
   /** Las esquinas de la base en el plano: superior izquierda, superior
    *  derecha, inferior derecha, inferior izquierda (sin girar). */
   contorno: Punto[];
-  /** Las del tronco, en el mismo orden. */
+  /** Las del tronco abajo, en la punta de la pirámide, en el mismo orden. */
   tronco: Punto[];
+  /** Las del tronco arriba, donde apoya la viga: las mismas si no es en cuña. */
+  troncoArriba: Punto[];
+  /** En cuña, las aristas del tronco en planta: de cada esquina de abajo a la
+   *  de arriba. Las que quedan a plomo no van. */
+  aristasDelTronco: [Punto, Punto][];
+  /** El tronco arriba, en metros. */
+  troncoAnchoArriba: number;
+  troncoProfundidadArriba: number;
   /** Las aristas de la pirámide en planta: de cada esquina de la base a la
    *  del tronco. Las que quedan a plomo, del lado de la medianera, no van. */
   aristas: [Punto, Punto][];
@@ -340,6 +385,8 @@ export function calcularBase(base: Base, mpp: number, troncoHasta: number): Calc
   const tii = aPlano(-b1, b2);
   const contorno = [si, sd, id, ii];
   const tronco = [tsi, tsd, tid, tii];
+  const sup = troncoDeArriba(base);
+  const troncoArriba = [aPlano(sup.u0, sup.v0), aPlano(sup.u1, sup.v0), aPlano(sup.u1, sup.v1), aPlano(sup.u0, sup.v1)];
 
   const cerca = (p: Punto, q: Punto) => Math.hypot(p.x - q.x, p.y - q.y) * mpp < RAS;
   const aristas = ([
@@ -348,46 +395,74 @@ export function calcularBase(base: Base, mpp: number, troncoHasta: number): Calc
     [id, tid],
     [ii, tii],
   ] as [Punto, Punto][]).filter(([p, q]) => !cerca(p, q));
+  const aristasDelTronco = tronco
+    .map((p, i) => [p, troncoArriba[i]] as [Punto, Punto])
+    .filter(([p, q]) => !cerca(p, q));
 
   const piezas: PiezaDeBase[] = [];
-  if (T > RAS) piezas.push({ huella: contorno, desde: 0, hasta: T });
-  if (h > RAS) {
-    piezas.push({ huella: tronco, desde: T, hasta: D });
-    // Cada cara de la pirámide: el trapecio entre el borde de la base, a la
-    // altura del talón, y el del tronco, a la de la punta. Las cuatro esquinas
-    // están en un plano. Del lado al ras, el trapecio no tiene ancho: esa
-    // cara va a plomo.
-    const caras: [Punto, Punto, Punto, Punto][] = [
-      [si, sd, tsd, tsi],
-      [sd, id, tid, tsd],
-      [id, ii, tii, tid],
-      [ii, si, tsi, tii],
+  /**
+   * Las caras inclinadas entre un rectángulo de abajo, a la altura `z0`, y
+   * uno más chico de arriba, a la `z1`: cada una es el trapecio entre los dos
+   * bordes, en planta, con la tapa inclinada; las cuatro esquinas están en un
+   * plano. Del lado a plomo el trapecio no tiene ancho y no va. Lo del medio
+   * —el rectángulo de arriba, de `z0` a `z1`— lo pone quien llama.
+   */
+  const caras = (abajo: Punto[], arriba: Punto[], z0: number, z1: number) => {
+    const [a0, a1_, a2_, a3] = abajo;
+    const [b0, b1_, b2_, b3] = arriba;
+    const lista: [Punto, Punto, Punto, Punto][] = [
+      [a0, a1_, b1_, b0],
+      [a1_, a2_, b2_, b1_],
+      [a2_, a3, b3, b2_],
+      [a3, a0, b0, b3],
     ];
-    for (const cara of caras) {
+    for (const cara of lista) {
       const huella: Punto[] = [];
       const techo: number[] = [];
       cara.forEach((q, i) => {
         if (huella.some((r) => cerca(r, q))) return;
         huella.push(q);
-        techo.push(i < 2 ? T : D);
+        techo.push(i < 2 ? z0 : z1);
       });
       if (huella.length < 3 || areaDe(huella) * mpp * mpp < 1e-6) continue;
-      piezas.push({ huella, desde: T, hasta: D, techo });
+      piezas.push({ huella, desde: z0, hasta: z1, techo });
     }
+  };
+
+  if (T > RAS) piezas.push({ huella: contorno, desde: 0, hasta: T });
+  if (h > RAS) {
+    // La pirámide: lo de encima del tronco y las caras del borde de la base,
+    // a la altura del talón, al del tronco, a la de la punta. Del lado al
+    // ras, esa cara va a plomo.
+    piezas.push({ huella: tronco, desde: T, hasta: D });
+    caras(contorno, tronco, T, D);
   }
   const tope = Math.max(D, troncoHasta);
   const alturaDeTronco = tope - D;
-  if (alturaDeTronco > RAS) piezas.push({ huella: tronco, desde: D, hasta: tope });
+  if (alturaDeTronco > RAS) {
+    // El tronco: en cuña, lo mismo que la pirámide, de D al fondo de la viga.
+    piezas.push({ huella: troncoArriba, desde: D, hasta: tope });
+    caras(tronco, troncoArriba, D, tope);
+  }
 
   const abajo = a1 * a2;
   const arriba = base.troncoAncho * base.troncoProfundidad;
   const medio = ((a1 + base.troncoAncho) / 2) * ((a2 + base.troncoProfundidad) / 2);
   const hormigonBase = abajo * T + (h / 6) * (abajo + arriba + 4 * medio);
-  const hormigonTronco = arriba * alturaDeTronco;
+  // El tronco en cuña también es un prismatoide; sin cuña da B1 · B2 · alto.
+  const arribaDelTronco = sup.ancho * sup.profundidad;
+  const medioDelTronco = ((base.troncoAncho + sup.ancho) / 2) * ((base.troncoProfundidad + sup.profundidad) / 2);
+  const hormigonTronco = (alturaDeTronco / 6) * (arriba + arribaDelTronco + 4 * medioDelTronco);
   const espesor = Math.max(0, base.limpieza);
 
   const avisos: string[] = [];
   if (base.talon > base.altura) avisos.push("El talón es más alto que la base: se toma la base entera como talón.");
+  if (
+    (base.troncoAnchoArriba ?? 0) > base.troncoAncho + RAS ||
+    (base.troncoProfundidadArriba ?? 0) > base.troncoProfundidad + RAS
+  ) {
+    avisos.push("El tronco no puede ser más ancho arriba que abajo: se toma el de abajo.");
+  }
   if (troncoHasta < D - RAS) {
     avisos.push("La viga que tiene encima arranca más abajo que la punta de la base: el tronco no tiene alto.");
   }
@@ -397,6 +472,10 @@ export function calcularBase(base: Base, mpp: number, troncoHasta: number): Calc
     a2,
     contorno,
     tronco,
+    troncoArriba,
+    aristasDelTronco,
+    troncoAnchoArriba: sup.ancho,
+    troncoProfundidadArriba: sup.profundidad,
     aristas,
     cotas,
     ras: ladosAlRas(base),
@@ -470,6 +549,7 @@ export const enCentimetros = (m: number) =>
  *   A1/A2: 190/100
  *   D: 70 / T: 30
  *   B1/B2: 25/45
+ *   B1/B2 sup.: 20/40  sólo si el tronco es en cuña: arriba
  *   C1/C2: 20/40     sólo si tiene una columna encima
  */
 export function rotuloDeBase(base: Base, calculo: CalculoDeBase, columna: { ancho: number; profundidad: number } | null): string[] {
@@ -479,6 +559,9 @@ export function rotuloDeBase(base: Base, calculo: CalculoDeBase, columna: { anch
     `A1/A2: ${c(calculo.a1)}/${c(calculo.a2)}`,
     `D: ${c(base.altura)} / T: ${c(Math.min(base.talon, base.altura))}`,
     `B1/B2: ${c(base.troncoAncho)}/${c(base.troncoProfundidad)}`,
+    ...(calculo.troncoAnchoArriba < base.troncoAncho - RAS || calculo.troncoProfundidadArriba < base.troncoProfundidad - RAS
+      ? [`B1/B2 sup.: ${c(calculo.troncoAnchoArriba)}/${c(calculo.troncoProfundidadArriba)}`]
+      : []),
     ...(columna ? [`C1/C2: ${c(columna.ancho)}/${c(columna.profundidad)}`] : []),
   ];
 }
@@ -503,6 +586,8 @@ export function leerBases(valor: unknown): Base[] {
     if (typeof r.id !== "string" || x === null || y === null) continue;
     const talon = numero(r.talon);
     const limpieza = numero(r.limpieza);
+    const anchoArriba = numero(r.troncoAnchoArriba);
+    const profundidadArriba = numero(r.troncoProfundidadArriba);
     bases.push({
       id: r.id,
       nombre: typeof r.nombre === "string" ? r.nombre : "",
@@ -514,6 +599,8 @@ export function leerBases(valor: unknown): Base[] {
       abajo: positivo(r.abajo, BASE_INICIAL.abajo),
       troncoAncho: positivo(r.troncoAncho, BASE_INICIAL.troncoAncho),
       troncoProfundidad: positivo(r.troncoProfundidad, BASE_INICIAL.troncoProfundidad),
+      troncoAnchoArriba: anchoArriba !== null && anchoArriba > 0 ? anchoArriba : null,
+      troncoProfundidadArriba: profundidadArriba !== null && profundidadArriba > 0 ? profundidadArriba : null,
       altura: positivo(r.altura, BASE_INICIAL.altura),
       talon: talon !== null && talon >= 0 ? talon : BASE_INICIAL.talon,
       limpieza: limpieza !== null && limpieza >= 0 ? limpieza : BASE_INICIAL.limpieza,

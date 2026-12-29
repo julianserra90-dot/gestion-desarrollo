@@ -265,6 +265,7 @@ import {
   conLados,
   conTronco,
   cotasDe,
+  troncoDeArriba,
   cotasPorTipo,
   enCentimetros,
   ESQUINAS_DE_BASE,
@@ -15275,6 +15276,32 @@ function CamposDeBase({
           />
         </label>
       </div>
+      {/* En cuña (pedido del usuario, 29/12/2026): la medida de arriba, donde
+          apoya la viga. Vacío, igual que abajo. */}
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>
+            B1 arriba (m) <span style={{ color: "#888", fontWeight: 400 }}>opcional</span>
+          </span>
+          <CampoMetros
+            valor={valores.troncoAnchoArriba}
+            vacio={String(valores.troncoAncho).replace(".", ",")}
+            alCambiar={(n) => alCambiar({ troncoAnchoArriba: n })}
+            alVaciar={() => alCambiar({ troncoAnchoArriba: null })}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>
+            B2 arriba (m) <span style={{ color: "#888", fontWeight: 400 }}>opcional</span>
+          </span>
+          <CampoMetros
+            valor={valores.troncoProfundidadArriba}
+            vacio={String(valores.troncoProfundidad).replace(".", ",")}
+            alCambiar={(n) => alCambiar({ troncoProfundidadArriba: n })}
+            alVaciar={() => alCambiar({ troncoProfundidadArriba: null })}
+          />
+        </label>
+      </div>
       {calculo && (
         <p style={nota}>
           Sube {enCentimetros(calculo.alturaDeTronco)} cm, hasta {formatNivel(calculo.troncoHasta)} sobre el nivel de
@@ -15363,6 +15390,9 @@ function EsquemaDeBase({ valores, calculo }: { valores: MoldeDeBase; calculo: Ca
   const ex = px + c.izquierda * ep;
   const ey = py + c.arriba * ep;
   const tronco = { x: ex - (b1 / 2) * ep, y: ey - (b2 / 2) * ep, w: b1 * ep, h: b2 * ep };
+  // En cuña, el tronco de arriba: más chico, pegado a la medianera si la hay.
+  const sup = troncoDeArriba(valores);
+  const troncoSup = { x: ex + sup.u0 * ep, y: ey + sup.v0 * ep, w: sup.ancho * ep, h: sup.profundidad * ep };
   const altoPlanta = py + ph + 30;
 
   // ---- Corte por el eje, en el sentido de A1: la misma escala a lo ancho;
@@ -15375,6 +15405,8 @@ function EsquemaDeBase({ valores, calculo }: { valores: MoldeDeBase; calculo: Ca
   const altoTronco = 22;
   const tx0 = ex - (b1 / 2) * ep;
   const tx1 = ex + (b1 / 2) * ep;
+  const ux0 = ex + sup.u0 * ep;
+  const ux1 = ex + sup.u1 * ep;
   const limpieza = valores.limpieza > 0 ? 6 : 0;
   const alto = base0 + limpieza + 20;
 
@@ -15439,7 +15471,22 @@ function EsquemaDeBase({ valores, calculo }: { valores: MoldeDeBase; calculo: Ca
       ].map(([x1, y1, x2, y2], i) => (
         <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={linea} strokeWidth={0.7} />
       ))}
-      <rect {...{ x: tronco.x, y: tronco.y, width: tronco.w, height: tronco.h }} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
+      {sup.enCuna ? (
+        <>
+          <rect {...{ x: tronco.x, y: tronco.y, width: tronco.w, height: tronco.h }} fill="#ffffff" stroke={HORMIGON} strokeWidth={1} />
+          {[
+            [tronco.x, tronco.y, troncoSup.x, troncoSup.y],
+            [tronco.x + tronco.w, tronco.y, troncoSup.x + troncoSup.w, troncoSup.y],
+            [tronco.x + tronco.w, tronco.y + tronco.h, troncoSup.x + troncoSup.w, troncoSup.y + troncoSup.h],
+            [tronco.x, tronco.y + tronco.h, troncoSup.x, troncoSup.y + troncoSup.h],
+          ].map(([x1, y1, x2, y2], i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={HORMIGON} strokeWidth={0.6} />
+          ))}
+          <rect {...{ x: troncoSup.x, y: troncoSup.y, width: troncoSup.w, height: troncoSup.h }} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
+        </>
+      ) : (
+        <rect {...{ x: tronco.x, y: tronco.y, width: tronco.w, height: tronco.h }} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
+      )}
       <path d={`M${ex - 5} ${ey}h10M${ex} ${ey - 5}v10`} stroke={ACENTO} strokeWidth={1} />
       {/* A1 abajo, A2 a la derecha, el tronco al lado del suyo. */}
       {horizontal(px, px + pw, py + ph + 8, `A1 ${cm(a1)}`, true)}
@@ -15447,28 +15494,38 @@ function EsquemaDeBase({ valores, calculo }: { valores: MoldeDeBase; calculo: Ca
       <text x={tronco.x + tronco.w + 3} y={tronco.y - 3} {...texto} fill={HORMIGON}>
         B1×B2 {cm(b1)}×{cm(b2)}
       </text>
+      {sup.enCuna && (
+        <text x={tronco.x + tronco.w + 3} y={tronco.y + 9} {...texto} fill={HORMIGON}>
+          arriba {cm(sup.ancho)}×{cm(sup.profundidad)}
+        </text>
+      )}
 
       <text x={8} y={altoPlanta + 8} {...texto} fontWeight={700}>
         Corte
       </text>
       {/* La viga de fundación, cortada, y el tronco que llega a su fondo. */}
       <rect
-        x={tx0 - 26}
+        x={Math.min(tx0, ux0) - 26}
         y={zD - altoTronco - 14}
-        width={tx1 - tx0 + 52}
+        width={Math.max(tx1, ux1) - Math.min(tx0, ux0) + 52}
         height={14}
         fill="none"
         stroke={linea}
         strokeWidth={0.8}
         strokeDasharray="3 2"
       />
-      <text x={tx1 + 30} y={zD - altoTronco - 4} {...texto}>
+      <text x={Math.max(tx1, ux1) + 30} y={zD - altoTronco - 4} {...texto}>
         Viga de fundación
       </text>
-      <rect x={tx0} y={zD - altoTronco} width={tx1 - tx0} height={altoTronco} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
-      {horizontal(tx0, tx1, zD - altoTronco - 18, `B1 ${cm(b1)}`)}
+      <path
+        d={`M${tx0} ${zD}L${ux0} ${zD - altoTronco}H${ux1}L${tx1} ${zD}Z`}
+        fill="url(#rayado-del-esquema)"
+        stroke={HORMIGON}
+        strokeWidth={1}
+      />
+      {horizontal(ux0, ux1, zD - altoTronco - 18, sup.enCuna ? `B1 arriba ${cm(sup.ancho)}` : `B1 ${cm(b1)}`)}
       <text x={tx1 + 4} y={zD - altoTronco / 2 + 3} {...texto} fill={HORMIGON}>
-        Tronco
+        {sup.enCuna ? `Tronco, abajo ${cm(b1)}` : "Tronco"}
       </text>
       {/* La pirámide y el talón. */}
       <path
@@ -15520,7 +15577,7 @@ function DibujoDeBase({
   color: string;
   u: number;
 }) {
-  const { contorno, tronco, aristas, ras } = calculo;
+  const { contorno, tronco, troncoArriba, aristasDelTronco, aristas, ras } = calculo;
   const [si, sd, id, ii] = contorno;
   const centro = {
     x: (si.x + sd.x + id.x + ii.x) / 4,
@@ -15569,7 +15626,17 @@ function DibujoDeBase({
         <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={0.8 * u} />
       ))}
       <polygon points={enPuntos(tronco)} fill="#ffffff" />
-      <polygon points={enPuntos(tronco)} fill="url(#rayado-de-hormigon)" stroke={color} strokeWidth={1.2 * u} />
+      {/* En cuña, el tronco de abajo en línea, sus aristas y el de arriba —donde
+          apoya la columna— rayado. */}
+      {aristasDelTronco.length > 0 && (
+        <>
+          <polygon points={enPuntos(tronco)} fill="none" stroke={color} strokeWidth={1 * u} />
+          {aristasDelTronco.map(([p, q], i) => (
+            <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={0.7 * u} />
+          ))}
+        </>
+      )}
+      <polygon points={enPuntos(troncoArriba)} fill="url(#rayado-de-hormigon)" stroke={color} strokeWidth={1.2 * u} />
       <path
         d={`M${base.p.x - 5 * u} ${base.p.y}h${10 * u}M${base.p.x} ${base.p.y - 5 * u}v${10 * u}`}
         stroke={color}
