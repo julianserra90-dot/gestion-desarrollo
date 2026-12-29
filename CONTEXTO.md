@@ -6069,3 +6069,81 @@ Elegido con el usuario:
 - Pendiente: que una columna dibujada sobre una base arranque sola en la
   punta del tronco (hoy hay que darle su "Desde NPT"); si se superponen, su
   hormigón se cuenta dos veces.
+
+## Plano de base desde un DWG o DXF (29/12/2026)
+
+Pedido del usuario: "quiero poder cargar archivos DWG (en vez de, o además
+de, PDF) como plano de base en el editor de plantas, para armar el 2D y el
+3D más rápido", con las líneas del DWG como vectores para que el imán se
+pegue a ellas, y la escala saliendo sola de las unidades del archivo.
+
+Elegido con el usuario, entre leerlo en el navegador, aceptar sólo DXF o
+convertirlo en el servidor: **leerlo en el navegador con libredwg en
+WebAssembly** (`@mlightcad/libredwg-web`). Lee DWG desde R13 hasta el formato
+2018, que es en el que guarda AutoCAD hasta hoy, y también DXF. Probado con
+los DWG del usuario, de 2007 (AC1021) y de 2013 (AC1027).
+
+- **Peso y licencia.** El wasm pesa 7,9 MB y se baja recién cuando alguien
+  elige un DWG o un DXF (import dinámico en `lib/leer-cad.ts`, como pdf.js).
+  Turbopack lo empaqueta solo: no hay nada en `public/` ni en `next.config`.
+  **libredwg es GPL-3.0**: se manda al navegador el wasm del paquete tal cual.
+  Para una herramienta interna no cambia nada; si algún día la app se vende a
+  terceros, hay que revisarlo.
+- **Lo que se lee** (`aplanarCad` en `lib/planta-dwg.ts`): del espacio modelo,
+  líneas, polilíneas (LW y 2D/3D, con arcos por comba), arcos, círculos,
+  elipses, splines (de Boor, con pesos), SOLID y los **bloques**, con su
+  base, escala, giro, grilla y anidados (hasta 12 niveles). Lo de un bloque
+  en la capa 0 toma la capa de su inserción. Una normal hacia abajo espeja la
+  X. Todo queda en segmentos rectos por capa. Las esquinas reales (puntas,
+  vértices y centros de círculos) se guardan aparte, sin los puntos
+  intermedios de un arco. Los textos (TEXT, MTEXT, ATTRIB) van sólo a la
+  imagen. **Las cotas, los rayados, los viewports y las imágenes no se
+  traen**: ensuciarían el imán.
+- **Alta de planta** (`NuevaPlantaForm` + `ElegirPlantaDelCad`): se elige el
+  DWG y se ve todo el espacio modelo. Como un DWG trae casi siempre otras
+  plantas, cortes y la carátula, **se arrastra un recuadro** alrededor de la
+  planta, que es lo mismo que elegir la página de un PDF. Las capas se
+  prenden y se apagan; arrancan apagadas las que vienen así en el archivo y
+  Defpoints. Arriba de 150.000 líneas se avisa que conviene apagar capas.
+- **La escala no se marca.** La imagen la dibuja la app (`dibujarCad`, lado
+  mayor de 4000 px como un PDF), así que se sabe cuántos píxeles mide cada
+  unidad del archivo. La escala se guarda a lo ancho del borde de arriba de la
+  imagen, con sus metros. Lo único dudoso es la unidad, porque **el INSUNITS
+  del archivo miente seguido**: el "Proyecto Libertador" dice milímetros y
+  está dibujado en metros. `unidadProbable` toma la del archivo si con ella lo
+  elegido mide entre 2 y 300 m; si no, la primera que lo logra, en el orden
+  metro, centímetro, milímetro. La pantalla muestra "Lo elegido mide 21,15 ×
+  8,62 m" y la unidad se cambia a mano. La escala del archivo le gana a la
+  heredada de otra planta.
+- **Las líneas se guardan aparte** (`FondoCad`): segmentos, capa por segmento
+  y esquinas, en píxeles de la imagen con un decimal. Las esquinas incluyen
+  **los cruces entre líneas** (`crucesDeSegmentos`, con grilla; cada cruce se
+  cuenta en la celda donde cae, y una celda de más de 400 líneas se saltea
+  porque es un rayado). Van en **un JSON comprimido con gzip en Drive**
+  (`CompressionStream`), en la columna nueva `plantas.lineas_drive_id`
+  (migración `20261229120000_lineas_del_dwg_en_plantas.sql`), y no dentro del
+  dibujo: son decenas de miles de números que no cambian, y el dibujo se
+  vuelve a guardar en cada cambio. Comprimido por el techo de **4,5 MB por
+  pedido en Vercel**: la planta entera del Av. Libertador eran 4,4 MB de
+  JSON. Se sirven por `/archivos/<id>` con el mismo permiso que la imagen.
+  Borrar la planta las borra de Drive.
+- **El imán** (`EditorPlanta`): se bajan al abrir (`DecompressionStream`) y
+  se suman a `lineasDeApoyo` y `verticesMenos`, así que atraen en todas las
+  herramientas como lo dibujado. **Sus esquinas no guían**
+  (`esquinasSinGuia` en `planta-trazo.ts`, un WeakSet que `ajustar` saltea al
+  buscar alineaciones): son miles, y siempre habría alguna a la misma altura
+  que el puntero. Con "Plano de fondo" oculto no atraen ("oculto no se
+  toca").
+- **En el editor las líneas se dibujan como vectores** (pedido del usuario,
+  29/12/2026: el JPG "se ve muy pixelado para ubicar muros"): un solo
+  `<path>` con todas, de grosor fijo en pantalla (`non-scaling-stroke`, así
+  no se rehace con el zoom), y los textos como `<text>` (`FondoCad.textos`,
+  con su giro en grados de pantalla). Con eso la imagen no se muestra. Las
+  plantas subidas antes de guardar los textos no los traen: muestran la
+  imagen tenue debajo, por sus textos; subirla de nuevo los trae.
+- **Girar el plano gira también las líneas** (`fondoGirado`, el mismo giro
+  que `planoGirado`) y las reemplaza en Drive. Si todavía no cargaron, no deja
+  girar: quedarían derechas debajo del plano girado.
+- **Fuera por ahora**: sumarle un DWG a una planta que ya existe hecha desde
+  un PDF (habría que alinear los dos), MLINE y textos como algo a lo que
+  pegarse.

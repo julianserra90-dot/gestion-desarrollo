@@ -31,6 +31,22 @@ function alturaValida(valor: unknown): number | null {
   return Number.isFinite(n) && n > 0 && n < 100 ? n : null;
 }
 
+/** Más que esto no es un archivo de líneas de una planta: algo se coló. */
+const LINEAS_MAXIMO = 20 * 1024 * 1024;
+
+/**
+ * El archivo con las líneas del DWG (`FondoCad`, comprimido), si vino y es
+ * razonable; null si no vino. Un string de error si vino roto.
+ */
+function lineasDelFormulario(formData: FormData): File | null | string {
+  const lineas = formData.get("lineas");
+  if (lineas === null) return null;
+  if (!(lineas instanceof File) || lineas.size === 0 || lineas.size > LINEAS_MAXIMO) {
+    return "Las líneas del DWG no llegaron bien. Probá de nuevo.";
+  }
+  return lineas;
+}
+
 function repeticionesValidas(valor: unknown): number | null {
   const n = Number(valor);
   return Number.isInteger(n) && n >= 1 && n <= 200 ? n : null;
@@ -44,7 +60,11 @@ function repeticionesValidas(valor: unknown): number | null {
  * imágenes, y el ancho y el alto vienen del formulario, que es quien la tuvo
  * abierta: son el sistema de coordenadas del dibujo.
  *
- * Si otra planta de la obra ya tiene escala y se le puede pasar
+ * Si viene de un DWG o un DXF, trae su escala —sale de las unidades del
+ * archivo— y sus líneas, que se suben a Drive junto a la imagen
+ * (`lineas_drive_id`). Esa escala gana: es la del archivo, no una supuesta.
+ *
+ * Si no, y otra planta de la obra ya tiene escala y se le puede pasar
  * (`escalaHeredada`: los dos PDF con su densidad, o dos imágenes del mismo
  * tamaño), la nueva arranca con ésa —pedido del usuario: el plano de otro piso
  * tiene que llegar en la misma escala—. Supone que los dos planos están
@@ -66,6 +86,13 @@ export async function crearPlanta(
   const densidad = Number(formData.get("imagen_px_por_punto"));
   const pxPorPunto = Number.isFinite(densidad) && densidad > 0 ? densidad : null;
   const imagen = formData.get("imagen");
+  const lineas = lineasDelFormulario(formData);
+  let escalaDelArchivo = null;
+  try {
+    escalaDelArchivo = leerEscala(JSON.parse(String(formData.get("escala") ?? "null")));
+  } catch {
+    // Sin escala: se hereda o se marca, como un PDF.
+  }
 
   // Se valida antes de subir nada: un plano pesa, y no tiene sentido mandarlo
   // a Drive para después rebotar por un campo vacío.
@@ -81,6 +108,7 @@ export async function crearPlanta(
   if (!(ancho > 0) || !(alto > 0)) {
     return { error: "No se pudo leer el tamaño del plano. Probá de nuevo." };
   }
+  if (typeof lineas === "string") return { error: lineas };
 
   let subida;
   try {
@@ -94,12 +122,27 @@ export async function crearPlanta(
     return { error: `No se pudo subir el plano: ${e instanceof Error ? e.message : "error"}` };
   }
 
+  let subidaDeLineas = null;
+  if (lineas) {
+    try {
+      subidaDeLineas = await subirArchivo({
+        archivo: lineas,
+        nombre: lineas.name,
+        obraSlug: slug,
+        carpeta: carpetaDrive.plano(),
+      });
+    } catch (e) {
+      await eliminarArchivo(subida.id).catch(() => {});
+      return { error: `No se pudieron subir las líneas del DWG: ${e instanceof Error ? e.message : "error"}` };
+    }
+  }
+
   const supabase = await createClient();
 
-  // La escala de la primera planta de la obra que se la pueda pasar.
-  let escala = null;
+  // La del archivo, o la de la primera planta de la obra que se la pueda pasar.
+  let escala = escalaDelArchivo;
   let escalaDe: string | undefined;
-  for (const otra of await getPlantas(obraId)) {
+  for (const otra of escala ? [] : await getPlantas(obraId)) {
     const heredada = escalaHeredada(
       { escala: otra.escala, ...otra.imagen },
       { ancho, alto, pxPorPunto }
@@ -125,6 +168,7 @@ export async function crearPlanta(
       imagen_alto: alto,
       imagen_px_por_punto: pxPorPunto,
       escala,
+      lineas_drive_id: subidaDeLineas?.id ?? null,
     })
     .select("id")
     .single();
@@ -132,6 +176,7 @@ export async function crearPlanta(
   if (error || !planta) {
     // Que no quede en Drive un plano que ninguna planta nombra.
     await eliminarArchivo(subida.id).catch(() => {});
+    if (subidaDeLineas) await eliminarArchivo(subidaDeLineas.id).catch(() => {});
     return {
       error: error?.message ?? sinPermisoPara("crear plantas en esta obra"),
     };
@@ -239,6 +284,9 @@ async function tieneBocasDelPlano(obraId: string): Promise<boolean> {
  * Primero sube la imagen nueva y escribe la planta; recién con eso bien,
  * borra la vieja de Drive. Si algo falla antes, la planta queda como estaba y
  * lo que sobra es, a lo sumo, una imagen suelta en Drive.
+ *
+ * Una planta que salió de un DWG manda también sus líneas giradas
+ * (`fondoGirado`), que reemplazan a las de antes de la misma manera.
  */
 export async function girarPlano(slug: string, plantaId: string, formData: FormData): Promise<Resultado> {
   const imagen = formData.get("imagen");
@@ -256,9 +304,15 @@ export async function girarPlano(slug: string, plantaId: string, formData: FormD
     return { error: "El plano girado no llegó como imagen. Probá de nuevo." };
   }
   if (!(ancho > 0) || !(alto > 0)) return { error: "No se pudo leer el tamaño del plano girado." };
+  const lineas = lineasDelFormulario(formData);
+  if (typeof lineas === "string") return { error: lineas };
 
   const supabase = await createClient();
-  const { data: antes } = await supabase.from("plantas").select("imagen_drive_id").eq("id", plantaId).maybeSingle();
+  const { data: antes } = await supabase
+    .from("plantas")
+    .select("imagen_drive_id, lineas_drive_id")
+    .eq("id", plantaId)
+    .maybeSingle();
   if (!antes) return { error: sinPermisoPara("modificar esta planta") };
 
   let subida;
@@ -266,6 +320,15 @@ export async function girarPlano(slug: string, plantaId: string, formData: FormD
     subida = await subirArchivo({ archivo: imagen, nombre: imagen.name, obraSlug: slug, carpeta: carpetaDrive.plano() });
   } catch (e) {
     return { error: `No se pudo subir el plano girado: ${e instanceof Error ? e.message : "error"}` };
+  }
+  let subidaDeLineas = null;
+  if (lineas) {
+    try {
+      subidaDeLineas = await subirArchivo({ archivo: lineas, nombre: lineas.name, obraSlug: slug, carpeta: carpetaDrive.plano() });
+    } catch (e) {
+      await eliminarArchivo(subida.id).catch(() => {});
+      return { error: `No se pudieron subir las líneas giradas: ${e instanceof Error ? e.message : "error"}` };
+    }
   }
 
   const { data, error } = await supabase
@@ -278,16 +341,20 @@ export async function girarPlano(slug: string, plantaId: string, formData: FormD
       imagen_alto: alto,
       escala: leerEscala(escala) as Json,
       dibujo: leerDibujo(dibujo) as unknown as Json,
+      // Sin líneas nuevas quedan las que había: una planta de PDF no tiene.
+      ...(subidaDeLineas ? { lineas_drive_id: subidaDeLineas.id } : {}),
     })
     .eq("id", plantaId)
     .select("id");
 
   if (error || noTocoNada(data)) {
     await eliminarArchivo(subida.id).catch(() => {});
+    if (subidaDeLineas) await eliminarArchivo(subidaDeLineas.id).catch(() => {});
     return { error: error?.message ?? sinPermisoPara("modificar esta planta") };
   }
 
   await eliminarArchivo(antes.imagen_drive_id).catch(() => {});
+  if (subidaDeLineas && antes.lineas_drive_id) await eliminarArchivo(antes.lineas_drive_id).catch(() => {});
   revalidatePath("/", "layout");
   return {};
 }
@@ -1039,7 +1106,7 @@ export async function eliminarPlanta(formData: FormData) {
   // El id de Drive se lee antes: después del borrado no hay de dónde sacarlo.
   const { data: planta } = await supabase
     .from("plantas")
-    .select("imagen_drive_id, obra_id")
+    .select("imagen_drive_id, lineas_drive_id, obra_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -1064,6 +1131,9 @@ export async function eliminarPlanta(formData: FormData) {
 
   if (planta?.imagen_drive_id) {
     await eliminarArchivo(planta.imagen_drive_id).catch(() => {});
+  }
+  if (planta?.lineas_drive_id) {
+    await eliminarArchivo(planta.lineas_drive_id).catch(() => {});
   }
 
   // Sus superficies de venta se van con ella. Si no se pudo, queda el total

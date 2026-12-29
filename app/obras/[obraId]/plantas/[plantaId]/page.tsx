@@ -104,6 +104,7 @@ export default async function PlantaPage({
             alto: planta.imagen.alto,
             pxPorPunto: planta.imagen.pxPorPunto,
           },
+          lineas: planta.lineasDriveId ? `/archivos/${planta.lineasDriveId}` : null,
           escala: planta.escala,
           dibujo: planta.dibujo,
         }}

@@ -19,7 +19,7 @@ export async function buscarArchivoVisible(
 ): Promise<ArchivoVisible | null> {
   const supabase = await createClient();
 
-  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta, unidad, resumen, deInversor] = await Promise.all([
+  const [foto, adjunto, gasto, presupuesto, pagoLote, imagenObra, borrador, planta, unidad, resumen, deInversor, lineasDePlanta] = await Promise.all([
     supabase
       .from("fotos")
       .select("nombre, mime_type")
@@ -80,6 +80,12 @@ export async function buscarArchivoVisible(
       .from("inversor_documentos")
       .select("nombre, mime_type")
       .eq("drive_file_id", fileId)
+      .maybeSingle(),
+    // Las líneas del DWG de una planta, para el imán del editor.
+    supabase
+      .from("plantas")
+      .select("id")
+      .eq("lineas_drive_id", fileId)
       .maybeSingle(),
   ]);
 
@@ -151,6 +157,10 @@ export async function buscarArchivoVisible(
       nombre: planta.data.imagen_nombre ?? "plano.jpg",
       mimeType: planta.data.imagen_mime,
     };
+  }
+
+  if (lineasDePlanta.data) {
+    return { nombre: "lineas.json.gz", mimeType: "application/gzip" };
   }
 
   return null;

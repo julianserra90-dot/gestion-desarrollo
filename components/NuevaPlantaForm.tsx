@@ -2,8 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import ElegirPlantaDelCad from "@/components/ElegirPlantaDelCad";
 import * as ui from "@/components/ui";
+import { esCad, leerCad } from "@/lib/leer-cad";
+import {
+  armarFondo,
+  cajaDeCapas,
+  dibujarCad,
+  unidadProbable,
+  type Caja,
+  type DibujoCad,
+  type Unidad,
+} from "@/lib/planta-dwg";
 
 /**
  * El lado mayor, en píxeles, con el que se guarda un plano.
@@ -27,6 +38,10 @@ type Imagen = { archivo: File; ancho: number; alto: number; pxPorPunto: number |
  * página se dibuja acá, en el navegador, antes de subir. Así el editor calca
  * sobre una imagen y no tiene que abrir un PDF cada vez, y el servidor no
  * necesita saber leerlos.
+ *
+ * Un DWG o un DXF también se dibuja acá (`lib/planta-dwg.ts`), y además de la
+ * imagen manda la escala —sale de las unidades del archivo— y sus líneas, para
+ * que el imán del editor se pegue a ellas.
  */
 export default function NuevaPlantaForm({
   action,
@@ -48,6 +63,17 @@ export default function NuevaPlantaForm({
   const [pagina, setPagina] = useState(1);
   const [estado, setEstado] = useState<"quieto" | "leyendo" | "subiendo">("quieto");
   const [error, setError] = useState<string | null>(null);
+  /** El DWG o DXF elegido, ya leído: qué parte, qué capas y en qué unidad. */
+  const [cad, setCad] = useState<{ dibujo: DibujoCad; nombre: string } | null>(null);
+  const [prendidas, setPrendidas] = useState<Set<number>>(new Set());
+  const [recuadro, setRecuadro] = useState<Caja | null>(null);
+  /** La unidad que se eligió a mano; null: la que se propone por el tamaño. */
+  const [unidadElegida, setUnidadElegida] = useState<Unidad | null>(null);
+  const unidadPropuesta = useMemo(
+    () => (cad ? unidadProbable(cad.dibujo.unidadDelArchivo, recuadro ?? cajaDeCapas(cad.dibujo, prendidas)) : "m"),
+    [cad, recuadro, prendidas]
+  );
+  const unidad = unidadElegida ?? unidadPropuesta;
   // El PDF abierto, para no leerlo de nuevo al cambiar de página.
   const pdf = useRef<{ documento: PdfAbierto; nombre: string } | null>(null);
   // Cada preparación lleva su número: si se cambia de página antes de que
@@ -85,10 +111,18 @@ export default function NuevaPlantaForm({
     setPaginas(null);
     setPagina(1);
     pdf.current = null;
+    setCad(null);
+    setRecuadro(null);
+    setUnidadElegida(null);
 
     if (!elegido) {
       turno.current++;
       setImagen(null);
+      return;
+    }
+
+    if (esCad(elegido)) {
+      leerElCad(elegido);
       return;
     }
 
@@ -105,6 +139,65 @@ export default function NuevaPlantaForm({
     });
   };
 
+  /**
+   * Lee el DWG o DXF. Puede tardar unos segundos —la librería se baja la
+   * primera vez y un archivo grande se arma entero—, así que se avisa antes
+   * de empezar.
+   */
+  const leerElCad = async (archivo: File) => {
+    const mio = ++turno.current;
+    setError(null);
+    setImagen(null);
+    setEstado("leyendo");
+    // Un respiro para que se vea el "Leyendo" antes de que el navegador se ocupe.
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const dibujo = await leerCad(archivo);
+      if (mio !== turno.current) return;
+      if (!dibujo.caja) throw new Error("vacío");
+      setCad({ dibujo, nombre: archivo.name });
+      setPrendidas(new Set(dibujo.capas.flatMap((c, i) => (c.prendida ? [i] : []))));
+    } catch {
+      if (mio !== turno.current) return;
+      setError(
+        "No se pudo leer el DWG. Probá guardarlo desde AutoCAD como DWG 2018 o como DXF, o subí el PDF."
+      );
+    }
+    if (mio === turno.current) setEstado("quieto");
+  };
+
+  /**
+   * La imagen, la escala y las líneas de lo elegido del DWG, listas para
+   * subir. Las líneas van comprimidas: un plano con muchas pesa varios MB en
+   * JSON, y lo que se manda al servidor tiene un techo de 4,5 MB en Vercel.
+   */
+  const armarCad = async (formData: FormData) => {
+    if (!cad) return;
+    const caja = recuadro ?? cajaDeCapas(cad.dibujo, prendidas);
+    if (!caja) throw new Error("Prendé alguna capa: no hay nada que subir.");
+    const armado = armarFondo(cad.dibujo, caja, prendidas, unidad, LADO_PDF);
+    const canvas = document.createElement("canvas");
+    canvas.width = armado.ancho;
+    canvas.height = armado.alto;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("sin canvas");
+    dibujarCad(ctx, cad.dibujo, armado.caja, armado.k, prendidas, {
+      ancho: armado.ancho,
+      alto: armado.alto,
+      grosor: 2,
+      textos: true,
+    });
+    const base = cad.nombre.replace(/\.(dwg|dxf)$/i, "");
+    const lineas = await new Response(
+      new Blob([JSON.stringify(armado.fondo)]).stream().pipeThrough(new CompressionStream("gzip"))
+    ).blob();
+    formData.set("imagen", await aJpg(canvas, `${base}.jpg`));
+    formData.set("imagen_ancho", String(armado.ancho));
+    formData.set("imagen_alto", String(armado.alto));
+    formData.set("escala", JSON.stringify(armado.escala));
+    formData.set("lineas", new File([lineas], `${base}-lineas.json.gz`, { type: "application/gzip" }));
+  };
+
   const cambiarPagina = (numero: number) => {
     const abierto = pdf.current;
     if (!abierto) return;
@@ -114,17 +207,21 @@ export default function NuevaPlantaForm({
 
   const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!imagen || estado !== "quieto") return;
+    if ((!imagen && !cad) || estado !== "quieto") return;
 
     const formData = new FormData(e.currentTarget);
     setError(null);
     setEstado("subiendo");
 
     try {
-      formData.set("imagen", imagen.archivo);
-      formData.set("imagen_ancho", String(imagen.ancho));
-      formData.set("imagen_alto", String(imagen.alto));
-      if (imagen.pxPorPunto !== null) formData.set("imagen_px_por_punto", String(imagen.pxPorPunto));
+      if (cad) {
+        await armarCad(formData);
+      } else if (imagen) {
+        formData.set("imagen", imagen.archivo);
+        formData.set("imagen_ancho", String(imagen.ancho));
+        formData.set("imagen_alto", String(imagen.alto));
+        if (imagen.pxPorPunto !== null) formData.set("imagen_px_por_punto", String(imagen.pxPorPunto));
+      }
 
       const resultado = await action(formData);
 
@@ -137,8 +234,10 @@ export default function NuevaPlantaForm({
       }
 
       setError(resultado.error ?? "No se pudo crear la planta.");
-    } catch {
-      setError("No se pudo subir el plano. Probá de nuevo.");
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message.startsWith("Prendé") ? e.message : "No se pudo subir el plano. Probá de nuevo."
+      );
     }
 
     setEstado("quieto");
@@ -203,15 +302,16 @@ export default function NuevaPlantaForm({
             <span style={labelCampo}>Plano</span>
             <input
               type="file"
-              accept="application/pdf,image/png,image/jpeg,image/webp"
+              accept="application/pdf,image/png,image/jpeg,image/webp,.dwg,.dxf"
               required
               onChange={(e) => elegir(e.target.files?.[0] ?? null)}
               style={ui.input}
             />
             <span style={ayuda}>
-              PDF o imagen. Si otra planta de la obra ya tiene escala y este
-              plano está dibujado igual (1:100, por ejemplo), arranca con ésa.
-              Si no, tiene que traer una regla o una cota conocida para
+              PDF, imagen, DWG o DXF. Un DWG o DXF trae la escala y sus
+              líneas atraen al dibujar. Un PDF o una imagen toman la escala de
+              otra planta de la obra dibujada igual (1:100, por ejemplo); si
+              no hay, tienen que traer una regla o una cota conocida para
               marcarla.
             </span>
           </label>
@@ -236,6 +336,18 @@ export default function NuevaPlantaForm({
             </label>
           )}
 
+          {cad && (
+            <ElegirPlantaDelCad
+              dibujo={cad.dibujo}
+              prendidas={prendidas}
+              onPrendidas={setPrendidas}
+              recuadro={recuadro}
+              onRecuadro={setRecuadro}
+              unidad={unidad}
+              onUnidad={setUnidadElegida}
+            />
+          )}
+
           {imagen && (
             // eslint-disable-next-line @next/next/no-img-element -- es un archivo local recién elegido, no hay nada que optimizar
             <img src={imagen.vista} alt="El plano que se va a subir" style={vistaPrevia} />
@@ -250,8 +362,8 @@ export default function NuevaPlantaForm({
 
         <button
           type="submit"
-          disabled={estado !== "quieto" || !imagen}
-          style={estado !== "quieto" || !imagen ? botonInactivo : ui.button}
+          disabled={estado !== "quieto" || (!imagen && !cad)}
+          style={estado !== "quieto" || (!imagen && !cad) ? botonInactivo : ui.button}
         >
           {estado === "subiendo"
             ? "Subiendo el plano..."

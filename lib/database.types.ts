@@ -2396,6 +2396,7 @@ export type Database = {
           imagen_mime: string | null
           imagen_nombre: string | null
           imagen_px_por_punto: number | null
+          lineas_drive_id: string | null
           nombre: string
           obra_id: string
           orden: number
@@ -2413,6 +2414,7 @@ export type Database = {
           imagen_mime?: string | null
           imagen_nombre?: string | null
           imagen_px_por_punto?: number | null
+          lineas_drive_id?: string | null
           nombre: string
           obra_id: string
           orden?: number
@@ -2430,6 +2432,7 @@ export type Database = {
           imagen_mime?: string | null
           imagen_nombre?: string | null
           imagen_px_por_punto?: number | null
+          lineas_drive_id?: string | null
           nombre?: string
           obra_id?: string
           orden?: number

@@ -28,12 +28,15 @@ export type Planta = {
   /** `pxPorPunto`: los píxeles por punto de la hoja, si salió de un PDF
    *  (`escalaHeredada`). */
   imagen: { driveId: string; ancho: number; alto: number; pxPorPunto: number | null };
+  /** El archivo con las líneas del DWG o DXF del que salió el plano
+   *  (`lib/planta-dwg.ts`); null si salió de un PDF o una imagen. */
+  lineasDriveId: string | null;
   escala: Escala | null;
   dibujo: Dibujo;
 };
 
 const COLUMNAS =
-  "id, obra_id, nombre, altura, repeticiones, imagen_drive_id, imagen_ancho, imagen_alto, imagen_px_por_punto, escala, dibujo";
+  "id, obra_id, nombre, altura, repeticiones, imagen_drive_id, imagen_ancho, imagen_alto, imagen_px_por_punto, lineas_drive_id, escala, dibujo";
 
 type Fila = {
   id: string;
@@ -45,6 +48,7 @@ type Fila = {
   imagen_ancho: number;
   imagen_alto: number;
   imagen_px_por_punto: number | null;
+  lineas_drive_id: string | null;
   escala: unknown;
   dibujo: unknown;
 };
@@ -62,6 +66,7 @@ function aPlanta(f: Fila): Planta {
       alto: f.imagen_alto,
       pxPorPunto: f.imagen_px_por_punto === null ? null : Number(f.imagen_px_por_punto),
     },
+    lineasDriveId: f.lineas_drive_id,
     escala: leerEscala(f.escala),
     dibujo: leerDibujo(f.dibujo),
   };

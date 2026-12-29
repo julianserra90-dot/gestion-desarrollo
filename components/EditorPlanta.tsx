@@ -179,7 +179,9 @@ import {
   moverLado,
   proyectar,
   solapesDeMuros,
+  esquinasSinGuia,
 } from "@/lib/planta-trazo";
+import { fondoGirado, fondoParaElIman, inicioDeTexto, leerFondoCad, type FondoCad } from "@/lib/planta-dwg";
 import {
   huellaDeColumna,
   huellaDeViga,
@@ -587,6 +589,9 @@ type PlantaEnEdicion = {
   /** Dónde se pide la imagen del plano, su tamaño en píxeles y, si salió de
    *  un PDF, cuántos píxeles por punto de la hoja. */
   imagen: { url: string; ancho: number; alto: number; pxPorPunto: number | null };
+  /** Dónde se piden las líneas del DWG o DXF del que salió el plano, para el
+   *  imán (`lib/planta-dwg.ts`). Null si salió de un PDF o una imagen. */
+  lineas: string | null;
   escala: Escala | null;
   dibujo: Dibujo;
 };
@@ -1180,6 +1185,84 @@ export default function EditorPlanta({
 
   const [sucio, setSucio] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Las líneas del DWG del que salió el plano, si salió de uno. Se bajan
+   * aparte, después de abrir —es un JSON comprimido en Drive—, y hasta que
+   * llegan el imán no las ve. Atraen como lo dibujado, salvo que sus esquinas
+   * no guían (`esquinasSinGuia`); con el plano de fondo oculto no atraen.
+   */
+  const [fondoCad, setFondoCad] = useState<FondoCad | null>(null);
+  const urlDeLineas = planta.lineas;
+  useEffect(() => {
+    if (!urlDeLineas) return;
+    let vigente = true;
+    (async () => {
+      try {
+        const respuesta = await fetch(urlDeLineas);
+        if (!respuesta.ok || !respuesta.body) throw new Error("sin líneas");
+        const texto = await new Response(respuesta.body.pipeThrough(new DecompressionStream("gzip"))).text();
+        const fondo = leerFondoCad(JSON.parse(texto));
+        if (!fondo) throw new Error("líneas rotas");
+        if (vigente) setFondoCad(fondo);
+      } catch {
+        if (vigente) setError("No se pudieron abrir las líneas del DWG: el imán no se va a pegar a ellas.");
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [urlDeLineas]);
+  const fondoDelIman = useMemo(() => {
+    if (!fondoCad) return null;
+    const fondo = fondoParaElIman(fondoCad);
+    for (const p of fondo.puntos) esquinasSinGuia.add(p);
+    return fondo;
+  }, [fondoCad]);
+  /**
+   * Las líneas y los textos del DWG dibujados como vectores, encima de la
+   * imagen: nítidos con cualquier zoom, que la imagen de 4000 px no da
+   * (pedido del usuario, 29/12/2026: "se ve muy pixelado para ubicar muros").
+   * Un solo trazo para todas las líneas, con el grosor fijo en pantalla
+   * (`non-scaling-stroke`): así no se rehace al acercarse.
+   */
+  const dibujoDelFondo = useMemo(() => {
+    if (!fondoCad) return null;
+    const s = fondoCad.segmentos;
+    const partes: string[] = [];
+    for (let i = 0; i < s.length; i += 4) partes.push(`M${s[i]} ${s[i + 1]}L${s[i + 2]} ${s[i + 3]}`);
+    return (
+      <g style={{ pointerEvents: "none" }}>
+        <path
+          d={partes.join("")}
+          fill="none"
+          stroke={mesa.MESA.tinta}
+          strokeWidth={1}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {fondoCad.textos?.map((t, i) => {
+          const { inicio, interlineado } = inicioDeTexto(t.alto, t.renglones.length, t.vertical);
+          return (
+            <text
+              key={i}
+              transform={`translate(${t.x} ${t.y}) rotate(${t.giro})`}
+              fontSize={t.alto}
+              fontFamily="sans-serif"
+              fill="#4A525D"
+              textAnchor={t.horizontal === 0 ? "start" : t.horizontal === 1 ? "middle" : "end"}
+            >
+              {t.renglones.map((r, j) => (
+                <tspan key={j} x={0} y={inicio + j * interlineado}>
+                  {r}
+                </tspan>
+              ))}
+            </text>
+          );
+        })}
+      </g>
+    );
+  }, [fondoCad]);
   const [guardando, iniciarGuardado] = useTransition();
   const [pasandoCapas, iniciarPaseDeCapas] = useTransition();
 
@@ -3366,6 +3449,8 @@ export default function EditorPlanta({
       // quede en el mismo lugar que en las otras plantas.
       ...(dibujo.guia ? [dibujo.guia] : []),
       ...crucesDeAuxiliares(sinBordesDe, sinAuxiliar),
+      // Las puntas, vértices y cruces de las líneas del DWG de fondo.
+      ...(fondoDelIman && ve("plano") ? fondoDelIman.puntos : []),
       ...dibujo.muros.flatMap((m) => [
         m.a,
         m.b,
@@ -3410,6 +3495,7 @@ export default function EditorPlanta({
   const lineasDeApoyo = (sinLasDe?: Set<string>): { a: Punto; b: Punto }[] => [
     ...lineasDibujadas(sinLasDe),
     ...dibujo.auxiliares.map(rectaDeAuxiliar),
+    ...(fondoDelIman && ve("plano") ? fondoDelIman.lineas : []),
   ];
 
   /**
@@ -5377,6 +5463,11 @@ export default function EditorPlanta({
       cambiar({ escala, dibujo: { ...dibujo, giro: giroFinal } });
       return;
     }
+    if (urlDeLineas && !fondoCad) {
+      // Girar sin ellas las dejaría derechas debajo del plano girado.
+      setError("Esperá a que carguen las líneas del DWG para girar el plano.");
+      return;
+    }
     setGirandoPlano(true);
     setError(null);
     try {
@@ -5426,6 +5517,14 @@ export default function EditorPlanta({
       datos.set("imagen_alto", String(girado.alto));
       datos.set("escala", JSON.stringify(girado.escala));
       datos.set("dibujo", JSON.stringify({ ...girado.dibujo, giro: giroFinal }));
+      if (fondoCad) {
+        // Las líneas del DWG, giradas igual que el dibujo.
+        const giradas = fondoGirado(fondoCad, imagen.ancho, imagen.alto, cuanto);
+        const comprimidas = await new Response(
+          new Blob([JSON.stringify(giradas)]).stream().pipeThrough(new CompressionStream("gzip"))
+        ).blob();
+        datos.set("lineas", new File([comprimidas], "lineas-giradas.json.gz", { type: "application/gzip" }));
+      }
       const resultado = await girarPlano(datos);
       if (resultado.error) throw new Error(resultado.error);
       // Todo lo de la pantalla está en coordenadas del plano viejo: se vuelve
@@ -6901,15 +7000,19 @@ export default function EditorPlanta({
                 <line x1={0} y1={0} x2={0} y2={7 * u} stroke={BANQUINA} strokeWidth={1 * u} />
               </pattern>
             </defs>
-            {ve("plano") && (
+            {/* Con las líneas del DWG dibujadas como vectores, la imagen sobra:
+                se ve sólo si todavía no llegaron. Las plantas subidas antes de
+                guardar los textos la dejan tenue, por sus textos. */}
+            {ve("plano") && !fondoCad?.textos && (
               <image
                 href={imagen.url}
                 width={imagen.ancho}
                 height={imagen.alto}
                 preserveAspectRatio="none"
-                style={{ pointerEvents: "none" }}
+                style={{ pointerEvents: "none", opacity: fondoCad ? 0.35 : 1 }}
               />
             )}
+            {ve("plano") && dibujoDelFondo}
 
             {/* De dónde se agarran las líneas auxiliares para correrlas: debajo
                 de todo, así lo dibujado que pasa por encima se sigue tocando.

@@ -83,6 +83,15 @@ export type Ajuste = { punto: Punto; iman: boolean; guias: Guia[] };
 const PARTE_DE_LAS_GUIAS = 0.6;
 
 /**
+ * Esquinas que atraen pero no guían: las de las líneas de un DWG de fondo
+ * (`lib/planta-dwg.ts`). Son decenas de miles, y con ellas siempre habría
+ * alguna a la misma altura que el puntero: la guía saltaría a cada paso. Se
+ * marcan por identidad —el mismo objeto pasa entero por las listas de
+ * vértices— y `ajustar` las salta al buscar con qué alinearse.
+ */
+export const esquinasSinGuia = new WeakSet<Punto>();
+
+/**
  * Dónde cae de verdad un punto que se marcó "más o menos acá".
  *
  * Calcar a mano es impreciso, y dos muros que casi se tocan miden distinto que
@@ -165,6 +174,7 @@ export function ajustar(
     if (o.guias) {
       delta = alcanceDeGuia;
       for (const vertice of o.vertices) {
+        if (esquinasSinGuia.has(vertice)) continue;
         const candidato = horizontal ? vertice.x : vertice.y;
         if (Math.abs(candidato - libre) <= delta) {
           delta = Math.abs(candidato - libre);
@@ -204,6 +214,7 @@ export function ajustar(
       let alineadoCon: Punto | null = null;
       let delta = alcanceDeGuia;
       for (const vertice of o.vertices) {
+        if (esquinasSinGuia.has(vertice)) continue;
         const y = cruceConEje(linea.a.x, linea.b.x, linea.a.y, linea.b.y, vertice.x);
         const x = cruceConEje(linea.a.y, linea.b.y, linea.a.x, linea.b.x, vertice.y);
         const candidatos: Punto[] = [];
@@ -232,6 +243,7 @@ export function ajustar(
     let deltaY = alcanceDeGuia;
 
     for (const vertice of o.vertices) {
+      if (esquinasSinGuia.has(vertice)) continue;
       if (Math.abs(vertice.x - p.x) <= deltaX) {
         deltaX = Math.abs(vertice.x - p.x);
         enX = vertice;
