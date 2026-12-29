@@ -637,6 +637,10 @@ planilla y Rubros → Tareas. Las sin subrubro van al final, bajo "Otras", si
 el rubro tiene subrubros; si no tiene ninguno, sin título. El subrubro de una
 tarea del catálogo se cambia con su lápiz en Rubros → Tareas, y pasa a todas
 las copias del cómputo (en la obra no se edita: es sólo el título del grupo).
+Al cargar o corregir una tarea, el subrubro se elige de un desplegable con
+los que ya tiene el rubro, o con "+ Nuevo subrubro…" se escribe uno
+(`ElegirSubrubro`, 29/12/2026: antes era un texto cuyas sugerencias sólo
+aparecían al tipear).
 
 **La planilla entra sin desplazador** (pedido del usuario, 25/11: "ese
 desplazador se debería ver completo a pantalla completa"). Eran dos cosas a la
@@ -6076,6 +6080,11 @@ Elegido con el usuario:
   (`huellaDeTronco`). El rótulo suma "B1/B2 sup.".
 - **Esquema en el panel** (`EsquemaDeBase`): planta y corte dibujados con
   las medidas cargadas, con las letras de los campos.
+- **A1 y A2 quedan fijos al cambiar una cota** (pedido del usuario,
+  29/12/2026): al cargar Arriba, Abajo toma lo que falta para A2, y lo mismo
+  con Izquierda y Derecha para A1 (`conCota`). Así se corre la columna dentro
+  de la base sin cambiar su tamaño. Ninguna cota baja de medio tronco: a lo
+  sumo queda al ras. Para cambiar el tamaño están A1 y A2.
 - Pendiente: que una columna dibujada sobre una base arranque sola en la
   punta del tronco (hoy hay que darle su "Desde NPT"); si se superponen, su
   hormigón se cuenta dos veces.

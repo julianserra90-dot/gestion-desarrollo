@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
@@ -64,7 +65,16 @@ export async function proxy(request: NextRequest) {
   // ese lee la cookie sin verificarla y se puede falsificar.
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+
+  // Si Supabase no contestó —un corte de red, un timeout—, eso no es "sin
+  // sesión": mandar al login un "Guardar" en curso tiraba la respuesta del
+  // guardado y rompía el editor. Se deja pasar; sin sesión válida el RLS no
+  // devuelve ni escribe nada igual.
+  if (!user && error && isAuthRetryableFetchError(error)) {
+    return response;
+  }
 
   if (!user && !request.nextUrl.pathname.startsWith("/login")) {
     const url = request.nextUrl.clone();

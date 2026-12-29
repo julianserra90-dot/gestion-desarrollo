@@ -262,6 +262,7 @@ import {
   BASE_INICIAL,
   baseNueva,
   calcularBase,
+  conCota,
   conLados,
   conTronco,
   cotasDe,
@@ -5414,14 +5415,26 @@ export default function EditorPlanta({
 
   const guardarTodo = () => {
     iniciarGuardado(async () => {
-      const resultado = await guardar(slug, planta.id, {
-        nombre,
-        altura: Number(altura),
-        // Con pisos asignados, son ellos los que cuentan.
-        repeticiones: pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Number(repeticiones),
-        escala,
-        dibujo,
-      });
+      let resultado: Awaited<ReturnType<typeof guardar>>;
+      try {
+        resultado = await guardar(slug, planta.id, {
+          nombre,
+          altura: Number(altura),
+          // Con pisos asignados, son ellos los que cuentan.
+          repeticiones: pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Number(repeticiones),
+          escala,
+          dibujo,
+        });
+      } catch {
+        // Si el servidor no contestó como se esperaba —la sesión se venció y
+        // el pedido terminó en el login, o se cortó la red—, lo dibujado
+        // sigue en pantalla y sin guardar: sin esto el error rompía el editor
+        // y se perdía (pasó al guardar una base, 29/12/2026).
+        setError(
+          "No se pudo guardar: se cortó la conexión o se venció la sesión. Lo dibujado sigue acá. Abrí la app en otra pestaña, entrá de nuevo si te lo pide, y volvé a tocar Guardar."
+        );
+        return;
+      }
 
       if (resultado.error) {
         setError(resultado.error);
@@ -15145,7 +15158,8 @@ function CamposDeBase({
   const cota = (l: LadoDeBase, nombre: string) => (
     <label style={campo}>
       <span style={rotulo}>{nombre}</span>
-      <CampoMetros valor={valores[l]} alCambiar={(n) => alCambiar({ [l]: n })} />
+      {/* A1 y A2 quedan fijos: la cota opuesta se acomoda sola. */}
+      <CampoMetros valor={valores[l]} alCambiar={(n) => alCambiar(conCota(valores, l, n))} />
     </label>
   );
   return (

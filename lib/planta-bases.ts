@@ -265,6 +265,29 @@ export function conLados(
 }
 
 /**
+ * Cambiar una cota del eje a un borde sin cambiar A1 ni A2 (pedido del
+ * usuario, 29/12/2026: "A1 y A2 son números que cuando se cargan quedan
+ * fijos"): la cota opuesta toma lo que falta. Así se corre la columna dentro
+ * de la base —arriba 1,00 con A2 2,40 deja abajo 1,40—. Ninguna de las dos
+ * queda por debajo de medio tronco: a lo sumo, al ras.
+ */
+export function conCota(
+  base: Pick<Base, LadoDeBase | "troncoAncho" | "troncoProfundidad">,
+  lado: LadoDeBase,
+  valor: number
+): Pick<Base, LadoDeBase> {
+  const c = cotasDe(base);
+  const horizontal = lado === "izquierda" || lado === "derecha";
+  const opuesto: LadoDeBase = horizontal
+    ? lado === "izquierda" ? "derecha" : "izquierda"
+    : lado === "arriba" ? "abajo" : "arriba";
+  const total = horizontal ? c.izquierda + c.derecha : c.arriba + c.abajo;
+  const medio = (horizontal ? base.troncoAncho : base.troncoProfundidad) / 2;
+  const cota = Math.min(Math.max(valor, medio), total - medio);
+  return redondear({ ...c, [lado]: cota, [opuesto]: total - cota });
+}
+
+/**
  * El tronco arriba, en metros alrededor del eje y sin girar: de `u0` a `u1`
  * en el sentido de A1 y de `v0` a `v1` en el de A2. Sin cuña es el mismo de
  * abajo. En cuña se angosta hacia el eje, salvo del lado al ras de la

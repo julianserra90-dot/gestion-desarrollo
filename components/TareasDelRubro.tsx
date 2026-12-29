@@ -225,22 +225,13 @@ export default function TareasDelRubro({
           corto
           style={{ ...campoChico, width: "110px" }}
         />
-        <input
-          type="text"
-          list="subrubros-del-rubro"
-          value={enEdicion.subrubro}
-          placeholder="Sin subrubro"
-          aria-label="Subrubro"
-          title="El título bajo el que se agrupa en la planilla y en el catálogo"
-          onChange={(e) => setCorrigiendo({ ...enEdicion, subrubro: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              confirmarCorreccion();
-            }
-            if (e.key === "Escape") setCorrigiendo(null);
-          }}
-          style={{ ...campoChico, width: "200px" }}
+        <ElegirSubrubro
+          valor={enEdicion.subrubro}
+          opciones={subrubros}
+          alCambiar={(subrubro) => setCorrigiendo({ ...enEdicion, subrubro })}
+          alConfirmar={confirmarCorreccion}
+          alCancelar={() => setCorrigiendo(null)}
+          style={{ width: "220px" }}
         />
         <button
           type="button"
@@ -439,20 +430,15 @@ export default function TareasDelRubro({
             onChange={(u) => setNueva({ ...nueva, unidad: u })}
             style={{ ...campoChico, width: "150px" }}
           />
-          <input
-            type="text"
-            list="subrubros-del-rubro"
-            value={nueva.subrubro}
-            onChange={(e) => setNueva({ ...nueva, subrubro: e.target.value })}
-            placeholder="Subrubro (opcional)"
-            aria-label="Subrubro"
-            style={{ ...campoChico, flex: "0 1 220px" }}
+          <ElegirSubrubro
+            valor={nueva.subrubro}
+            opciones={subrubros}
+            alCambiar={(subrubro) => setNueva({ ...nueva, subrubro })}
+            alConfirmar={() => {
+              if (nueva.nombre.trim()) agregar();
+            }}
+            style={{ flex: "0 1 260px" }}
           />
-          <datalist id="subrubros-del-rubro">
-            {subrubros.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
           <button
             type="button"
             onClick={agregar}
@@ -473,6 +459,98 @@ export default function TareasDelRubro({
  * decenas de tareas y traerlas todas con su composición para abrir una sería
  * pagarlas todas.
  */
+/**
+ * El subrubro de una tarea: un desplegable con los que ya tiene el rubro, y
+ * "Nuevo subrubro…" para escribir uno (pedido del usuario, 29/12/2026: "que
+ * detecte lo que ya se abrió y se pueda elegir del menú desplegable o crear
+ * una nueva"). Antes era un texto con sugerencias que sólo aparecían al
+ * escribir.
+ */
+function ElegirSubrubro({
+  valor,
+  opciones,
+  alCambiar,
+  alConfirmar,
+  alCancelar,
+  style,
+}: {
+  valor: string;
+  opciones: string[];
+  alCambiar: (subrubro: string) => void;
+  alConfirmar?: () => void;
+  alCancelar?: () => void;
+  style?: React.CSSProperties;
+}) {
+  const [creando, setCreando] = useState(false);
+  const lista = [...opciones].sort((a, b) => a.localeCompare(b, "es"));
+  // Uno escrito que todavía no está en la lista también se ve como texto.
+  const escribiendo = creando || (valor.trim() !== "" && !opciones.includes(valor));
+
+  if (escribiendo) {
+    return (
+      <span style={{ display: "flex", gap: "4px", ...style }}>
+        <input
+          type="text"
+          value={valor}
+          autoFocus
+          onChange={(e) => alCambiar(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              alConfirmar?.();
+            }
+            if (e.key === "Escape") alCancelar?.();
+          }}
+          placeholder="Nombre del subrubro nuevo"
+          aria-label="Subrubro nuevo"
+          style={{ ...campoChico, flex: 1, minWidth: 0 }}
+        />
+        {lista.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setCreando(false);
+              alCambiar("");
+            }}
+            title="Volver a elegir uno de la lista"
+            style={{ ...campoChico, cursor: "pointer", width: "auto" }}
+          >
+            Lista
+          </button>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <select
+      value={valor}
+      onChange={(e) => {
+        if (e.target.value === NUEVO_SUBRUBRO) {
+          setCreando(true);
+          alCambiar("");
+        } else {
+          alCambiar(e.target.value);
+        }
+      }}
+      aria-label="Subrubro"
+      title="El título bajo el que se agrupa en la planilla y en el catálogo"
+      style={{ ...campoChico, ...style }}
+    >
+      <option value="">Sin subrubro</option>
+      {lista.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+      <option value={NUEVO_SUBRUBRO}>+ Nuevo subrubro…</option>
+    </select>
+  );
+}
+
+/** Lo que vale "Nuevo subrubro…" en el desplegable: ningún nombre real. */
+const NUEVO_SUBRUBRO = "\u0000nuevo";
+
 function ComposicionDeTarea({
   tarea,
   rubro,
