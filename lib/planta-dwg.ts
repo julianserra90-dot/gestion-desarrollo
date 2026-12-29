@@ -29,7 +29,7 @@
  * tiene el PDF del proyecto si hacen falta.
  */
 
-import { girar, type Escala, type Punto } from "@/lib/planta-dibujo";
+import { girarLibre, marcoGirado, type Escala, type Punto } from "@/lib/planta-dibujo";
 
 /** Un rectángulo en las unidades del archivo, con la Y para arriba. */
 export type Caja = { minX: number; minY: number; maxX: number; maxY: number };
@@ -964,24 +964,25 @@ export function fondoParaElIman(f: FondoCad): FondoParaElIman {
 
 /**
  * El fondo girado como `planoGirado` gira el dibujo: alrededor del 0,0 y
- * corrido para que la imagen vuelva a arrancar en 0,0.
+ * corrido para que la imagen vuelva a arrancar en 0,0. De a cuartos o lo que
+ * haga falta para enderezarlo.
  */
 export function fondoGirado(f: FondoCad, ancho: number, alto: number, grados: number): FondoCad {
   const g = ((grados % 360) + 360) % 360;
   if (g === 0) return f;
-  const corrimiento = g === 90 ? { x: alto, y: 0 } : g === 180 ? { x: ancho, y: alto } : { x: 0, y: ancho };
+  const { corrimiento } = marcoGirado(ancho, alto, g);
   const r = (v: number) => Math.round(v * 10) / 10;
   const pares = (lista: number[]) => {
     const fuera: number[] = [];
     for (let i = 0; i < lista.length; i += 2) {
-      const q = girar({ x: lista[i], y: lista[i + 1] }, g);
+      const q = girarLibre({ x: lista[i], y: lista[i + 1] }, g);
       fuera.push(r(q.x + corrimiento.x), r(q.y + corrimiento.y));
     }
     return fuera;
   };
   const textos = f.textos?.map((t) => {
-    const q = girar({ x: t.x, y: t.y }, g);
-    return { ...t, x: r(q.x + corrimiento.x), y: r(q.y + corrimiento.y), giro: t.giro + g };
+    const q = girarLibre({ x: t.x, y: t.y }, g);
+    return { ...t, x: r(q.x + corrimiento.x), y: r(q.y + corrimiento.y), giro: Math.round((t.giro + g) * 100) / 100 };
   });
   return { ...f, segmentos: pares(f.segmentos), puntos: pares(f.puntos), ...(textos ? { textos } : {}) };
 }

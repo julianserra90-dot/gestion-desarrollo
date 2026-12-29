@@ -6260,3 +6260,57 @@ vez, como el 2D).
   un punto empezado y guardó la regla, y la medida siguió dibujada hasta
   "Borrar la medida". Y en Andonaegui, por la junta de la fachada, de losa a
   losa: 2,93 m, en planta 0,00, pegado al borde.
+
+## Enderezar el plano con una línea (29/12/2026)
+
+Pedido del usuario: "cuando calco las plantas se ven mal, no se alinea
+correctamente en la vertical" (calcando Vigas de Fundación contra Planta
+Baja, en LAR III). No era la escala ni el calco: **la Planta Baja vino del
+DWG torcida 0,44°** —todas sus líneas largas, entre 0,437° y 0,440°— y Vigas
+de Fundación derecha (0,000°). El calco sólo se corre y gira de a cuartos:
+con el punto guía encima, del otro lado del plano la medianera se separaba
+25 píxeles de la imagen. Elegido con el usuario, entre esto y un calco con
+giro libre: **enderezar el plano torcido**, que además deja dibujar derecho.
+
+- **"Enderezar con una línea"**, debajo de ↺ / ↻ Girar 90°, en la solapa
+  Planta ("Orientación del plano") y al calcar. Es una herramienta
+  (`"enderezar"`) que no va en la caja: dos clics sobre una línea que
+  tendría que ser derecha —una medianera, el frente—, con el imán a esquinas
+  y líneas pero **sin la escuadra ni las alineaciones**, que la dejarían
+  derecha de antemano (también se esconde "A escuadra"). Calcando, el calco
+  sigue a la vista. Esc o "Cancelar" vuelven a Punto guía o a Seleccionar.
+- **Manda la línea del plano** (`enderezarPorLinea`): si los dos puntos caen
+  a menos de un imán de una misma línea del DWG o de un muro, de al menos la
+  mitad de largo, se toma el ángulo de esa línea y no el de los clics. De
+  lejos el imán puede pegar cada punta a otra cosa: probado, dos clics de
+  punta a punta dieron 0,61° y con la línea 0,44°. Las auxiliares no
+  cuentan, que son derechas siempre. Sin línea (un PDF sin nada dibujado),
+  valen los dos puntos.
+- Pregunta antes ("La línea del plano está torcida 0,44°. ¿Girar el plano
+  0,44° a favor del reloj para dejarla horizontal?") y gira lo que falta
+  hasta la horizontal o la vertical más cercana, **con todo lo dibujado
+  encima**, y se guarda en el momento, como Girar 90° (`girarElPlano`, la
+  misma acción `girarPlano`). El giro guardado (`Dibujo.giro`) queda como
+  estaba: la planta gira esas décimas en el edificio, que es lo que se
+  quería corregir. Con menos de 0,01° dice que ya está derecha.
+- **El giro acepta cualquier ángulo**: `girarLibre` (exacto de a cuartos,
+  con seno y coseno si no) y `marcoGirado` (el corrimiento y el tamaño
+  nuevo: la imagen crece lo justo para que entren sus cuatro esquinas, que
+  quedan en blanco; 4000 × 1288 enderezada 0,44° da 4010 × 1319), en
+  `lib/planta-dibujo.ts`. Los usan `planoGirado`, `fondoGirado` (las
+  líneas y los textos del DWG) y el lienzo que gira la imagen. Las
+  auxiliares siguen horizontales o verticales y pasan por donde fue a parar
+  su medio.
+- **Arreglado de paso**: `planoGirado` no movía las bases, las escaleras
+  ni los tramos de herrería —se sumaron después que el giro—, así que
+  girar de a cuartos una planta que los tuviera los dejaba en otro lado.
+  Ahora van con el plano, y las bases y las escaleras suman el giro al
+  suyo, como las columnas.
+- Probado con números (las funciones transpiladas y llamadas sueltas): la
+  medianera de la PB queda con 0,000 de pendiente y el mismo largo, la
+  escala mide igual, todo queda adentro de la imagen nueva, las líneas del
+  DWG caen donde el dibujo, y de a cuartos da exactamente lo de antes. En el
+  navegador, en la Planta Baja de LAR III y en una pestaña aparte: los dos
+  clics, la pregunta con 0,44° y Cancelar, y Esc vuelve a Seleccionar sin
+  dejar nada sin guardar. **El giro de verdad no se probó**: escribe en la
+  base y en Drive, y es del usuario hacerlo en su planta.

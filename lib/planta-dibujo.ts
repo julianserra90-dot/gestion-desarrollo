@@ -1290,16 +1290,60 @@ export function girar(p: Punto, grados: number): Punto {
 }
 
 /**
- * El plano girado un cuarto (o media vuelta, o tres cuartos), en sentido
- * horario, **con todo lo que tiene encima**: la imagen cambia de tamaño
- * (girada un cuarto, el ancho pasa a ser el alto) y cada punto del dibujo y de
- * la escala va al lugar que le toca en la imagen girada.
+ * Un punto girado `grados` alrededor del 0,0, en sentido horario como se ve
+ * el plano (la y va hacia abajo). De a cuartos es exacto (`girar`); con
+ * cualquier otro ángulo, con seno y coseno: para enderezar un plano que vino
+ * torcido unas décimas de grado.
+ */
+export function girarLibre(p: Punto, grados: number): Punto {
+  const g = ((grados % 360) + 360) % 360;
+  if (g % 90 === 0) return girar(p, g);
+  const r = (g * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+}
+
+/**
+ * La imagen girada `grados`: cuánto se la corre para que vuelva a arrancar
+ * en 0,0, y su tamaño nuevo. De a cuartos el ancho y el alto se cambian; con
+ * otro ángulo la imagen crece lo justo para que entren sus cuatro esquinas.
+ */
+export function marcoGirado(
+  ancho: number,
+  alto: number,
+  grados: number
+): { corrimiento: Punto; ancho: number; alto: number } {
+  const esquinas = [
+    { x: 0, y: 0 },
+    { x: ancho, y: 0 },
+    { x: 0, y: alto },
+    { x: ancho, y: alto },
+  ].map((q) => girarLibre(q, grados));
+  const minX = Math.min(...esquinas.map((q) => q.x));
+  const minY = Math.min(...esquinas.map((q) => q.y));
+  const maxX = Math.max(...esquinas.map((q) => q.x));
+  const maxY = Math.max(...esquinas.map((q) => q.y));
+  const exacto = (((grados % 360) + 360) % 360) % 90 === 0;
+  return {
+    corrimiento: { x: -minX, y: -minY },
+    ancho: exacto ? Math.round(maxX - minX) : Math.ceil(maxX - minX - 1e-6),
+    alto: exacto ? Math.round(maxY - minY) : Math.ceil(maxY - minY - 1e-6),
+  };
+}
+
+/**
+ * El plano girado un cuarto (o media vuelta, o tres cuartos) o lo que haga
+ * falta para enderezarlo, en sentido horario, **con todo lo que tiene
+ * encima**: la imagen cambia de tamaño (girada un cuarto, el ancho pasa a ser
+ * el alto) y cada punto del dibujo y de la escala va al lugar que le toca en
+ * la imagen girada.
  *
  * Lo que vive sobre un muro —aberturas, capas dibujadas— no tiene puntos
  * propios: va con su muro. Lo que mira hacia un lado del muro (la mano y el
  * lado de una puerta, la cara de referencia) se define sobre la dirección
- * a→b, que gira con él. Las columnas suman el giro al suyo, porque giran
- * alrededor de su ancla.
+ * a→b, que gira con él. Las columnas, las escaleras y las bases suman el giro al
+ * suyo, porque giran alrededor de su ancla.
  *
  * El giro de la planta (`Dibujo.giro`) no se toca acá: quien gira decide qué
  * queda.
@@ -1315,12 +1359,16 @@ export function planoGirado(
   if (g === 0) return { dibujo, escala, ancho, alto };
   // A dónde va un punto de la imagen en la imagen girada: se gira alrededor
   // del 0,0 y se corre para que la imagen vuelva a arrancar en 0,0.
-  const corrimiento = g === 90 ? { x: alto, y: 0 } : g === 180 ? { x: ancho, y: alto } : { x: 0, y: ancho };
+  const marco = marcoGirado(ancho, alto, g);
+  const { corrimiento } = marco;
   const p = (q: Punto): Punto => {
-    const r = girar(q, g);
+    const r = girarLibre(q, g);
     return { x: r.x + corrimiento.x, y: r.y + corrimiento.y };
   };
   const ps = (lista: Punto[]) => lista.map(p);
+  /** El giro propio de una pieza, más el del plano. */
+  const masGiro = (propio: number) => Math.round(((((propio + g) % 360) + 360) % 360) * 1e6) / 1e6;
+  const deACuartos = g % 90 === 0;
   const e = dibujo.estructura;
   return {
     dibujo: {
@@ -1339,7 +1387,7 @@ export function planoGirado(
       })),
       estructura: {
         ...e,
-        columnas: e.columnas.map((c) => ({ ...c, p: p(c.p), giro: (((c.giro + g) % 360) + 360) % 360 })),
+        columnas: e.columnas.map((c) => ({ ...c, p: p(c.p), giro: masGiro(c.giro) })),
         vigas: e.vigas.map((v) => ({ ...v, a: p(v.a), b: p(v.b) })),
         losas: e.losas.map((l) => ({ ...l, puntos: ps(l.puntos) })),
       },
@@ -1347,22 +1395,33 @@ export function planoGirado(
       banquinas: dibujo.banquinas.map((b) => ({ ...b, puntos: ps(b.puntos) })),
       superficies: dibujo.superficies.map((x) => ({ ...x, puntos: ps(x.puntos) })),
       guia: dibujo.guia ? p(dibujo.guia) : null,
+      herreria: {
+        ...dibujo.herreria,
+        tramos: dibujo.herreria.tramos.map((t) => ({ ...t, a: p(t.a), b: p(t.b) })),
+      },
+      escaleras: dibujo.escaleras.map((x) => ({ ...x, p: p(x.p), giro: masGiro(x.giro) })),
+      bases: dibujo.bases.map((b) => ({ ...b, p: p(b.p), giro: masGiro(b.giro) })),
       // Las bocas en muro van con su muro; los centros tienen su punto.
       electricidad: {
         ...dibujo.electricidad,
         bocas: dibujo.electricidad.bocas.map((b) => (b.en === "techo" ? { ...b, p: p(b.p) } : b)),
       },
       // Girada un cuarto, la horizontal pasa a ser vertical: se gira un punto
-      // de ella y se lee la coordenada que le queda fija.
+      // de ella y se lee la coordenada que le queda fija. Enderezada unas
+      // décimas, sigue siendo horizontal y pasa por donde fue a parar su medio.
       auxiliares: dibujo.auxiliares.map((l) => {
+        if (!deACuartos) {
+          const q = p(l.horizontal ? { x: ancho / 2, y: l.en } : { x: l.en, y: alto / 2 });
+          return { ...l, en: l.horizontal ? q.y : q.x };
+        }
         const q = p(l.horizontal ? { x: 0, y: l.en } : { x: l.en, y: 0 });
         const horizontal = g === 180 ? l.horizontal : !l.horizontal;
         return { ...l, horizontal, en: horizontal ? q.y : q.x };
       }),
     },
     escala: escala ? { ...escala, a: p(escala.a), b: p(escala.b) } : null,
-    ancho: g === 180 ? ancho : alto,
-    alto: g === 180 ? alto : ancho,
+    ancho: marco.ancho,
+    alto: marco.alto,
   };
 }
 

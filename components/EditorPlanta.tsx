@@ -142,6 +142,7 @@ import {
   conAcabado,
   distancia,
   escalaHeredada,
+  marcoGirado,
   planoGirado,
   type PlanoConEscala,
   ladosConPuntoAgregado,
@@ -298,6 +299,10 @@ type Herramienta =
   | "abertura"
   | "herreria"
   | "medir"
+  // Enderezar el plano con dos puntos sobre una línea que tendría que ser
+  // derecha. No va en la caja: se llega desde "Orientación del plano" o el
+  // calco.
+  | "enderezar"
   | "copiar"
   | "cortar"
   | "esquina"
@@ -1337,7 +1342,10 @@ export default function EditorPlanta({
   const elegidaParaCalcar = plantasDeObra.find((p) => p.id === calcoDe);
   const mppDelCalco = elegidaParaCalcar ? metrosPorPixel(elegidaParaCalcar.escala) : null;
   const calco =
-    herramienta === "guia" && mpp !== null && mppDelCalco !== null && elegidaParaCalcar?.calco
+    (herramienta === "guia" || herramienta === "enderezar") &&
+    mpp !== null &&
+    mppDelCalco !== null &&
+    elegidaParaCalcar?.calco
       ? { ...elegidaParaCalcar.calco, nombre: elegidaParaCalcar.nombre, mpp: mppDelCalco }
       : null;
   /** Dónde cae el punto guía del calco en este plano: el de esta planta, o el
@@ -3703,13 +3711,15 @@ export default function EditorPlanta({
   const ajustarAlDibujar = (crudo: Punto) =>
     ajustar(crudo, {
       previo: enCurso[enCurso.length - 1] ?? null,
-      ortogonal,
+      // Para enderezar, la línea tiene que salir como está en el plano: la
+      // escuadra y las alineaciones la dejarían derecha de antemano.
+      ortogonal: herramienta === "enderezar" ? false : ortogonal,
       tolerancia: IMAN * u,
       // El primer punto de un ambiente a medio dibujar también atrae: es
       // adonde hay que volver para cerrarlo.
       vertices: [...verticesMenos(), ...enCurso],
       muros: lineasDeApoyo(),
-      guias: conGuias,
+      guias: herramienta === "enderezar" ? false : conGuias,
     });
 
   const ponerPunto = (p: Punto) => {
@@ -3732,6 +3742,17 @@ export default function EditorPlanta({
     if (herramienta === "guia") {
       cambiar({ escala, dibujo: { ...dibujo, guia: p } });
       setSolapa("propiedades");
+      return;
+    }
+
+    // Dos puntos sobre lo que tendría que ser derecho —una medianera—: el
+    // plano gira lo justo para dejarlo horizontal o vertical.
+    if (herramienta === "enderezar") {
+      if (!ultimo) setEnCurso([p]);
+      else if (!mismoPunto(ultimo, p)) {
+        setEnCurso([]);
+        void enderezarPorLinea(ultimo, p);
+      }
       return;
     }
 
@@ -4975,6 +4996,7 @@ export default function EditorPlanta({
       herramienta === "muro" ||
       herramienta === "ambiente" ||
       herramienta === "medir" ||
+      herramienta === "enderezar" ||
       herramienta === "columna" ||
       herramienta === "centro" ||
       herramienta === "viga" ||
@@ -5362,6 +5384,7 @@ export default function EditorPlanta({
       } else if (herramienta === "pegar" || herramienta === "espejo") elegirHerramienta("seleccionar");
       else if (puntosDeCapa.length > 0) setPuntosDeCapa([]);
       else if (enCurso.length > 0) setEnCurso([]);
+      else if (herramienta === "enderezar") elegirHerramienta(calcoDe ? "guia" : "seleccionar");
       else if (reglaMarcada) setReglaMarcada(null);
       else if (medicion) setMedicion(null);
       else if (copiado) setCopiado(null);
@@ -5523,11 +5546,12 @@ export default function EditorPlanta({
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, girado.ancho, girado.alto);
       // El mismo giro que `planoGirado`: alrededor del 0,0 y corrido para que
-      // la imagen vuelva a arrancar en 0,0.
-      if (cuanto === 90) ctx.translate(imagen.alto, 0);
-      else if (cuanto === 180) ctx.translate(imagen.ancho, imagen.alto);
-      else ctx.translate(0, imagen.ancho);
+      // la imagen vuelva a arrancar en 0,0. Enderezando, lo que queda en las
+      // esquinas de la imagen más grande va en blanco.
+      const { corrimiento } = marcoGirado(imagen.ancho, imagen.alto, cuanto);
+      ctx.translate(corrimiento.x, corrimiento.y);
       ctx.rotate((cuanto * Math.PI) / 180);
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(original, 0, 0, imagen.ancho, imagen.alto);
       const archivo = await new Promise<File>((resolve, reject) =>
         lienzo2d.toBlob(
@@ -5561,6 +5585,49 @@ export default function EditorPlanta({
       setError(e instanceof Error ? e.message : "No se pudo girar el plano.");
       setGirandoPlano(false);
     }
+  };
+
+  /**
+   * Endereza el plano por una línea que tendría que ser derecha: lo gira lo
+   * que le falta para quedar horizontal o vertical —la más cercana—, con todo
+   * lo dibujado encima, y se guarda como un giro de a cuartos
+   * (`girarElPlano`). Es para un plano que vino torcido unas décimas de
+   * grado, que de a cuartos no se arregla: la planta gira eso en el edificio,
+   * y su giro guardado (`Dibujo.giro`) queda como estaba.
+   */
+  const enderezarPorLinea = async (a: Punto, b: Punto) => {
+    // Si los dos puntos caen sobre una misma línea del plano —del DWG o un
+    // muro—, manda la línea: de lejos el imán puede pegar cada punta a otra
+    // cosa, y unas décimas de grado es justo lo que se quiere corregir. Las
+    // auxiliares no, que son derechas siempre.
+    const cerca = IMAN * u;
+    const largoDelClic = distancia(a, b);
+    const linea = [...lineasDibujadas(), ...(fondoDelIman && ve("plano") ? fondoDelIman.lineas : [])]
+      .filter((l) => {
+        const largo = distancia(l.a, l.b);
+        if (largo < largoDelClic / 2) return false;
+        const alLado = (q: Punto) =>
+          Math.abs((l.b.x - l.a.x) * (q.y - l.a.y) - (l.b.y - l.a.y) * (q.x - l.a.x)) / largo;
+        return alLado(a) <= cerca && alLado(b) <= cerca;
+      })
+      .sort((x, y) => distancia(y.a, y.b) - distancia(x.a, x.b))[0];
+    const [desde, hasta] = linea ? [linea.a, linea.b] : [a, b];
+    const angulo = (Math.atan2(hasta.y - desde.y, hasta.x - desde.x) * 180) / Math.PI;
+    const derecho = Math.round(angulo / 90) * 90;
+    const falta = Math.round((derecho - angulo) * 1e4) / 1e4;
+    const grados = `${Math.abs(falta).toLocaleString("es-AR", { maximumFractionDigits: 2 })}°`;
+    if (Math.abs(falta) < 0.01) {
+      setError("Esa línea ya está derecha: no hay nada que enderezar.");
+      return;
+    }
+    const si = await preguntar(
+      `La línea${linea ? " del plano" : ""} está torcida ${grados}. ¿Girar el plano ${grados} ${
+        falta > 0 ? "a favor del reloj" : "en contra del reloj"
+      } para dejarla ${derecho % 180 === 0 ? "horizontal" : "vertical"}? Gira con todo lo dibujado encima y se guarda en el momento.`,
+      "Enderezar"
+    );
+    if (!si) return;
+    await girarElPlano(falta, dibujo.giro);
   };
 
   /**
@@ -5598,6 +5665,18 @@ export default function EditorPlanta({
           </button>
         ))}
       </div>
+      {/* Para el que vino torcido unas décimas: de a cuartos no se arregla. */}
+      <button
+        type="button"
+        disabled={girandoPlano}
+        onClick={() => {
+          setEnCurso([]);
+          elegirHerramienta("enderezar");
+        }}
+        style={{ ...ui.secondaryButton, opacity: girandoPlano ? 0.5 : 1 }}
+      >
+        Enderezar con una línea
+      </button>
       <p style={nota}>
         {girandoPlano
           ? "Girando el plano y lo dibujado…"
@@ -5988,6 +6067,7 @@ export default function EditorPlanta({
     herramienta === "muro" ||
     herramienta === "ambiente" ||
     herramienta === "medir" ||
+    herramienta === "enderezar" ||
     herramienta === "viga" ||
     herramienta === "tabique" ||
     herramienta === "losa" ||
@@ -6850,7 +6930,7 @@ export default function EditorPlanta({
         {/* Las ayudas para marcar: son del trazo, no de lo que se selecciona. */}
         {(marcando || herramienta === "seleccionar") && (
           <>
-            {dibujando && (
+            {dibujando && herramienta !== "enderezar" && (
               <label style={mesa.casillaDeMesa}>
                 <input
                   type="checkbox"
@@ -9405,6 +9485,35 @@ export default function EditorPlanta({
                     </p>
                   </div>
                 )}
+              </section>
+            )}
+
+            {herramienta === "enderezar" && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Enderezar el plano</h3>
+                <p style={nota}>
+                  Marcá dos puntos sobre una línea que tendría que ser derecha: una medianera, el frente. Se
+                  pegan a las esquinas y a las líneas del plano. El plano gira lo justo para dejarla horizontal o
+                  vertical, con todo lo dibujado encima, y se guarda en el momento.
+                </p>
+                {calco && (
+                  <p style={nota}>
+                    El calco de <strong style={{ color: CALCO }}>{calco.nombre}</strong> queda a la vista para
+                    comparar; la línea se marca sobre este plano.
+                  </p>
+                )}
+                {girandoPlano && <p style={nota}>Enderezando el plano y lo dibujado…</p>}
+                <button
+                  type="button"
+                  disabled={girandoPlano}
+                  onClick={() => {
+                    setEnCurso([]);
+                    elegirHerramienta(calcoDe ? "guia" : "seleccionar");
+                  }}
+                  style={ui.secondaryButton}
+                >
+                  Cancelar
+                </button>
               </section>
             )}
 
@@ -15936,6 +16045,10 @@ function pistaDe(
       return puntos < 3
         ? "Clic en cada esquina del ambiente."
         : "Para cerrarlo, clic en la primera esquina o Enter.";
+    case "enderezar":
+      return puntos === 0
+        ? "Clic en un punto de una línea que tendría que ser derecha: una medianera, el frente. Esc para cancelar."
+        : "Clic en otro punto de la misma línea, lo más lejos que se pueda: el plano gira lo justo para dejarla derecha.";
     case "medir":
       return puntos === 0
         ? "Clic en dos puntos para ver cuánto hay entre ellos. No se guarda."
@@ -16041,7 +16154,11 @@ const SENTIDOS_DE_COCHERA = [
 
 /** El nombre, en la barra de estado, de las herramientas que no están en la
  *  caja: se llega a ellas desde lo elegido. */
-const NOMBRE_SUELTO: Partial<Record<Herramienta, string>> = { pegar: "Copiar lo elegido", espejo: "Espejar" };
+const NOMBRE_SUELTO: Partial<Record<Herramienta, string>> = {
+  pegar: "Copiar lo elegido",
+  espejo: "Espejar",
+  enderezar: "Enderezar",
+};
 
 /** Cómo sale la unidad repetida: igual, o espejada para la de enfrente. */
 const SENTIDOS_DE_COPIA = [

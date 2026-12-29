@@ -19,6 +19,7 @@ export type NombreHerramienta =
   | "abertura"
   | "herreria"
   | "medir"
+  | "enderezar"
   | "copiar"
   | "cortar"
   | "esquina"
@@ -71,6 +72,15 @@ export default function IconoHerramienta({
 }
 
 const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
+  // Una línea torcida que pasa a ser derecha: el plano que vino girado unas
+  // décimas.
+  enderezar: (
+    <>
+      <path d="M3 19h18" />
+      <path d="M4 14 20 9" strokeDasharray="2.4 2" />
+      <path d="M17 4.5a6 6 0 0 1 2.5 4.5M19.5 9l-2.2-.4M19.5 9l.9-2" />
+    </>
+  ),
   // La flecha del puntero.
   seleccionar: <path d="M6 3.5l12 8.5-5.2 1.1 3 5.6-2.2 1.2-3-5.6L6 18z" />,
   // La cruz de cuatro flechas: correr el plano.
