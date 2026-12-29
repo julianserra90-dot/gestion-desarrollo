@@ -133,6 +133,7 @@ export default async function PlantaPage({
                   guia: p.dibujo.guia,
                   giro: p.dibujo.giro,
                   imagen: { url: `/archivos/${p.imagen.driveId}`, ancho: p.imagen.ancho, alto: p.imagen.alto },
+                  lineas: p.lineasDriveId ? `/archivos/${p.lineasDriveId}` : null,
                 }
               : null,
         }))}

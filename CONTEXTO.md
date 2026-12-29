@@ -6314,3 +6314,26 @@ giro libre: **enderezar el plano torcido**, que además deja dibujar derecho.
   clics, la pregunta con 0,44° y Cancelar, y Esc vuelve a Seleccionar sin
   dejar nada sin guardar. **El giro de verdad no se probó**: escribe en la
   base y en Drive, y es del usuario hacerlo en su planta.
+
+## El calco, nítido con las líneas del DWG (29/12/2026)
+
+Pedido del usuario: "cuando muestro el plano que se calca de fondo queda
+muy pixelado". El calco dibujaba sólo la imagen de la otra planta (4000 px
+de ancho), que de cerca se desarma; el plano propio ya se veía nítido porque
+encima van sus líneas del DWG como vectores.
+
+- Al elegir "Calcar contra …" (`calcarContra`) se bajan las líneas del DWG
+  de esa planta, si salió de uno (`calco.lineas`, que arma la página con su
+  `lineasDriveId`), y se dibujan en magenta con el grosor fijo en pantalla,
+  dentro del mismo grupo que ya corre, gira y escala el calco. Si traen los
+  textos, la imagen no se dibuja; si no, queda tenue debajo. Mientras
+  llegan, o si no se pueden abrir, se ve la imagen como antes. Un calco de
+  PDF sigue con la imagen.
+- La bajada y el dibujo son los mismos del plano propio, sacados a dos
+  funciones sueltas al final del editor: `bajarFondoCad` y
+  `dibujarFondoCad(fondo, colorDeLíneas, colorDeTextos)`. No hay hooks
+  nuevos: un estado (`lineasDelCalco`, con la url de la que son) y la
+  bajada en el clic.
+- Probado en Vigas de Fundación calcando Planta Baja (LAR III), en una
+  pestaña aparte y sin guardar: 3085 líneas y 8 textos en magenta, sin la
+  imagen, y de cerca se ven finas. Quedó "Guardado".

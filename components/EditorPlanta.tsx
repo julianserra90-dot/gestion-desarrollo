@@ -877,6 +877,9 @@ export default function EditorPlanta({
       /** Su `Dibujo.giro`: el calco se gira lo que difieren las dos. */
       giro: number;
       imagen: { url: string; ancho: number; alto: number };
+      /** Las líneas de su DWG, si salió de uno: el calco las dibuja nítidas
+       *  en vez de la imagen. */
+      lineas: string | null;
     } | null;
   } & PlanoConEscala)[];
   guardarPisos: (pisos: Piso[]) => Promise<{ error?: string }>;
@@ -1209,11 +1212,7 @@ export default function EditorPlanta({
     let vigente = true;
     (async () => {
       try {
-        const respuesta = await fetch(urlDeLineas);
-        if (!respuesta.ok || !respuesta.body) throw new Error("sin líneas");
-        const texto = await new Response(respuesta.body.pipeThrough(new DecompressionStream("gzip"))).text();
-        const fondo = leerFondoCad(JSON.parse(texto));
-        if (!fondo) throw new Error("líneas rotas");
+        const fondo = await bajarFondoCad(urlDeLineas);
         if (vigente) setFondoCad(fondo);
       } catch {
         if (vigente) setError("No se pudieron abrir las líneas del DWG: el imán no se va a pegar a ellas.");
@@ -1236,43 +1235,10 @@ export default function EditorPlanta({
    * Un solo trazo para todas las líneas, con el grosor fijo en pantalla
    * (`non-scaling-stroke`): así no se rehace al acercarse.
    */
-  const dibujoDelFondo = useMemo(() => {
-    if (!fondoCad) return null;
-    const s = fondoCad.segmentos;
-    const partes: string[] = [];
-    for (let i = 0; i < s.length; i += 4) partes.push(`M${s[i]} ${s[i + 1]}L${s[i + 2]} ${s[i + 3]}`);
-    return (
-      <g style={{ pointerEvents: "none" }}>
-        <path
-          d={partes.join("")}
-          fill="none"
-          stroke={mesa.MESA.tinta}
-          strokeWidth={1}
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        {fondoCad.textos?.map((t, i) => {
-          const { inicio, interlineado } = inicioDeTexto(t.alto, t.renglones.length, t.vertical);
-          return (
-            <text
-              key={i}
-              transform={`translate(${t.x} ${t.y}) rotate(${t.giro})`}
-              fontSize={t.alto}
-              fontFamily="sans-serif"
-              fill="#4A525D"
-              textAnchor={t.horizontal === 0 ? "start" : t.horizontal === 1 ? "middle" : "end"}
-            >
-              {t.renglones.map((r, j) => (
-                <tspan key={j} x={0} y={inicio + j * interlineado}>
-                  {r}
-                </tspan>
-              ))}
-            </text>
-          );
-        })}
-      </g>
-    );
-  }, [fondoCad]);
+  const dibujoDelFondo = useMemo(
+    () => (fondoCad ? dibujarFondoCad(fondoCad, mesa.MESA.tinta, "#4A525D") : null),
+    [fondoCad]
+  );
   const [guardando, iniciarGuardado] = useTransition();
   const [pasandoCapas, iniciarPaseDeCapas] = useTransition();
 
@@ -1282,6 +1248,15 @@ export default function EditorPlanta({
   const arrastre = useRef<Agarre | null>(null);
   /** La planta contra la que se calca con el punto guía, o null. */
   const [calcoDe, setCalcoDe] = useState<string | null>(null);
+  /**
+   * Las líneas del DWG del calco, ya dibujadas en magenta: nítidas con
+   * cualquier zoom, que su imagen de 4000 px no da (pedido del usuario,
+   * 29/12/2026: "el plano que se calca de fondo queda muy pixelado"). Se
+   * bajan al elegir el calco (`calcarContra`); `url` dice de cuál son.
+   */
+  const [lineasDelCalco, setLineasDelCalco] = useState<{ url: string; conTextos: boolean; dibujo: React.ReactNode } | null>(
+    null
+  );
   /**
    * El calco agarrado: dónde se lo agarró, dónde estaba el punto guía y el
    * dibujo de antes, que entra al historial recién al moverse. Si se suelta
@@ -5587,6 +5562,23 @@ export default function EditorPlanta({
     }
   };
 
+  /** Elige la planta contra la que se calca y, si salió de un DWG, baja sus
+   *  líneas. Mientras llegan, y si no se pueden abrir, se ve su imagen. */
+  const calcarContra = (id: string | null) => {
+    setCalcoDe(id);
+    const url = plantasDeObra.find((p) => p.id === id)?.calco?.lineas ?? null;
+    if (!url || lineasDelCalco?.url === url) return;
+    void bajarFondoCad(url)
+      .then((fondo) =>
+        setLineasDelCalco({
+          url,
+          conTextos: !!fondo.textos,
+          dibujo: dibujarFondoCad(fondo, CALCO, CALCO),
+        })
+      )
+      .catch(() => {});
+  };
+
   /**
    * Endereza el plano por una línea que tendría que ser derecha: lo gira lo
    * que le falta para quedar horizontal o vertical —la más cercana—, con todo
@@ -8483,6 +8475,7 @@ export default function EditorPlanta({
                 const uc = u / k;
                 const G = guiaDelCalco;
                 const giroRelativo = calco.giro - dibujo.giro;
+                const susLineas = calco.lineas && lineasDelCalco?.url === calco.lineas ? lineasDelCalco : null;
                 return (
                   <g style={{ pointerEvents: "none" }}>
                     <g
@@ -8490,15 +8483,21 @@ export default function EditorPlanta({
                     >
                       {/* Su plano, tenue y teñido: es lo que se hace calzar
                           con éste aunque todavía no tenga nada dibujado. */}
-                      <image
-                        href={calco.imagen.url}
-                        x={0}
-                        y={0}
-                        width={calco.imagen.ancho}
-                        height={calco.imagen.alto}
-                        opacity={0.4}
-                        style={{ mixBlendMode: "multiply", filter: "sepia(1) saturate(6) hue-rotate(250deg)" }}
-                      />
+                      {/* Con las líneas de su DWG, la imagen sobra: se ve
+                          mientras llegan, o tenue si no traen los textos. */}
+                      {!susLineas?.conTextos && (
+                        <image
+                          href={calco.imagen.url}
+                          x={0}
+                          y={0}
+                          width={calco.imagen.ancho}
+                          height={calco.imagen.alto}
+                          preserveAspectRatio="none"
+                          opacity={susLineas ? 0.2 : 0.4}
+                          style={{ mixBlendMode: "multiply", filter: "sepia(1) saturate(6) hue-rotate(250deg)" }}
+                        />
+                      )}
+                      {susLineas && <g opacity={0.6}>{susLineas.dibujo}</g>}
                       <g opacity={0.55}>
                         {calco.ambientes.map((puntos, i) => (
                           <polygon
@@ -9551,7 +9550,7 @@ export default function EditorPlanta({
                           <button
                             key={o.id}
                             type="button"
-                            onClick={() => setCalcoDe(calcoDe === o.id ? null : o.id)}
+                            onClick={() => calcarContra(calcoDe === o.id ? null : o.id)}
                             style={calcoDe === o.id ? { ...ui.secondaryButton, borderColor: CALCO, color: CALCO } : ui.secondaryButton}
                           >
                             {calcoDe === o.id ? `Dejar de calcar ${o.nombre}` : `Calcar contra ${o.nombre}`}
@@ -17063,3 +17062,55 @@ const errorBox = {
   marginBottom: "12px",
   fontSize: "14px",
 };
+
+/** Baja y abre las líneas de un DWG guardadas en Drive (un JSON con gzip). */
+async function bajarFondoCad(url: string): Promise<FondoCad> {
+  const respuesta = await fetch(url);
+  if (!respuesta.ok || !respuesta.body) throw new Error("sin líneas");
+  const texto = await new Response(respuesta.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  const fondo = leerFondoCad(JSON.parse(texto));
+  if (!fondo) throw new Error("líneas rotas");
+  return fondo;
+}
+
+/**
+ * Las líneas y los textos de un DWG como vectores: un solo trazo para todas
+ * las líneas, con el grosor fijo en pantalla (`non-scaling-stroke`), así no se
+ * rehace al acercarse. El del plano, en tinta; el del calco, en magenta.
+ */
+function dibujarFondoCad(fondo: FondoCad, colorDeLineas: string, colorDeTextos: string) {
+  const s = fondo.segmentos;
+  const partes: string[] = [];
+  for (let i = 0; i < s.length; i += 4) partes.push(`M${s[i]} ${s[i + 1]}L${s[i + 2]} ${s[i + 3]}`);
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <path
+        d={partes.join("")}
+        fill="none"
+        stroke={colorDeLineas}
+        strokeWidth={1}
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {fondo.textos?.map((t, i) => {
+        const { inicio, interlineado } = inicioDeTexto(t.alto, t.renglones.length, t.vertical);
+        return (
+          <text
+            key={i}
+            transform={`translate(${t.x} ${t.y}) rotate(${t.giro})`}
+            fontSize={t.alto}
+            fontFamily="sans-serif"
+            fill={colorDeTextos}
+            textAnchor={t.horizontal === 0 ? "start" : t.horizontal === 1 ? "middle" : "end"}
+          >
+            {t.renglones.map((r, j) => (
+              <tspan key={j} x={0} y={inicio + j * interlineado}>
+                {r}
+              </tspan>
+            ))}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
