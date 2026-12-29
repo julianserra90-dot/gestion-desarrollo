@@ -15333,25 +15333,28 @@ function CamposDeBase({
         />
       </label>
 
+      {/* Como el resto del panel: el espesor en media columna, con su
+          aclaración al lado, y la tarea a todo el ancho, como la de la base
+          (pedido del usuario, 29/12/2026: "eso se debería ver prolijo"; el
+          rótulo largo partía en dos renglones y la tarea se cortaba). */}
       <h4 style={subtitulo}>Hormigón de limpieza</h4>
       <div style={dosCampos}>
         <label style={campo}>
-          <span style={rotulo}>
-            Espesor (m) <span style={{ color: "#888", fontWeight: 400 }}>0 sin limpieza</span>
-          </span>
+          <span style={rotulo}>Espesor (m)</span>
           <CampoMetros valor={valores.limpieza} desdeCero alCambiar={(limpieza) => alCambiar({ limpieza })} />
         </label>
-        <label style={campo}>
-          <span style={rotulo}>Tarea (m³ o m²)</span>
-          <SelectorDeTipoDeMuro
-            valor={valores.tareaLimpieza}
-            tipos={tareasDeLimpieza}
-            alCambiar={(tareaLimpieza) => alCambiar({ tareaLimpieza })}
-            primero={["Estructuras"]}
-            vacio="Sin tarea: no se pasa"
-          />
-        </label>
+        <p style={{ ...nota, alignSelf: "end", paddingBottom: "10px" }}>Con 0, sin limpieza.</p>
       </div>
+      <label style={campo}>
+        <span style={rotulo}>Tarea del cómputo (m³ o m²)</span>
+        <SelectorDeTipoDeMuro
+          valor={valores.tareaLimpieza}
+          tipos={tareasDeLimpieza}
+          alCambiar={(tareaLimpieza) => alCambiar({ tareaLimpieza })}
+          primero={["Estructuras"]}
+          vacio="Sin tarea: no se pasa"
+        />
+      </label>
 
       {calculo && (
         <Medidas
