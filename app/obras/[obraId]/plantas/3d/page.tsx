@@ -7,7 +7,7 @@ import * as ui from "@/components/ui";
 import * as mesa from "@/lib/mesa-tecnica";
 import { getObraPorSlug } from "@/lib/obras";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
-import { type Modelo, modeloDePlanta } from "@/lib/planta-3d";
+import { esquinaDeLasGuiadas, type Modelo, modeloDePlanta } from "@/lib/planta-3d";
 import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
 import {
   getPisos,
@@ -68,17 +68,23 @@ export default async function Edificio3DPage({
   const tareasElectricas = tareasDeBoca(tareasDelCatalogo);
   const revestimientos = new Set(tareasDelCatalogo.filter((t) => t.rubro === "Revestimientos").map((t) => t.id));
 
-  // Se apilan por el punto guía sólo si lo tienen todas las que entran al
-  // edificio: una sin él no tendría con qué alinearse con las demás.
+  // Las que tienen punto guía se apilan por él. Si a alguna le falta, ésa
+  // apoya su esquina en la de las que sí, ya alineadas: antes una sola sin él
+  // dejaba a todas por su esquina, y las que no ocupan lo mismo —las bases,
+  // las vigas de fundación— quedaban corridas (pedido del usuario, 29/12/2026).
   const delEdificio = plantas.filter((p) => p.escala && pisosDeObra.some((piso) => piso.plantaId === p.id));
   const sinGuia = delEdificio.filter((p) => p.dibujo.guia === null).map((p) => p.nombre);
   const porGuia = delEdificio.length > 0 && sinGuia.length === 0;
+  const algunaConGuia = delEdificio.some((p) => p.dibujo.guia !== null);
 
-  // El modelo de cada planta que algún piso usa, una sola vez.
+  // El modelo de cada planta que algún piso usa, una sola vez: primero las que
+  // tienen punto guía, que dan la esquina para las demás.
   const modelos: Record<string, Modelo> = {};
-  for (const planta of plantas) {
+  const conPiso = plantas.filter((p) => pisosDeObra.some((piso) => piso.plantaId === p.id));
+  const guiadas = conPiso.filter((p) => p.dibujo.guia !== null);
+  const armar = (planta: (typeof plantas)[number], apilado: Parameters<typeof modeloDePlanta>[6]) => {
     const suPiso = pisosDeObra.find((p) => p.plantaId === planta.id);
-    if (!suPiso) continue;
+    if (!suPiso) return;
     // Los muros con lo de su tipo al día: su revestimiento es la piel que se
     // dibuja delante del hormigón.
     // Y las cajas sin tarea con la de su símbolo, como en el cómputo.
@@ -100,11 +106,14 @@ export default async function Edificio3DPage({
       mapaDeTipos,
       subtareas,
       revestimientos,
-      porGuia,
+      apilado,
       porcentajesDeLaObra(obra)
     );
     if (modelo && modelo.solidos.length > 0) modelos[planta.id] = modelo;
-  }
+  };
+  for (const planta of guiadas) armar(planta, algunaConGuia);
+  const esquina = porGuia ? null : esquinaDeLasGuiadas(guiadas.map((p) => modelos[p.id] ?? null));
+  for (const planta of conPiso) if (planta.dibujo.guia === null) armar(planta, esquina ? { esquina } : false);
 
   // El avance: las tareas que el dibujo lleva, con su rubro y lo que el
   // cómputo tiene de cada una, y lo ya marcado como hecho, piso por piso.
@@ -247,14 +256,15 @@ export default async function Edificio3DPage({
       </Volver>
       <h2 key="titulo" style={titulo}>{obra.nombre}</h2>
       {/* Con más de una planta, cómo se alinean: el punto guía se marca en el
-          editor, y una que no lo tiene deja a todas apiladas por su esquina. */}
+          editor, y la que no lo tiene va por su esquina. */}
       {delEdificio.length > 1 && !porGuia && (
         <span
           key="guia"
           style={avisoDeGuia}
           title="Marcá el mismo punto en cada planta con la herramienta Punto guía del editor, y el 3D las apila por ahí."
         >
-          Apiladas por su esquina: falta el punto guía en {sinGuia.join(", ")}
+          {algunaConGuia ? "Sin punto guía, van por su esquina:" : "Apiladas por su esquina: falta el punto guía en"}{" "}
+          {sinGuia.join(", ")}
         </span>
       )}
     </div>

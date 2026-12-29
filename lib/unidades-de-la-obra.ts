@@ -1,6 +1,6 @@
 // SÓLO SERVIDOR.
 import { getInversores } from "@/lib/inversores";
-import { modeloDePlanta } from "@/lib/planta-3d";
+import { esquinaDeLasGuiadas, type Modelo, modeloDePlanta } from "@/lib/planta-3d";
 import { metrosPorPixel } from "@/lib/planta-dibujo";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { getPisos, getPlantas, getTiposDeMuroDeObra } from "@/lib/plantas";
@@ -182,15 +182,25 @@ export async function getEdificioDeVenta(
   pisos: Awaited<ReturnType<typeof getPisos>>
 ): Promise<EdificioDeVenta> {
   const tipos = new Map((await getTiposDeMuroDeObra(obra.id)).map((t) => [t.id, t]));
-  // Por el punto guía sólo si lo tienen todas las del edificio, como en el 3D.
-  const delEdificio = plantas.filter((p) => p.escala && pisos.some((piso) => piso.plantaId === p.id));
+  // Las que tienen punto guía, por él; las que no, por su esquina contra la
+  // de ésas: como en el 3D de la obra.
+  const delEdificio = plantas
+    .filter((p) => p.escala && pisos.some((piso) => piso.plantaId === p.id))
+    .sort((a, b) => Number(b.dibujo.guia !== null) - Number(a.dibujo.guia !== null));
   const porGuia = delEdificio.length > 0 && delEdificio.every((p) => p.dibujo.guia !== null);
+  const algunaConGuia = delEdificio.some((p) => p.dibujo.guia !== null);
+  const modelosGuiados: Modelo[] = [];
+  let esquina: { x: number; y: number } | null | undefined;
 
   const muros: EdificioDeVenta["muros"] = {};
   const superficies: EdificioDeVenta["superficies"] = {};
   for (const planta of delEdificio) {
     const suPiso = pisos.find((p) => p.plantaId === planta.id);
     if (!suPiso) continue;
+    const conGuia = planta.dibujo.guia !== null;
+    // Las guiadas van primero: al llegar a la primera sin punto guía, su
+    // esquina ya está.
+    if (!conGuia && esquina === undefined) esquina = porGuia ? null : esquinaDeLasGuiadas(modelosGuiados);
     const modelo = modeloDePlanta(
       { ...planta, dibujo: { ...planta.dibujo, muros: conSusTipos(planta.dibujo.muros, tipos) } },
       suPiso.altura,
@@ -198,10 +208,11 @@ export async function getEdificioDeVenta(
       tipos,
       new Map(),
       new Set(),
-      porGuia,
+      conGuia ? algunaConGuia : esquina ? { esquina } : false,
       porcentajesDeLaObra(obra)
     );
     if (!modelo) continue;
+    if (conGuia) modelosGuiados.push(modelo);
     muros[planta.id] = modelo.solidos
       .filter((s) => s.clase === "muro")
       .map((s) => ({ puntos: s.puntos, desde: s.desde, hasta: s.hasta }));

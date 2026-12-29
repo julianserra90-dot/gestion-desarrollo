@@ -6337,3 +6337,23 @@ encima van sus líneas del DWG como vectores.
 - Probado en Vigas de Fundación calcando Planta Baja (LAR III), en una
   pestaña aparte y sin guardar: 3085 líneas y 8 textos en magenta, sin la
   imagen, y de cerca se ven finas. Quedó "Guardado".
+
+## El 3D apila por el punto guía aunque falte en algunas (29/12/2026)
+
+Pedido del usuario: "en planta está todo alineado Planta Baja con Bases y
+Vigas de Fundación, pero en el 3D se ve desfasado". En LAR III faltaba el
+punto guía en Planta tipo, Planta 4° y Terraza, y con una sola sin él el 3D
+apilaba **todas** por la esquina de su huella. Bases y Vigas no ocupan lo
+mismo —las zapatas, las vigas—, así que sus esquinas no coincidían: la
+columna de Vigas quedaba corrida del tronco de su base.
+
+- Ahora las que tienen punto guía van siempre por él, y la que no lo tiene
+  apoya la esquina de su huella, girada por su `Dibujo.giro`, en la esquina
+  de las que sí, ya alineadas (`esquinaDeLasGuiadas`, en
+  `lib/planta-3d.ts`). `modeloDePlanta` recibe en `porGuia` `true`, `false` o
+  `{ esquina }`. Si ninguna tiene punto guía, todo sigue como antes.
+- Lo mismo en el 3D de venta (`getEdificioDeVenta`), que tiene que caer
+  igual. El aviso del 3D dice "Sin punto guía, van por su esquina: …".
+- Probado en el 3D de LAR III, leyendo el modelo que manda la página: la
+  columna de Vigas (x −8,855 a −8,155, y −1,269 a −1,129) cae sobre el
+  tronco de su base (−8,854 a −8,154, −1,27 a −1,14), al milímetro.

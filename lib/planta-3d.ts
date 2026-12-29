@@ -307,11 +307,14 @@ type EnObra = Solido & { grupo: string };
  * id, para decir de qué es cada cosa.
  *
  * Cada planta se calcó sobre su propio plano, con su propio origen. Con
- * `porGuia` —todas las plantas del edificio tienen su punto guía— se corre
- * para que el punto guía quede en 0,0, y así las plantas se apilan alineadas
- * por ese lugar común. Si no, la huella se corre para que arranque en 0,0:
- * apiladas por su esquina coinciden si todos los pisos ocupan lo mismo, que es
- * lo de casi todo edificio entre medianeras.
+ * `porGuia` se corre para que el punto guía quede en 0,0, y así las plantas
+ * se apilan alineadas por ese lugar común. Si no, la huella se corre para que
+ * arranque en 0,0: apiladas por su esquina coinciden si todos los pisos ocupan
+ * lo mismo, que es lo de casi todo edificio entre medianeras.
+ *
+ * Cuando sólo algunas tienen punto guía (`porGuia` con `esquina`), ésas van
+ * por él, y la que no lo tiene apoya su esquina en `esquina`: la de las que sí,
+ * ya alineadas (`esquinaDeLasGuiadas`), y girada a como está el edificio.
  */
 export function modeloDePlanta(
   planta: { dibujo: Dibujo; escala: Escala | null; altura: number },
@@ -322,8 +325,11 @@ export function modeloDePlanta(
   subtareas: Map<string, string[]> = new Map(),
   /** Las tareas que revisten: hasta dónde llegan es desde dónde se pinta. */
   revestimientos: Set<string> = new Set(),
-  /** Apilar por el punto guía y no por la esquina: sólo si todas lo tienen. */
-  porGuia = false,
+  /**
+   * Apilar por el punto guía y no por la esquina: `true` si todas lo tienen;
+   * si sólo algunas, dónde va la esquina de las que no, en metros del modelo.
+   */
+  porGuia: boolean | { esquina: { x: number; y: number } } = false,
   /** A cuánto se vende cada tipo de superficie en la obra. */
   porcentajes: PorcentajesDeVenta = PORCENTAJES_INICIALES
 ): Modelo | null {
@@ -1693,14 +1699,38 @@ export function modeloDePlanta(
   }
   // Lo que se le resta a todo: el punto guía, si se apila por ahí; si no, la
   // esquina de la huella.
-  const conGuia = porGuia && dibujo.guia !== null;
-  const { x: x0, y: y0 } =
-    conGuia && dibujo.guia ? { x: dibujo.guia.x * mpp, y: dibujo.guia.y * mpp } : { x: minX, y: minY };
+  const entreGuiadas = typeof porGuia === "object" ? porGuia.esquina : null;
+  const conGuia = porGuia !== false && dibujo.guia !== null;
   // Por el punto guía, además, la planta se gira a como está el edificio
-  // (`Dibujo.giro`): una lámina puede tener el lote acostado.
-  const giro = conGuia ? dibujo.giro : 0;
+  // (`Dibujo.giro`): una lámina puede tener el lote acostado. Y también la
+  // que va por su esquina entre las que van por el punto guía.
+  const giro = conGuia || entreGuiadas ? dibujo.giro : 0;
+  let x0 = minX;
+  let y0 = minY;
+  let corrida = { x: 0, y: 0 };
+  if (conGuia && dibujo.guia) {
+    x0 = dibujo.guia.x * mpp;
+    y0 = dibujo.guia.y * mpp;
+  } else if (entreGuiadas) {
+    // Su esquina, ya girada, a la de las que van por el punto guía.
+    x0 = 0;
+    y0 = 0;
+    let rx = Infinity;
+    let ry = Infinity;
+    for (const solido of enObra) {
+      for (let i = 0; i < solido.puntos.length; i += 2) {
+        const p = girar({ x: solido.puntos[i], y: solido.puntos[i + 1] }, giro);
+        rx = Math.min(rx, p.x);
+        ry = Math.min(ry, p.y);
+      }
+    }
+    corrida = { x: entreGuiadas.x - rx, y: entreGuiadas.y - ry };
+  }
   /** Un punto del plano, en metros, a donde va en el modelo. */
-  const alModelo = (x: number, y: number) => girar({ x: x - x0, y: y - y0 }, giro);
+  const alModelo = (x: number, y: number) => {
+    const p = girar({ x: x - x0, y: y - y0 }, giro);
+    return { x: p.x + corrida.x, y: p.y + corrida.y };
+  };
   // Al milímetro: el modelo viaja al navegador, y no hace falta más.
   const corridos = enObra.map((s) => ({
     ...s,
@@ -2080,4 +2110,22 @@ function dosDecimales(n: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(n);
+}
+
+/**
+ * La esquina de las plantas que van por el punto guía, ya alineadas, en
+ * metros del modelo: donde apoya la suya la que no lo tiene. Null si ninguna.
+ */
+export function esquinaDeLasGuiadas(modelos: (Modelo | null)[]): { x: number; y: number } | null {
+  let x = Infinity;
+  let y = Infinity;
+  for (const modelo of modelos) {
+    for (const solido of modelo?.solidos ?? []) {
+      for (let i = 0; i < solido.puntos.length; i += 2) {
+        x = Math.min(x, solido.puntos[i]);
+        y = Math.min(y, solido.puntos[i + 1]);
+      }
+    }
+  }
+  return Number.isFinite(x) ? { x, y } : null;
 }
