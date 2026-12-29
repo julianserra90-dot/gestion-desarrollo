@@ -115,6 +115,7 @@ import {
   type Estructura,
   type Mano,
   type Material,
+  type Losa,
   type Muro,
   type Punto,
   type Referencia,
@@ -189,6 +190,7 @@ import {
   enElCorte,
   medirEstructura,
   nivelesDeLosa,
+  nivelPropioDeLosa,
   nombreQueSigue,
   prismasDeHormigon,
   normalizarGiro,
@@ -264,6 +266,7 @@ import {
   calcularBase,
   conCota,
   conLados,
+  igualarCotas,
   conTronco,
   cotasDe,
   troncoDeArriba,
@@ -1706,10 +1709,12 @@ export default function EditorPlanta({
         if (!boca) return null;
         return boca.en === "muro" ? { tipo: "muro", id: boca.muroId } : { tipo: "boca", id: boca.id };
       }
-      // La escalera y la base todavía no se copian ni se espejan con lo demás.
+      // La escalera todavía no se copia ni se espeja con lo demás. La base sí
+      // (pedido del usuario, 29/12/2026: "para agilizar el armado").
       case "escalera":
-      case "base":
         return null;
+      case "base":
+        return { tipo: "base", id: sel.id };
       default:
         return { tipo: sel.tipo, id: sel.id };
     }
@@ -1739,6 +1744,7 @@ export default function EditorPlanta({
       case "columna":
       case "viga":
       case "losa":
+      case "base":
         return ve("estructura");
       case "boca":
         return ve("electricidad");
@@ -2479,6 +2485,9 @@ export default function EditorPlanta({
           tarea: moldeDeLosa.tarea,
           espesor: moldeDeLosa.espesor,
           bajoNpt: null,
+          nivelDesde: "sostiene",
+          nivelDe: "arriba",
+          nivel: null,
           vistas: [],
           fondoVisto: false,
         },
@@ -5060,7 +5069,10 @@ export default function EditorPlanta({
           min: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
           max: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) },
         };
-        const tomadas = piezasEnRectangulo(dibujo, caja, b.x >= a.x, seVePieza, huellas).filter(
+        // Las bases se miran por su contorno, como las columnas por su huella.
+        const conBases = new Map(huellas);
+        for (const base of bases) conBases.set(base.id, calculosDeBases.get(base.id)?.contorno ?? [base.p]);
+        const tomadas = piezasEnRectangulo(dibujo, caja, b.x >= a.x, seVePieza, conBases).filter(
           (t) => !piezas.some((p) => p.tipo === t.tipo && p.id === t.id)
         );
         piezas = [...piezas, ...tomadas];
@@ -11863,41 +11875,106 @@ export default function EditorPlanta({
                   alCambiar={(cambios) => cambiarPieza("losas", losaElegida.id, cambios)}
                   medida={encofrado?.piezas.find((p) => p.id === losaElegida.id)}
                 />
-                <div style={dosCampos}>
-                  <label style={campo}>
-                    <span style={rotulo}>Espesor (m)</span>
-                    <CampoMetros
-                      key={losaElegida.id}
-                      valor={losaElegida.espesor}
-                      alCambiar={(espesor) => cambiarPieza("losas", losaElegida.id, { espesor })}
-                    />
-                  </label>
-                  <label style={campo}>
-                    <span style={rotulo}>Nivel, desde el NPT (m)</span>
-                    <CampoBajoNpt
-                      key={losaElegida.id}
-                      valor={losaElegida.bajoNpt}
-                      vacio={
-                        estructura.bajoNpt !== null
-                          ? `${formatNivel(-estructura.bajoNpt)} — el de la planta`
-                          : "sin definir"
-                      }
-                      alCambiar={(bajoNpt) => cambiarPieza("losas", losaElegida.id, { bajoNpt })}
-                    />
-                  </label>
-                </div>
-                {/* Sólo si no es lo de toda la planta: una losa rebajada. */}
-                <p style={nota}>
-                  Dónde queda su cara de arriba respecto del piso terminado que sostiene: −0,05 es
-                  cinco centímetros más abajo. Vacío, lo de toda la planta.
-                  {pisoAPiso === null && " Hace falta que la planta sea de algún piso de la obra."}
-                </p>
+                {/* El nivel, con desde dónde se toma y a qué cara (pedido del
+                    usuario, 29/12/2026): del piso que sostiene —lo de
+                    siempre— o del NPT de esta planta, a la cara de arriba o
+                    al fondo. Rótulos cortos: cada par, en un renglón. */}
+                {(() => {
+                  const l = losaElegida;
+                  const medida = hormigon?.losas.find((m) => m.id === l.id);
+                  const deLaPlanta =
+                    estructura.bajoNpt !== null ? `${formatNivel(-estructura.bajoNpt)} — el de la planta` : "sin definir";
+                  const alMilimetro = (n: number) => Math.round(n * 1000) / 1000;
+                  // Cambiar de referencia no mueve la losa: el número se
+                  // vuelve a contar desde lo nuevo. La que va con lo de toda
+                  // la planta sigue así.
+                  const referencia = (cambios: Partial<Pick<Losa, "nivelDesde" | "nivelDe">>) => {
+                    const desde = cambios.nivelDesde ?? l.nivelDesde;
+                    const de = cambios.nivelDe ?? l.nivelDe;
+                    const base = { nivelDesde: desde, nivelDe: de };
+                    if (!nivelPropioDeLosa(l) || !medida) {
+                      cambiarPieza("losas", l.id, base);
+                      return;
+                    }
+                    const cara = de === "fondo" ? medida.desde : medida.hasta;
+                    if (desde === "planta") {
+                      cambiarPieza("losas", l.id, { ...base, nivel: alMilimetro(cara) });
+                    } else if (pisoAPiso !== null && pisoAPiso - cara >= 0) {
+                      cambiarPieza("losas", l.id, { ...base, bajoNpt: alMilimetro(pisoAPiso - cara) });
+                    } else {
+                      cambiarPieza("losas", l.id, base);
+                    }
+                  };
+                  return (
+                    <>
+                      <div style={dosCampos}>
+                        <label style={campo}>
+                          <span style={rotulo}>Espesor (m)</span>
+                          <CampoMetros
+                            key={l.id}
+                            valor={l.espesor}
+                            alCambiar={(espesor) => cambiarPieza("losas", l.id, { espesor })}
+                          />
+                        </label>
+                        <label style={campo}>
+                          <span style={rotulo}>Nivel (m)</span>
+                          {l.nivelDesde === "planta" ? (
+                            <CampoNivel
+                              key={`${l.id}-planta`}
+                              valor={l.nivel}
+                              vacio={deLaPlanta}
+                              alCambiar={(nivel) => cambiarPieza("losas", l.id, { nivel })}
+                            />
+                          ) : (
+                            <CampoBajoNpt
+                              key={`${l.id}-sostiene`}
+                              valor={l.bajoNpt}
+                              vacio={deLaPlanta}
+                              alCambiar={(bajoNpt) => cambiarPieza("losas", l.id, { bajoNpt })}
+                            />
+                          )}
+                        </label>
+                      </div>
+                      <label style={campo}>
+                        <span style={rotulo}>Nivel medido desde</span>
+                        <select
+                          value={l.nivelDesde}
+                          onChange={(e) => referencia({ nivelDesde: e.target.value as Losa["nivelDesde"] })}
+                          style={ui.input}
+                        >
+                          <option value="sostiene">El piso de arriba, que sostiene</option>
+                          <option value="planta">El NPT de esta planta</option>
+                        </select>
+                      </label>
+                      <label style={campo}>
+                        <span style={rotulo}>Hasta</span>
+                        <select
+                          value={l.nivelDe}
+                          onChange={(e) => referencia({ nivelDe: e.target.value as Losa["nivelDe"] })}
+                          style={ui.input}
+                        >
+                          <option value="arriba">La cara de arriba de la losa</option>
+                          <option value="fondo">El fondo de la losa</option>
+                        </select>
+                      </label>
+                      <p style={nota}>
+                        {l.nivelDesde === "planta"
+                          ? `Desde el piso terminado de esta planta: 0 es en el piso, +0,60 sesenta centímetros más arriba.`
+                          : `Desde el piso terminado que sostiene: −0,05 es cinco centímetros más abajo.`}{" "}
+                        Vacío, lo de toda la planta.
+                        {l.nivelDesde === "sostiene" &&
+                          pisoAPiso === null &&
+                          " Hace falta que la planta sea de algún piso de la obra."}
+                      </p>
+                    </>
+                  );
+                })()}
                 {(() => {
                   const medida = hormigon?.losas.find((l) => l.id === losaElegida.id);
                   return medida ? (
                     <>
                       <Renglon nombre="Superficie">{formatM2(medida.superficie)}</Renglon>
-                      <Renglon nombre="Nivel">
+                      <Renglon nombre="Fondo a cara de arriba">
                         {formatNivel(medida.desde)} a {formatNivel(medida.hasta)}
                       </Renglon>
                       <Renglon nombre="Hormigón" fuerte>
@@ -14331,6 +14408,7 @@ function SiluetaDePiezas({
   const superficies = ids("superficie");
   const columnas = ids("columna");
   const vigas = ids("viga");
+  const bases = ids("base");
   const tramos = ids("herreria");
   const bocas = ids("boca");
   const contornos = [
@@ -14377,6 +14455,15 @@ function SiluetaDePiezas({
             <polygon key={v.id} points={enPuntos(huellaDeViga(v, mpp))} {...trazo} />
           ) : (
             <line key={v.id} x1={v.a.x} y1={v.a.y} x2={v.b.x} y2={v.b.y} {...trazo} />
+          )
+        )}
+      {dibujo.bases
+        .filter((b) => bases.has(b.id))
+        .map((b) =>
+          mpp !== null ? (
+            <polygon key={b.id} points={enPuntos(calcularBase(b, mpp, b.altura).contorno)} {...trazo} />
+          ) : (
+            <circle key={b.id} cx={b.p.x} cy={b.p.y} r={6 * u} {...trazo} />
           )
         )}
       {dibujo.herreria.tramos
@@ -15162,6 +15249,36 @@ function CamposDeBase({
       <CampoMetros valor={valores[l]} alCambiar={(n) => alCambiar(conCota(valores, l, n))} />
     </label>
   );
+  const igualar = (sentido: "a1" | "a2", titulo: string) => {
+    const [x, y] = sentido === "a1" ? [valores.izquierda, valores.derecha] : [valores.arriba, valores.abajo];
+    const iguales = Math.abs(x - y) < 0.0005;
+    return (
+      // Un rótulo vacío arriba, como el de los campos: el botón queda a la
+      // altura de los dos números y del mismo alto.
+      <div style={{ display: "grid", gridTemplateRows: "auto 1fr", gap: "6px" }}>
+        <span style={rotulo} aria-hidden>
+          &nbsp;
+        </span>
+        <button
+          type="button"
+          onClick={() => alCambiar(igualarCotas(valores, sentido))}
+          disabled={iguales}
+          title={iguales ? "Ya son iguales" : titulo}
+          aria-label={titulo}
+          style={{
+            ...botonHerramienta,
+            padding: "0 10px",
+            fontSize: "16px",
+            fontWeight: 700,
+            opacity: iguales ? 0.4 : 1,
+            cursor: iguales ? "default" : "pointer",
+          }}
+        >
+          =
+        </button>
+      </div>
+    );
+  };
   return (
     <>
       <div style={dosCampos}>
@@ -15254,12 +15371,16 @@ function CamposDeBase({
         </label>
       </div>
       <span style={rotulo}>Del eje de la columna a cada borde (m)</span>
-      <div style={dosCampos}>
+      {/* Entre cada par, "=" las iguala: la columna al centro en ese
+          sentido, con A1 y A2 como estaban. */}
+      <div style={paresDeCotas}>
         {cota("izquierda", "Izquierda")}
+        {igualar("a1", "Igualar izquierda y derecha: la columna al centro de A1")}
         {cota("derecha", "Derecha")}
       </div>
-      <div style={dosCampos}>
+      <div style={paresDeCotas}>
         {cota("arriba", "Arriba")}
+        {igualar("a2", "Igualar arriba y abajo: la columna al centro de A2")}
         {cota("abajo", "Abajo")}
       </div>
       <div style={dosCampos}>
@@ -16339,6 +16460,13 @@ const dosCampos = {
   display: "grid",
   gridTemplateColumns: "1fr 1fr",
   gap: "10px",
+};
+
+/** Dos cotas con el botón de igualarlas en el medio. */
+const paresDeCotas = {
+  display: "grid",
+  gridTemplateColumns: "1fr auto 1fr",
+  gap: "6px",
 };
 
 const rotulo = {

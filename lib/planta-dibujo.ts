@@ -600,6 +600,20 @@ export type Losa = {
    */
   bajoNpt: number | null;
   /**
+   * Desde dónde se toma su nivel (pedido del usuario, 29/12/2026): del piso
+   * terminado que sostiene, con `bajoNpt` —lo de siempre—, o del NPT de la
+   * planta, con `nivel`. Una losa de fundación o una platea se ubican
+   * mejor desde el piso donde apoyan.
+   */
+  nivelDesde: "sostiene" | "planta";
+  /** Qué cara de la losa queda en ese nivel: la de arriba o el fondo. */
+  nivelDe: "arriba" | "fondo";
+  /**
+   * Con `nivelDesde` "planta": el nivel de esa cara sobre el NPT de la
+   * planta, en metros y con su signo. Null: lo de toda la planta.
+   */
+  nivel: number | null;
+  /**
    * Qué cantos quedan de hormigón visto, por su borde: el `i` va del punto
    * `i` al que sigue.
    */
@@ -1683,6 +1697,11 @@ function leerEstructura(valor: unknown): Estructura {
       tarea: idDeTarea(r.tarea),
       espesor: medida(r.espesor, LOSA_INICIAL.espesor),
       bajoNpt: noNegativo(r.bajoNpt),
+      // Una losa de antes se mide como siempre: desde el piso que sostiene,
+      // a su cara de arriba.
+      nivelDesde: r.nivelDesde === "planta" ? "planta" : "sostiene",
+      nivelDe: r.nivelDe === "fondo" ? "fondo" : "arriba",
+      nivel: numero(r.nivel),
       vistas: lados(r.vistas, puntos.length),
       fondoVisto: r.fondoVisto === true,
     });

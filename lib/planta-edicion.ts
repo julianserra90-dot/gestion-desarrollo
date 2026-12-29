@@ -51,7 +51,8 @@ const EDITABLE: Record<string, Record<string, Regla>> = {
   },
   // El nivel de una losa llega con su signo —-0,05— y se guarda como cuánto
   // más abajo queda, en positivo (`aplicarCambio`).
-  losa: { espesor: MAYOR_QUE_CERO, bajoNpt: NIVEL_O_NADA },
+  // `nivel` es el de la que se mide desde el NPT de la planta: con su signo.
+  losa: { espesor: MAYOR_QUE_CERO, bajoNpt: NIVEL_O_NADA, nivel: NIVEL_O_NADA },
 };
 
 /**

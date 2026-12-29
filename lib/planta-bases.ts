@@ -288,6 +288,25 @@ export function conCota(
 }
 
 /**
+ * Iguala las dos cotas de un sentido —izquierda y derecha (A1) o arriba y
+ * abajo (A2)—: la columna queda al centro en ese sentido, sin cambiar la
+ * medida de la base (pedido del usuario, 29/12/2026: "un botón central entre
+ * los formularios que permita igualar las medidas").
+ */
+export function igualarCotas(
+  base: Pick<Base, LadoDeBase | "troncoAncho" | "troncoProfundidad">,
+  sentido: "a1" | "a2"
+): Pick<Base, LadoDeBase> {
+  const c = cotasDe(base);
+  if (sentido === "a1") {
+    const mitad = (c.izquierda + c.derecha) / 2;
+    return redondear({ ...c, izquierda: mitad, derecha: mitad });
+  }
+  const mitad = (c.arriba + c.abajo) / 2;
+  return redondear({ ...c, arriba: mitad, abajo: mitad });
+}
+
+/**
  * El tronco arriba, en metros alrededor del eje y sin girar: de `u0` a `u1`
  * en el sentido de A1 y de `v0` a `v1` en el de A2. Sin cuña es el mismo de
  * abajo. En cuña se angosta hacia el eje, salvo del lado al ras de la

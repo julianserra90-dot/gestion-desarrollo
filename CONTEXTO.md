@@ -6085,6 +6085,20 @@ Elegido con el usuario:
   con Izquierda y Derecha para A1 (`conCota`). Así se corre la columna dentro
   de la base sin cambiar su tamaño. Ninguna cota baja de medio tronco: a lo
   sumo queda al ras. Para cambiar el tamaño están A1 y A2.
+- **"=" entre cada par de cotas** (pedido del usuario, 29/12/2026): entre
+  Izquierda y Derecha, y entre Arriba y Abajo, un botón las iguala —la
+  columna al centro en ese sentido, sin cambiar A1 ni A2—
+  (`igualarCotas`). Apagado si ya son iguales. Probado en LAR III, B5, en
+  una pestaña aparte y sin guardar: 0,80 / 0,20 → 0,50 / 0,50.
+- **Las bases se copian y se espejan** como columnas y vigas (pedido del
+  usuario, 29/12/2026: "para agilizar el armado"): una base elegida tiene
+  "Copiar y espejar" en el panel, el rectángulo y Shift+clic las toman (por
+  su contorno, con Estructura a la vista) y van con Ctrl+C / Ctrl+V. La copia
+  conserva todas las medidas y tareas, sigue la numeración (B13 → la que
+  siga a la más alta) y se pega por su eje. Espejada cambia izquierda ↔
+  derecha; si queda dada vuelta (media vuelta), se guarda con giro 0 y
+  arriba ↔ abajo, que es como se lee en el panel (`lib/copiar-elementos.ts`).
+  Probado en LAR III, Bases, en una pestaña aparte y sin guardar.
 - Pendiente: que una columna dibujada sobre una base arranque sola en la
   punta del tronco (hoy hay que darle su "Desde NPT"); si se superponen, su
   hormigón se cuenta dos veces.
@@ -6166,3 +6180,28 @@ los DWG del usuario, de 2007 (AC1021) y de 2013 (AC1027).
 - **Fuera por ahora**: sumarle un DWG a una planta que ya existe hecha desde
   un PDF (habría que alinear los dos), MLINE y textos como algo a lo que
   pegarse.
+
+## Nivel de la losa: desde dónde y a qué cara (29/12/2026)
+
+Pedido del usuario: "para las losas se debería poder elegir desde dónde se
+toma el nivel … si desde la parte superior o inferior de la losa".
+
+- Cada losa dice **desde dónde se mide** (`Losa.nivelDesde`): del piso
+  terminado que sostiene, con `bajoNpt` —lo de siempre, y lo que tienen las
+  losas de antes—, o del NPT de esta planta, con `nivel` (con su signo). Y
+  **qué cara queda en ese nivel** (`Losa.nivelDe`): la de arriba o el fondo.
+  Una losa de fundación se carga con fondo 0 desde el NPT de la planta.
+- `nivelesDeLosa` recibe lo propio de la losa (`nivelPropioDeLosa`); sin
+  valor propio va con lo de toda la planta, que es siempre la cara de arriba
+  desde el piso que sostiene.
+- **Cambiar de referencia no mueve la losa**: el número se vuelve a contar
+  desde lo nuevo (con la medida de `medirEstructura`). Si va con lo de la
+  planta, sólo cambia la elección.
+- El 3D muestra el campo que corresponde (`bajoNpt` o `nivel`), con su
+  nombre; `planta-edicion` acepta `nivel` con signo.
+- El panel de la losa quedó más prolijo: Espesor y Nivel en un par de
+  rótulos cortos, y debajo "Nivel medido desde" y "Hasta" a todo el ancho;
+  la medida dice "Fondo a cara de arriba".
+- Probado en LAR III, Bases, L01, en una pestaña aparte y sin guardar: a "NPT
+  de la planta" quedó en −0,90 a −0,30 con nivel −0,3; a "Fondo", −0,9; con
+  0, de ±0,00 a +0,60; y de vuelta a "Piso de arriba", −2,2 sin moverse.

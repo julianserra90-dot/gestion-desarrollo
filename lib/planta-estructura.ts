@@ -520,15 +520,27 @@ export type MedidaDeEstructura = {
  * es de ningún piso de la obra— no hay de dónde colgarla: va con su fondo a
  * la altura de piso a techo de la planta, y `bajoNpt` vuelve con lo que eso
  * deja entre la losa y el piso de arriba, si se sabe, para mostrarlo.
+ *
+ * `propio` es lo que la losa dice de sí (`nivelPropioDeLosa`): qué cara
+ * queda en ese nivel —la de arriba o el fondo— y, si se la midió desde el NPT
+ * de esta planta, a cuánto (`enPlanta`). Sin él, como siempre: la cara de
+ * arriba, desde el piso que sostiene.
  */
 export function nivelesDeLosa(
   espesor: number,
   bajoNpt: number | null,
   alturaDePlanta: number,
-  pisoAPiso: number | null
+  pisoAPiso: number | null,
+  propio?: { de: "arriba" | "fondo"; enPlanta: number | null }
 ): { arriba: number; fondo: number; bajoNpt: number | null } {
+  const de = propio?.de ?? "arriba";
+  if (propio && propio.enPlanta !== null) {
+    const arriba = de === "fondo" ? propio.enPlanta + espesor : propio.enPlanta;
+    return { arriba, fondo: arriba - espesor, bajoNpt: pisoAPiso !== null ? pisoAPiso - arriba : null };
+  }
   if (bajoNpt !== null && pisoAPiso !== null) {
-    const arriba = pisoAPiso - bajoNpt;
+    const cara = pisoAPiso - bajoNpt;
+    const arriba = de === "fondo" ? cara + espesor : cara;
     return { arriba, fondo: arriba - espesor, bajoNpt };
   }
   const arriba = alturaDePlanta + espesor;
@@ -537,6 +549,20 @@ export function nivelesDeLosa(
     fondo: alturaDePlanta,
     bajoNpt: pisoAPiso !== null ? pisoAPiso - arriba : null,
   };
+}
+
+/**
+ * Lo que una losa dice de su propio nivel, para `nivelesDeLosa`. Nada si va
+ * con lo de toda la planta: ése es siempre la cara de arriba, desde el piso
+ * que sostiene.
+ */
+export function nivelPropioDeLosa(
+  losa: Pick<Losa, "bajoNpt" | "nivelDesde" | "nivelDe" | "nivel">
+): { de: "arriba" | "fondo"; enPlanta: number | null } | undefined {
+  if (losa.nivelDesde === "planta") {
+    return losa.nivel !== null ? { de: losa.nivelDe, enPlanta: losa.nivel } : undefined;
+  }
+  return losa.bajoNpt !== null ? { de: losa.nivelDe, enPlanta: null } : undefined;
 }
 
 /**
@@ -591,7 +617,8 @@ export function medirEstructura(
       losa.espesor,
       losa.bajoNpt ?? estructura.bajoNpt,
       techo,
-      pisoAPiso
+      pisoAPiso,
+      nivelPropioDeLosa(losa)
     );
     const prisma: Prisma = {
       huella: losa.puntos,

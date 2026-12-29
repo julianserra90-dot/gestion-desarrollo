@@ -1,7 +1,7 @@
 /**
  * Copiar y espejar varias cosas del plano a la vez: muros con sus aberturas,
  * sus bocas y sus capas, ambientes, cajones, banquinas, herrería, columnas,
- * vigas, losas, centros y superficies de venta. Pedido del usuario,
+ * vigas, losas, bases, centros y superficies de venta. Pedido del usuario,
  * 16/12/2026: "armar una unidad y repetirla espejada al lado, para que el
  * modelo 2D/3D se arme mucho más rápido".
  *
@@ -30,6 +30,7 @@ import type {
   TramoDeCapa,
   Viga,
 } from "@/lib/planta-dibujo";
+import type { Base } from "@/lib/planta-bases";
 import type { Boca } from "@/lib/planta-electricidad";
 import type { ModuloDeHerreria, TramoDeHerreria } from "@/lib/planta-herreria";
 import { siguienteNombre } from "@/lib/planta-estructura";
@@ -46,6 +47,7 @@ export type TipoDePieza =
   | "columna"
   | "viga"
   | "losa"
+  | "base"
   | "boca"
   | "herreria"
   | "superficie";
@@ -145,6 +147,7 @@ type Juego = {
   columnas: Columna[];
   vigas: Viga[];
   losas: Losa[];
+  bases: Base[];
   tramos: TramoDeHerreria[];
   modulos: ModuloDeHerreria[];
   superficies: Superficie[];
@@ -167,6 +170,7 @@ function juegoDe(dibujo: Dibujo, piezas: Pieza[]): Juego {
     columnas: estructura.columnas.filter((c) => ids("columna").has(c.id)),
     vigas: estructura.vigas.filter((v) => ids("viga").has(v.id)),
     losas: estructura.losas.filter((l) => ids("losa").has(l.id)),
+    bases: dibujo.bases.filter((b) => ids("base").has(b.id)),
     tramos: herreria.tramos.filter((t) => tramos.has(t.id)),
     modulos: herreria.modulos.filter((m) => tramos.has(m.tramoId)),
     superficies: dibujo.superficies.filter((s) => ids("superficie").has(s.id)),
@@ -184,6 +188,8 @@ export function puntosDePiezas(dibujo: Dibujo, piezas: Pieza[]): Punto[] {
     ...j.columnas.map((c) => c.p),
     ...j.vigas.flatMap((v) => [v.a, v.b]),
     ...j.losas.flatMap((l) => l.puntos),
+    // La base, por su eje: la copia se suelta sobre el eje de otra columna.
+    ...j.bases.map((b) => b.p),
     ...j.tramos.flatMap((t) => [t.a, t.b]),
     ...j.centros.flatMap((b) => (b.en === "techo" ? [b.p] : [])),
     ...j.superficies.flatMap((s) => s.puntos),
@@ -277,11 +283,13 @@ export function llevarPiezas(
   const cajones = j.cajones.map(poligono);
   const banquinas = j.banquinas.map(poligono);
 
-  /** Las columnas, vigas y losas nuevas siguen la numeración de la planta. */
+  /** Las columnas, vigas, losas y bases nuevas siguen la numeración de la
+   *  planta: la B16 copiada sale B17, o la que siga a la más alta. */
   const nombres = [
     ...dibujo.estructura.columnas.map((c) => c.nombre),
     ...dibujo.estructura.vigas.map((v) => v.nombre),
     ...dibujo.estructura.losas.map((l) => l.nombre),
+    ...dibujo.bases.map((b) => b.nombre),
   ];
   const nombre = (viejo: string) => {
     if (!copia) return viejo;
@@ -316,6 +324,22 @@ export function llevarPiezas(
     })
   );
   const losas = j.losas.map((l): Losa => ({ ...poligono(l), nombre: nombre(l.nombre) }));
+  // Una base espejada gira al revés y su izquierda pasa a ser su derecha: la
+  // de medianera sigue al ras del lado que da a la medianera de enfrente.
+  // Media vuelta es lo mismo que cambiar las cotas de lado: así una base
+  // espejada sobre una horizontal queda con giro 0 y arriba ↔ abajo, que es
+  // como se la lee en el panel.
+  const bases = j.bases.map((b): Base => {
+    let g = normalizarGrados((espejo ? -b.giro : b.giro) + giro);
+    let { izquierda, derecha, arriba, abajo } = espejo
+      ? { izquierda: b.derecha, derecha: b.izquierda, arriba: b.arriba, abajo: b.abajo }
+      : b;
+    if (g >= 180) {
+      g = normalizarGrados(g - 180);
+      [izquierda, derecha, arriba, abajo] = [derecha, izquierda, abajo, arriba];
+    }
+    return { ...b, id: id(b.id), nombre: nombre(b.nombre), p: p(b.p), giro: g, izquierda, derecha, arriba, abajo };
+  });
   const tramos = j.tramos.map((tr): TramoDeHerreria => ({ ...tr, id: id(tr.id), ...puntas(tr.a, tr.b) }));
   const modulos = j.modulos.map(
     (m): ModuloDeHerreria => ({
@@ -412,6 +436,7 @@ export function llevarPiezas(
       modulos: reemplazar(dibujo.herreria.modulos, modulos),
     },
     superficies: reemplazar(dibujo.superficies, superficies),
+    bases: reemplazar(dibujo.bases, bases),
   };
 
   return { dibujo: nuevo, piezas: piezas.map((x) => ({ tipo: x.tipo, id: id(x.id) })) };
@@ -463,6 +488,7 @@ export function borrarPiezas(dibujo: Dibujo, piezas: Pieza[]): Dibujo {
       modulos: dibujo.herreria.modulos.filter((m) => !tramos.has(m.tramoId)),
     },
     superficies: sin(dibujo.superficies, ids("superficie")),
+    bases: sin(dibujo.bases, ids("base")),
   };
 }
 
@@ -529,7 +555,7 @@ function entra(puntos: Punto[], cerrada: boolean, r: Rectangulo, entero: boolean
  * Lo que agarra un rectángulo, como en un programa de dibujo: de izquierda a
  * derecha, lo que queda entero adentro (`entero`); de derecha a izquierda, lo
  * que toca. `ve` dice qué clases están a la vista: lo oculto no se elige.
- * `huellas` son las de las columnas, para mirarlas por su forma.
+ * `huellas` son las de las columnas y las bases, para mirarlas por su forma.
  */
 export function piezasEnRectangulo(
   dibujo: Dibujo,
@@ -552,6 +578,7 @@ export function piezasEnRectangulo(
   }
   if (ve("viga")) for (const v of dibujo.estructura.vigas) sumar("viga", v.id, [v.a, v.b], false);
   if (ve("losa")) for (const l of dibujo.estructura.losas) sumar("losa", l.id, l.puntos, true);
+  if (ve("base")) for (const b of dibujo.bases) sumar("base", b.id, huellas.get(b.id) ?? [b.p], true);
   if (ve("boca")) {
     for (const b of dibujo.electricidad.bocas) if (b.en === "techo") sumar("boca", b.id, [b.p], false);
   }
@@ -572,6 +599,7 @@ export function resumenDePiezas(dibujo: Dibujo, piezas: Pieza[]): string {
     [j.columnas.length, "columna", "columnas"],
     [j.vigas.length, "viga", "vigas"],
     [j.losas.length, "losa", "losas"],
+    [j.bases.length, "base", "bases"],
     [j.bocasEnMuro.length + j.centros.length, "boca", "bocas"],
     [j.superficies.length, "superficie", "superficies"],
   ];

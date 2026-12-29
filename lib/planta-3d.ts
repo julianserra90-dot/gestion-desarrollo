@@ -1134,18 +1134,30 @@ export function modeloDePlanta(
         ],
         campos: [
           { clave: "espesor", nombre: "Espesor (m)", valor: losa.espesor },
-          // Como nivel, con su signo: -0,05 es cinco centímetros bajo el piso
-          // terminado que sostiene. Guardado va en positivo.
-          {
-            clave: "bajoNpt",
-            nombre: "Nivel, desde el piso terminado que sostiene (m)",
-            valor: losa.bajoNpt === null ? null : losa.bajoNpt === 0 ? 0 : -losa.bajoNpt,
-            vacio:
-              dibujo.estructura.bajoNpt !== null
-                ? `${formatNivel(-dibujo.estructura.bajoNpt)} — el de la planta`
-                : "sin definir",
-            conSigno: true,
-          },
+          // Como nivel, con su signo, desde donde se lo toma y a la cara que
+          // diga la losa: del piso que sostiene (-0,05 es cinco centímetros
+          // más abajo; guardado va en positivo) o del NPT de la planta.
+          losa.nivelDesde === "planta"
+            ? {
+                clave: "nivel",
+                nombre: `Nivel de su ${losa.nivelDe === "fondo" ? "fondo" : "cara de arriba"}, desde el NPT de la planta (m)`,
+                valor: losa.nivel,
+                vacio:
+                  dibujo.estructura.bajoNpt !== null
+                    ? `${formatNivel(-dibujo.estructura.bajoNpt)} — el de la planta`
+                    : "sin definir",
+                conSigno: true,
+              }
+            : {
+                clave: "bajoNpt",
+                nombre: `Nivel de su ${losa.nivelDe === "fondo" ? "fondo" : "cara de arriba"}, desde el piso terminado que sostiene (m)`,
+                valor: losa.bajoNpt === null ? null : losa.bajoNpt === 0 ? 0 : -losa.bajoNpt,
+                vacio:
+                  dibujo.estructura.bajoNpt !== null
+                    ? `${formatNivel(-dibujo.estructura.bajoNpt)} — el de la planta`
+                    : "sin definir",
+                conSigno: true,
+              },
         ],
       };
     }
