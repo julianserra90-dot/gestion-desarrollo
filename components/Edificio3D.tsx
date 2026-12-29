@@ -53,6 +53,15 @@ type Elegido = { piso: number; planta: string; objeto: string };
 /** Para qué se mira: el edificio, o el avance de una tarea. */
 type Vista = "ver" | "avance" | "pintar";
 
+/**
+ * Dónde caería un punto de la regla: pegado a una esquina, a un borde, o
+ * donde el rayo da en una cara. En metros del modelo: x, y (altura), z.
+ */
+type Apunte = { punto: THREE.Vector3; donde: "esquina" | "borde" | "cara" };
+
+/** Una medida tomada con la regla: queda dibujada hasta borrarla. */
+type Medida = { a: THREE.Vector3; b: THREE.Vector3 };
+
 /** Lo que se tocó con el bote de pintura (`lib/planta-pintura.ts`). */
 export type PinceladaEn3D =
   | { donde: "cara"; tramo: CaraEn3D["tramo"] }
@@ -158,8 +167,10 @@ export default function Edificio3D({
     resaltado: THREE.Group;
     /** Lo que el bote resalta: la cara que se pintaría. */
     apuntado: THREE.Group;
-    /** La medida tomada con la regla: sus puntos y la línea. */
+    /** Las medidas tomadas con la regla: sus puntos, la línea y el número. */
     regla: THREE.Group;
+    /** Lo que sigue al mouse con la regla: dónde se pega y la medida en curso. */
+    guia: THREE.Group;
     controles: OrbitControls;
     encuadrar: (caja: THREE.Box3) => void;
     dibujar: () => void;
@@ -168,6 +179,11 @@ export default function Edificio3D({
   const ultimoEncuadre = useRef<string | null>(null);
   /** Las mallas que se pueden tocar, con qué es cada triángulo. */
   const tocables = useRef<THREE.Mesh[]>([]);
+  /**
+   * Las aristas que se ven, en coordenadas del mundo: de a seis números, las
+   * dos puntas de cada una. Es a lo que se pega la regla.
+   */
+  const aristasVistas = useRef<Float32Array>(new Float32Array(0));
 
   // Las mismas capas de vista que la planta: lo que se oculta allá se oculta acá.
   const { ve, poner } = useCapasDeVista();
@@ -221,12 +237,24 @@ export default function Edificio3D({
   const pintor = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
   /** Lo mismo con el mouse encima, sin tocar: resalta lo que se pintaría. */
   const sobrevuelo = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
-  /** Con la regla en la mano: qué hacer con un toque. Gana sobre el bote. */
-  const medidor = useRef<((toques: THREE.Intersection[]) => void) | null>(null);
-  /** Si se está midiendo, y los dos puntos de la medida (el segundo, null
-   *  mientras falta). En metros del modelo: x, y (altura), z. */
+  /**
+   * Con la regla en la mano: qué hacer con un toque, y con el mouse encima.
+   * Gana sobre el bote y sobre elegir. Recibe el punto ya pegado.
+   */
+  const medidor = useRef<{
+    tocar: (apunte: Apunte | null) => void;
+    sobrevolar: (apunte: Apunte | null) => void;
+  } | null>(null);
+  /** Si se está midiendo. */
   const [midiendo, setMidiendo] = useState(false);
-  const [medida, setMedida] = useState<{ a: THREE.Vector3; b: THREE.Vector3 | null } | null>(null);
+  /** Las medidas tomadas: quedan dibujadas, con la regla puesta o no, hasta
+   *  borrarlas. No se guardan. */
+  const [medidas, setMedidas] = useState<Medida[]>([]);
+  /** El primer punto de la medida que se está tomando. */
+  const [empezada, setEmpezada] = useState<THREE.Vector3 | null>(null);
+  /** Lo que mide la regla mientras se mueve el mouse: se escribe directo,
+   *  sin pasar por React, para no rehacer la pantalla en cada cuadro. */
+  const lecturaEnVivo = useRef<HTMLSpanElement>(null);
   /** El plano del nivel de piso terminado de cada piso, translúcido. */
   const [conNiveles, setConNiveles] = useState(false);
   /** La tarea cuyo avance se mira, por su id. */
@@ -356,6 +384,9 @@ export default function Edificio3D({
     </div>
   );
 
+  /** La última medida de la regla: la que dice la barra de abajo. */
+  const ultimaMedida = medidas.length > 0 ? medidas[medidas.length - 1] : null;
+
   /** Guarda una medida de lo elegido y vuelve a pedir el edificio: el modelo
    *  se rehace en el servidor, con las mismas cuentas de siempre. */
   const guardarCampo = (clave: string, valor: number | null) => {
@@ -393,7 +424,8 @@ export default function Edificio3D({
     const resaltado = new THREE.Group();
     const apuntado = new THREE.Group();
     const regla = new THREE.Group();
-    escena.add(edificio, resaltado, apuntado, regla);
+    const guia = new THREE.Group();
+    escena.add(edificio, resaltado, apuntado, regla, guia);
     // Una cámara nueva no está acomodada para nada.
     ultimoEncuadre.current = null;
 
@@ -443,6 +475,28 @@ export default function Edificio3D({
     // Tocar: un clic que no fue un arrastre. Se compara dónde bajó y dónde
     // subió el botón, porque girar también empieza con un clic.
     const rayo = new THREE.Raycaster();
+    /**
+     * Dónde caería un punto de la regla con el mouse donde está el rayo: en
+     * la esquina o el borde más cerca en pantalla que se vea, o en la cara
+     * tocada. Se mide en píxeles, como el imán del 2D: lo mismo de lejos que
+     * de cerca.
+     */
+    const visto = new THREE.Raycaster();
+    const apuntar = (toques: THREE.Intersection[]) =>
+      pegarLaRegla(
+        rayo.ray,
+        (2 * Math.tan((camara.fov * Math.PI) / 360)) / Math.max(render.domElement.clientHeight, 1),
+        aristasVistas.current,
+        toques[0],
+        (punto) => {
+          // Se ve si el rayo hasta el punto no choca con nada antes de llegar.
+          const hacia = punto.clone().sub(rayo.ray.origin);
+          const lejos = hacia.length();
+          visto.set(rayo.ray.origin, hacia.normalize());
+          visto.far = lejos - Math.max(0.02, lejos * 0.002);
+          return visto.intersectObjects(tocables.current, false).length === 0;
+        }
+      );
     let bajo: { x: number; y: number } | null = null;
     const alBajar = (e: PointerEvent) => {
       bajo = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
@@ -460,7 +514,7 @@ export default function Edificio3D({
       const toques = rayo.intersectObjects(tocables.current, false);
       // Con la regla en la mano, tocar es marcar un punto de la medida.
       if (medidor.current) {
-        medidor.current(toques);
+        medidor.current.tocar(apuntar(toques));
         return;
       }
       // Con el bote en la mano, tocar es pintar: el bote elige entre todo lo
@@ -495,10 +549,11 @@ export default function Edificio3D({
       if (e.button === 1) e.preventDefault();
     };
     // Con el bote en la mano, lo que hay debajo del mouse se resalta antes de
-    // tocarlo. Una vez por cuadro, y no mientras se arrastra.
+    // tocarlo; con la regla, se ve dónde caería el punto. Una vez por cuadro,
+    // y no mientras se arrastra.
     let cuadroDeSobrevuelo = 0;
     const alMover = (e: PointerEvent) => {
-      if (!sobrevuelo.current || e.buttons !== 0) return;
+      if ((!sobrevuelo.current && !medidor.current) || e.buttons !== 0) return;
       cancelAnimationFrame(cuadroDeSobrevuelo);
       const { clientX, clientY } = e;
       cuadroDeSobrevuelo = requestAnimationFrame(() => {
@@ -510,11 +565,14 @@ export default function Edificio3D({
           ),
           camara
         );
-        sobrevuelo.current?.(rayo.intersectObjects(tocables.current, false));
+        const toques = rayo.intersectObjects(tocables.current, false);
+        if (medidor.current) medidor.current.sobrevolar(apuntar(toques));
+        else sobrevuelo.current?.(toques);
       });
     };
     const alSalir = () => {
       cancelAnimationFrame(cuadroDeSobrevuelo);
+      medidor.current?.sobrevolar(null);
       sobrevuelo.current?.([]);
     };
     render.domElement.addEventListener("pointerdown", alBajar);
@@ -528,6 +586,7 @@ export default function Edificio3D({
       resaltado,
       apuntado,
       regla,
+      guia,
       controles,
       dibujar,
       // La cámara, de tres cuartos y desde arriba, a la distancia en que entra
@@ -564,91 +623,182 @@ export default function Edificio3D({
       render.domElement.remove();
       visor.current = null;
       tocables.current = [];
+      aristasVistas.current = new Float32Array(0);
     };
   }, []);
 
   // ---- La regla -----------------------------------------------------------
   // Dos toques, dos puntos: la distancia entre ellos, y cuánto es en planta y
-  // cuánto en altura. Cada punto se pega a la esquina del triángulo tocado si
-  // está cerca —un vértice es una esquina de muro, de losa, de vano—, que es
-  // lo que se quiere medir y no un punto suelto en medio de una cara.
+  // cuánto en altura. Cada punto se pega a la esquina o al borde que se ve
+  // cerca del mouse —una esquina de muro, de losa o de vano; el borde de una
+  // viga—, como el imán del 2D (`pegarLaRegla`). Antes de tocar se ve dónde
+  // caería, y con el primer punto puesto la medida sigue al mouse. Las
+  // medidas quedan dibujadas hasta borrarlas, y no se guardan.
   useEffect(() => {
-    if (!midiendo) {
+    const armado = visor.current;
+    if (!midiendo || !armado) {
       medidor.current = null;
       return;
     }
-    medidor.current = (toques) => {
-      const toque = toques[0];
-      if (!toque) return;
-      let punto = toque.point.clone();
-      const posiciones = (toque.object as THREE.Mesh).geometry?.getAttribute("position");
-      if (toque.face && posiciones) {
-        let mejor = IMAN_DE_LA_REGLA;
-        for (const i of [toque.face.a, toque.face.b, toque.face.c]) {
-          const vertice = new THREE.Vector3()
-            .fromBufferAttribute(posiciones, i)
-            .applyMatrix4(toque.object.matrixWorld);
-          const d = vertice.distanceTo(toque.point);
-          if (d < mejor) {
-            mejor = d;
-            punto = vertice;
-          }
-        }
+    const { guia } = armado;
+    const marcas = {
+      esquina: marcaDeLaRegla("esquina"),
+      borde: marcaDeLaRegla("borde"),
+      cara: marcaDeLaRegla("cara"),
+    };
+    // La medida en curso, punteada como en el 2D.
+    const tramo = new THREE.BufferGeometry();
+    tramo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+    const punteado = new THREE.LineDashedMaterial({ color: VIOLETA, depthTest: false, dashSize: 0.1, gapSize: 0.06 });
+    const elastica = new THREE.Line(tramo, punteado);
+    elastica.renderOrder = 10;
+    elastica.frustumCulled = false;
+    let rotulo: ReturnType<typeof rotuloDeNivel> | null = null;
+    let textoDelRotulo = "";
+    const escribir = (texto: string) => {
+      if (lecturaEnVivo.current) lecturaEnVivo.current.textContent = texto;
+    };
+
+    const sobrevolar = (apunte: Apunte | null) => {
+      guia.clear();
+      if (!apunte) {
+        escribir("");
+        armado.dibujar();
+        return;
       }
-      setMedida((antes) => (!antes || antes.b ? { a: punto, b: null } : { a: antes.a, b: punto }));
+      const marca = marcas[apunte.donde].sprite;
+      marca.position.copy(apunte.punto);
+      guia.add(marca);
+      if (!empezada) {
+        escribir(`${DONDE_CAE[apunte.donde]} · nivel ${formatNivel(apunte.punto.y)}`);
+      } else {
+        const largo = empezada.distanceTo(apunte.punto);
+        const posiciones = tramo.getAttribute("position") as THREE.BufferAttribute;
+        posiciones.setXYZ(0, empezada.x, empezada.y, empezada.z);
+        posiciones.setXYZ(1, apunte.punto.x, apunte.punto.y, apunte.punto.z);
+        posiciones.needsUpdate = true;
+        // Los trazos, a la medida de lo que se mide: siempre unos treinta.
+        punteado.dashSize = Math.max(largo / 30, 0.02);
+        punteado.gapSize = punteado.dashSize * 0.6;
+        elastica.computeLineDistances();
+        guia.add(elastica);
+        const texto = formatMetros(largo);
+        if (!rotulo || texto !== textoDelRotulo) {
+          rotulo?.dispose();
+          rotulo = rotuloDeNivel(texto, VIOLETA, true);
+          textoDelRotulo = texto;
+        }
+        rotulo.sprite.position.copy(empezada).lerp(apunte.punto, 0.5);
+        guia.add(rotulo.sprite);
+        escribir(`${lecturaDeMedida(empezada, apunte.punto)} · ${DONDE_CAE[apunte.donde].toLowerCase()}`);
+      }
+      armado.dibujar();
+    };
+
+    medidor.current = {
+      tocar: (apunte) => {
+        if (!apunte) return;
+        if (!empezada) {
+          setEmpezada(apunte.punto);
+        } else if (apunte.punto.distanceTo(empezada) > 0.0005) {
+          const a = empezada;
+          setMedidas((antes) => [...antes, { a, b: apunte.punto }]);
+          setEmpezada(null);
+        }
+      },
+      sobrevolar,
     };
     return () => {
       medidor.current = null;
+      guia.clear();
+      escribir("");
+      for (const marca of Object.values(marcas)) marca.dispose();
+      tramo.dispose();
+      punteado.dispose();
+      rotulo?.dispose();
+      armado.dibujar();
     };
-  }, [midiendo]);
+  }, [midiendo, empezada]);
 
+  // Las medidas tomadas, y el primer punto de la que se está tomando: por
+  // encima de todo, porque una medida que queda detrás de un muro tiene que
+  // seguir viéndose.
   useEffect(() => {
     const armado = visor.current;
     if (!armado) return;
     const { regla } = armado;
     regla.clear();
     const descartables: { dispose: () => void }[] = [];
-    if (medida) {
-      // Por encima de todo: una medida que queda detrás de un muro tiene que
-      // seguir viéndose.
-      const material = new THREE.MeshBasicMaterial({ color: ACENTO, depthTest: false });
-      const esfera = new THREE.SphereGeometry(0.06, 16, 12);
-      descartables.push(material, esfera);
-      for (const p of medida.b ? [medida.a, medida.b] : [medida.a]) {
-        const bolita = new THREE.Mesh(esfera, material);
-        bolita.position.copy(p);
-        bolita.renderOrder = 10;
-        regla.add(bolita);
-      }
-      if (medida.b) {
-        const linea = new THREE.BufferGeometry().setFromPoints([medida.a, medida.b]);
-        const trazo = new THREE.LineBasicMaterial({ color: ACENTO, depthTest: false });
-        // Los dos catetos, tenues: lo que se corre en planta y lo que sube.
-        const codo = new THREE.Vector3(medida.b.x, medida.a.y, medida.b.z);
-        const catetos = new THREE.BufferGeometry().setFromPoints([medida.a, codo, codo, medida.b]);
-        const tenue = new THREE.LineDashedMaterial({
-          color: ACENTO,
-          depthTest: false,
-          dashSize: 0.12,
-          gapSize: 0.08,
-          transparent: true,
-          opacity: 0.6,
-        });
-        descartables.push(linea, trazo, catetos, tenue);
+    if (medidas.length > 0 || empezada) {
+      const punta = marcaDeLaRegla("punta");
+      const trazo = new THREE.LineBasicMaterial({ color: VIOLETA, depthTest: false });
+      descartables.push(punta, trazo);
+      const ponerPunta = (p: THREE.Vector3) => {
+        const s = punta.sprite.clone();
+        s.position.copy(p);
+        regla.add(s);
+      };
+      for (const { a, b } of medidas) {
+        ponerPunta(a);
+        ponerPunta(b);
+        const linea = new THREE.BufferGeometry().setFromPoints([a, b]);
         const recta = new THREE.Line(linea, trazo);
         recta.renderOrder = 10;
-        const piernas = new THREE.LineSegments(catetos, tenue);
-        piernas.computeLineDistances();
-        piernas.renderOrder = 10;
-        regla.add(recta, piernas);
+        regla.add(recta);
+        descartables.push(linea);
+        // En diagonal, los dos catetos tenues: lo que se corre en planta y lo
+        // que sube.
+        const codo = new THREE.Vector3(b.x, a.y, b.z);
+        if (codo.distanceTo(a) > 0.005 && codo.distanceTo(b) > 0.005) {
+          const largo = a.distanceTo(b);
+          const catetos = new THREE.BufferGeometry().setFromPoints([a, codo, codo, b]);
+          const tenue = new THREE.LineDashedMaterial({
+            color: VIOLETA,
+            depthTest: false,
+            dashSize: Math.max(largo / 40, 0.02),
+            gapSize: Math.max(largo / 60, 0.015),
+            transparent: true,
+            opacity: 0.55,
+          });
+          const piernas = new THREE.LineSegments(catetos, tenue);
+          piernas.computeLineDistances();
+          piernas.renderOrder = 10;
+          regla.add(piernas);
+          descartables.push(catetos, tenue);
+        }
+        const rotulo = rotuloDeNivel(formatMetros(a.distanceTo(b)), VIOLETA, true);
+        rotulo.sprite.position.copy(a).lerp(b, 0.5);
+        regla.add(rotulo.sprite);
+        descartables.push(rotulo);
       }
+      if (empezada) ponerPunta(empezada);
     }
     armado.dibujar();
     return () => {
       regla.clear();
       for (const cosa of descartables) cosa.dispose();
     };
-  }, [medida]);
+  }, [medidas, empezada]);
+
+  // Esc suelta el punto empezado y, si no hay, guarda la regla; Supr borra la
+  // última medida. Escribiendo en un campo, las teclas son del campo.
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      const donde = e.target as HTMLElement | null;
+      if (donde && (/^(INPUT|TEXTAREA|SELECT)$/.test(donde.tagName) || donde.isContentEditable)) return;
+      if (e.key === "Escape") {
+        if (empezada) setEmpezada(null);
+        else if (midiendo) setMidiendo(false);
+        else return;
+        e.preventDefault();
+      } else if (e.key === "Delete" && !empezada && medidas.length > 0) {
+        setMedidas(medidas.slice(0, -1));
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [midiendo, empezada, medidas]);
 
   // ---- El bote de pintura ------------------------------------------------
   // Lo que hay debajo del mouse se resalta —la cara entera que se pintaría,
@@ -1258,6 +1408,19 @@ export default function Edificio3D({
     // El rayo las necesita con su lugar ya calculado.
     edificio.updateMatrixWorld(true);
     tocables.current = mallas;
+    // Las aristas, en el mundo, para el imán de la regla. Hasta acá el
+    // edificio no tiene otras líneas: el suelo y los niveles van después.
+    const puntas: number[] = [];
+    const punta = new THREE.Vector3();
+    edificio.traverse((cosa) => {
+      if (!(cosa instanceof THREE.LineSegments)) return;
+      const posiciones = cosa.geometry.getAttribute("position");
+      for (let i = 0; i < posiciones.count; i++) {
+        punta.fromBufferAttribute(posiciones, i).applyMatrix4(cosa.matrixWorld);
+        puntas.push(punta.x, punta.y, punta.z);
+      }
+    });
+    aristasVistas.current = new Float32Array(puntas);
 
     // El suelo, en el ±0,00 de la obra: da la referencia de qué está enterrado.
     const limites = new THREE.Box3().setFromObject(edificio);
@@ -1603,6 +1766,24 @@ export default function Edificio3D({
               </button>
             ))}
           </div>
+          <div style={mesa.divisor} />
+          <button
+            type="button"
+            aria-pressed={midiendo}
+            onClick={() => {
+              if (!midiendo) setElegido(null);
+              setMidiendo(!midiendo);
+              setEmpezada(null);
+            }}
+            title={midiendo ? "Guardar la regla (Esc)" : "Medir entre dos puntos: se pega a esquinas y bordes"}
+            style={midiendo ? botonDeReglaPuesto : botonDeRegla}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+              <path d="M6.5 8v3M10.2 8v4M13.8 8v3M17.5 8v4" />
+            </svg>
+            Medir
+          </button>
         </div>
         <div style={mesa.empuje} />
         {acciones}
@@ -2044,44 +2225,40 @@ export default function Edificio3D({
         </aside>
       </div>
 
-      {/* La barra de estado: la regla y lo que mide, siempre en el mismo
-          lugar, sin tapar el modelo. */}
+      {/* La barra de estado: lo que mide la regla, siempre en el mismo lugar,
+          sin tapar el modelo. Mientras se mueve el mouse, lo de ese momento
+          (`lecturaEnVivo`); si no, la última medida. */}
       <div style={mesa.barraDeEstado}>
-        <button
-          type="button"
-          aria-pressed={midiendo}
-          onClick={() => {
-            setMidiendo(!midiendo);
-            setMedida(null);
-            setElegido(null);
-          }}
-          title={midiendo ? "Dejar de medir" : "Medir entre dos puntos"}
-          style={midiendo ? botonDeReglaPuesto : botonDeRegla}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
-            <path d="M6.5 8v3M10.2 8v4M13.8 8v3M17.5 8v4" />
-          </svg>
-          Medir
-        </button>
         {midiendo && (
-          <div style={lecturaDeRegla}>
-            {!medida ? (
-              "Tocá el primer punto: se pega a las esquinas."
-            ) : !medida.b ? (
-              "Tocá el segundo punto."
-            ) : (
-              <>
-                <strong style={{ color: ACENTO }}>{formatMetros(medida.a.distanceTo(medida.b))}</strong>
-                <span>
-                  En planta{" "}
-                  {formatMetros(Math.hypot(medida.b.x - medida.a.x, medida.b.z - medida.a.z))}
-                </span>
-                <span>En altura {formatMetros(Math.abs(medida.b.y - medida.a.y))}</span>
-                <span style={{ color: mesa.MESA.tinta2 }}>Otro toque empieza otra medida.</span>
-              </>
-            )}
-          </div>
+          <span style={{ color: VIOLETA, fontWeight: 600 }}>
+            {empezada ? "Tocá el segundo punto" : "Tocá el primer punto"}
+          </span>
+        )}
+        <span ref={lecturaEnVivo} style={lecturaDeRegla} />
+        {!empezada && ultimaMedida && (
+          <span style={lecturaDeRegla}>
+            <span>{medidas.length === 1 ? "Medida" : "Última"}</span>
+            <strong style={{ color: VIOLETA }}>{formatMetros(ultimaMedida.a.distanceTo(ultimaMedida.b))}</strong>
+            <span>
+              En planta{" "}
+              {formatMetros(Math.hypot(ultimaMedida.b.x - ultimaMedida.a.x, ultimaMedida.b.z - ultimaMedida.a.z))}
+            </span>
+            <span>En altura {formatMetros(Math.abs(ultimaMedida.b.y - ultimaMedida.a.y))}</span>
+            <span>
+              De {formatNivel(ultimaMedida.a.y)} a {formatNivel(ultimaMedida.b.y)}
+            </span>
+          </span>
+        )}
+        <div style={mesa.empuje} />
+        {midiendo && (
+          <span style={ayudaDeRegla}>
+            {empezada ? "Esc lo suelta" : medidas.length > 0 ? "Supr borra la última · Esc guarda la regla" : "Esc guarda la regla"}
+          </span>
+        )}
+        {medidas.length > 0 && (
+          <button type="button" onClick={() => setMedidas([])} style={botonDeRegla}>
+            {medidas.length === 1 ? "Borrar la medida" : `Borrar las ${medidas.length} medidas`}
+          </button>
         )}
       </div>
     </div>
@@ -2393,9 +2570,10 @@ function Ojo({ abierto }: { abierto: boolean }) {
 /**
  * El rótulo de un nivel: su texto en una etiqueta blanca, de cara a la cámara
  * desde donde se la mire y **del mismo tamaño en pantalla** a cualquier
- * distancia, como una cota. Devuelve con qué soltar lo que ocupa.
+ * distancia, como una cota. Devuelve con qué soltar lo que ocupa. También es
+ * el número de una medida de la regla, en violeta y centrado en su punto.
  */
-function rotuloDeNivel(texto: string) {
+function rotuloDeNivel(texto: string, color: string = NIVEL, centrado = false) {
   const lienzo2d = document.createElement("canvas");
   const contexto = lienzo2d.getContext("2d");
   const alto = 64;
@@ -2411,7 +2589,12 @@ function rotuloDeNivel(texto: string) {
     contexto.fillStyle = "rgba(255, 255, 255, 0.92)";
     contexto.fillRect(0, 0, medida, alto);
     contexto.font = fuente;
-    contexto.fillStyle = NIVEL;
+    if (centrado) {
+      contexto.strokeStyle = color;
+      contexto.lineWidth = 3;
+      contexto.strokeRect(1.5, 1.5, medida - 3, alto - 3);
+    }
+    contexto.fillStyle = color;
     contexto.textBaseline = "middle";
     contexto.fillText(texto, 16, alto / 2);
   }
@@ -2421,7 +2604,8 @@ function rotuloDeNivel(texto: string) {
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = 11;
   // Anclado por su esquina de abajo a la izquierda: arranca en la del plano.
-  sprite.center.set(0, 0);
+  // El de una medida, por su centro: en el medio de la recta.
+  sprite.center.set(centrado ? 0.5 : 0, centrado ? 0.5 : 0);
   // Sin atenuar, la escala es una fracción de lo que se ve: unos 20 px de
   // alto en una pantalla común.
   const altoEnPantalla = 0.024;
@@ -2433,6 +2617,148 @@ function rotuloDeNivel(texto: string) {
       material.dispose();
     },
   };
+}
+
+/**
+ * Las marcas de la regla, de cara a la cámara y del mismo tamaño en pantalla:
+ * dónde caería el punto —lleno en una esquina, un aro con su centro en un
+ * borde, un aro solo en una cara, como el imán del 2D— y la punta de una
+ * medida tomada.
+ */
+function marcaDeLaRegla(tipo: Apunte["donde"] | "punta") {
+  const lado = 64;
+  const lienzo2d = document.createElement("canvas");
+  lienzo2d.width = lado;
+  lienzo2d.height = lado;
+  const contexto = lienzo2d.getContext("2d");
+  if (contexto) {
+    const c = lado / 2;
+    const circulo = (radio: number) => {
+      contexto.beginPath();
+      contexto.arc(c, c, radio, 0, Math.PI * 2);
+    };
+    if (tipo === "esquina" || tipo === "punta") {
+      circulo(tipo === "punta" ? 22 : 26);
+      contexto.fillStyle = "#ffffff";
+      contexto.fill();
+      circulo(tipo === "punta" ? 15 : 19);
+      contexto.fillStyle = VIOLETA;
+      contexto.fill();
+    } else {
+      circulo(22);
+      contexto.lineWidth = 7;
+      contexto.strokeStyle = "#ffffff";
+      contexto.stroke();
+      contexto.lineWidth = 4;
+      contexto.strokeStyle = VIOLETA;
+      contexto.stroke();
+      if (tipo === "borde") {
+        circulo(7);
+        contexto.fillStyle = VIOLETA;
+        contexto.fill();
+      }
+    }
+  }
+  const textura = new THREE.CanvasTexture(lienzo2d);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: textura, depthTest: false, sizeAttenuation: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.renderOrder = 12;
+  // Sin atenuar, la escala es una fracción de lo que se ve: unos 15 px.
+  const enPantalla = tipo === "punta" ? 0.012 : 0.018;
+  sprite.scale.set(enPantalla, enPantalla, 1);
+  return {
+    sprite,
+    dispose: () => {
+      textura.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/**
+ * Dónde cae un punto de la regla: la esquina que se vea a menos de
+ * `IMAN_DE_LA_REGLA.esquina` píxeles del mouse; si no hay, el punto del borde
+ * más cercano a menos de `IMAN_DE_LA_REGLA.borde`; si no, donde el rayo da en
+ * la cara. Las esquinas y los bordes son las aristas que se ven (`bordes`) y
+ * los vértices del triángulo tocado, porque donde se juntan dos cosas del
+ * mismo material no hay arista pero sí esquina.
+ *
+ * Se mide en pantalla sin proyectar nada: lo que un punto se aparta del rayo
+ * dividido lo lejos que está es un ángulo, y `porPixel` es el ángulo de un
+ * píxel. `seVe` dice si un punto no queda tapado; lo que está antes de la
+ * cara tocada, o en ella, se ve sin preguntar.
+ */
+function pegarLaRegla(
+  rayo: THREE.Ray,
+  porPixel: number,
+  bordes: Float32Array,
+  toque: THREE.Intersection | undefined,
+  seVe: (punto: THREE.Vector3) => boolean
+): Apunte | null {
+  const o = rayo.origin;
+  const d = rayo.direction;
+  const v = new THREE.Vector3();
+  /** Cuántos píxeles se aparta un punto del mouse. */
+  const desvio = (x: number, y: number, z: number) => {
+    v.set(x - o.x, y - o.y, z - o.z);
+    const adelante = v.dot(d);
+    if (adelante <= 0) return Infinity;
+    return Math.sqrt(Math.max(0, v.lengthSq() - adelante * adelante)) / adelante / porPixel;
+  };
+  const elMasCercanoQueSeVe = (candidatos: { punto: THREE.Vector3; px: number }[]) => {
+    candidatos.sort((x, y) => x.px - y.px);
+    // Unos pocos: cada uno que hay que preguntar es un rayo más.
+    return (
+      candidatos
+        .slice(0, 4)
+        .find((c) => (toque && c.punto.distanceTo(o) <= toque.distance + 0.05) || seVe(c.punto))?.punto ?? null
+    );
+  };
+
+  const esquinas: { punto: THREE.Vector3; px: number }[] = [];
+  const probarEsquina = (x: number, y: number, z: number) => {
+    const px = desvio(x, y, z);
+    if (px < IMAN_DE_LA_REGLA.esquina) esquinas.push({ punto: new THREE.Vector3(x, y, z), px });
+  };
+  for (let i = 0; i < bordes.length; i += 3) probarEsquina(bordes[i], bordes[i + 1], bordes[i + 2]);
+  const posiciones = toque ? (toque.object as THREE.Mesh).geometry?.getAttribute("position") : undefined;
+  if (toque?.face && posiciones) {
+    for (const i of [toque.face.a, toque.face.b, toque.face.c]) {
+      const p = new THREE.Vector3().fromBufferAttribute(posiciones, i).applyMatrix4(toque.object.matrixWorld);
+      probarEsquina(p.x, p.y, p.z);
+    }
+  }
+  const esquina = elMasCercanoQueSeVe(esquinas);
+  if (esquina) return { punto: esquina, donde: "esquina" };
+
+  const enRayo = new THREE.Vector3();
+  const enBorde = new THREE.Vector3();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const sobreBordes: { punto: THREE.Vector3; px: number }[] = [];
+  for (let i = 0; i < bordes.length; i += 6) {
+    a.set(bordes[i], bordes[i + 1], bordes[i + 2]);
+    b.set(bordes[i + 3], bordes[i + 4], bordes[i + 5]);
+    const enDistancia = Math.sqrt(rayo.distanceSqToSegment(a, b, enRayo, enBorde));
+    const adelante = enRayo.distanceTo(o);
+    if (adelante <= 1e-6) continue;
+    const px = enDistancia / adelante / porPixel;
+    if (px < IMAN_DE_LA_REGLA.borde) sobreBordes.push({ punto: enBorde.clone(), px });
+  }
+  const borde = elMasCercanoQueSeVe(sobreBordes);
+  if (borde) return { punto: borde, donde: "borde" };
+
+  return toque ? { punto: toque.point.clone(), donde: "cara" } : null;
+}
+
+/** Lo que mide una medida: en total, en planta y en altura. */
+function lecturaDeMedida(a: THREE.Vector3, b: THREE.Vector3) {
+  return [
+    formatMetros(a.distanceTo(b)),
+    `En planta ${formatMetros(Math.hypot(b.x - a.x, b.z - a.z))}`,
+    `En altura ${formatMetros(Math.abs(b.y - a.y))}`,
+  ].join(" · ");
 }
 
 function geometriaDe(solido: Solido): THREE.BufferGeometry {
@@ -2539,8 +2865,21 @@ const ACENTO = "#e8590c";
 /** Lo que se prende y se apaga con "Estructura". */
 const ESTRUCTURA = new Set<ClaseDeSolido>(["losa", "viga", "columna", "metal"]);
 
-/** Hasta dónde, en metros, un punto de la regla se pega a una esquina. */
-const IMAN_DE_LA_REGLA = 0.15;
+/**
+ * Hasta cuántos píxeles del mouse un punto de la regla se pega a una esquina
+ * o a un borde, como el imán del 2D.
+ */
+const IMAN_DE_LA_REGLA = { esquina: 12, borde: 9 };
+
+/** Lo que dice la barra de dónde caería el punto. */
+const DONDE_CAE: Record<Apunte["donde"], string> = {
+  esquina: "En una esquina",
+  borde: "En un borde",
+  cara: "En una cara",
+};
+
+/** El color de la regla: el mismo de Medir en el 2D. */
+const VIOLETA = "#7c3aed";
 
 /** El color de los planos de nivel de piso terminado. */
 const NIVEL = "#2563eb";
@@ -2794,25 +3133,24 @@ const filaDeCapa = {
 };
 const filaDeCapaApagada = { ...filaDeCapa, color: "#8B939E" };
 
-/** La regla, en la barra de estado. */
+/** La regla, en la barra de arriba; y "Borrar las medidas", en la de abajo. */
 const botonDeRegla = {
   ...mesa.botonDeMesa,
-  height: "22px",
-  padding: "0 8px",
-  borderRadius: "4px",
   flex: "0 0 auto",
 };
 
+/** Puesta, en el violeta de la regla, como Medir en el 2D. */
 const botonDeReglaPuesto = {
   ...botonDeRegla,
-  background: mesa.MESA.acentoSuave,
-  color: mesa.MESA.acentoOscuro,
-  border: `1px solid ${mesa.MESA.acento}`,
+  background: "#F3EEFF",
+  color: "#5B21B6",
+  border: `1px solid ${VIOLETA}`,
   fontWeight: 600,
 };
 
 /** Lo que mide, al lado de la regla, en el mismo renglón. */
 const lecturaDeRegla = {
+  flex: "0 1 auto",
   display: "flex",
   alignItems: "baseline",
   gap: "14px",
@@ -2820,6 +3158,16 @@ const lecturaDeRegla = {
   overflow: "hidden" as const,
   fontSize: "12px",
   color: mesa.MESA.tinta3,
+};
+
+/** Las teclas de la regla, a la derecha: en una pantalla angosta es lo
+ *  primero que se achica, antes que la medida. */
+const ayudaDeRegla = {
+  flex: "0 1000 auto",
+  minWidth: 0,
+  overflow: "hidden" as const,
+  textOverflow: "ellipsis",
+  color: mesa.MESA.tinta2,
 };
 
 /** El rótulo de una sección del menú, que la pliega y la despliega. */

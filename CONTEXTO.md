@@ -1139,6 +1139,7 @@ porque el dibujo va a servir para más que cotizar (avance, fotos por ambiente).
     dos puntos dibuja la recta y sus catetos punteados, por encima de todo
     (`depthTest` apagado), y al lado dice la distancia, cuánto es en planta y
     cuánto en altura. Un tercer toque empieza otra medida. No se guarda.
+    (Rehecha el 29/12/2026: ver "Medir en el 3D: imán a esquinas y bordes".)
   - **Niveles de piso (NPT)**: interruptor al pie de las capas (en Ver y en
     Pintar). Un plano translúcido azul por piso, a su cota, un poco más
     grande que el edificio, con un rótulo "1.º piso · NPT +3,00" de tamaño
@@ -6205,3 +6206,57 @@ toma el nivel … si desde la parte superior o inferior de la losa".
 - Probado en LAR III, Bases, L01, en una pestaña aparte y sin guardar: a "NPT
   de la planta" quedó en −0,90 a −0,30 con nivel −0,3; a "Fondo", −0,9; con
   0, de ±0,00 a +0,60; y de vuelta a "Piso de arriba", −2,2 sin moverse.
+
+## Medir en el 3D: imán a esquinas y bordes (29/12/2026)
+
+Pedido del usuario: en el 3D "falta una herramienta Medir, fundamental para
+ver medidas y cosas". Medir ya estaba desde el 01/12/2026, pero era un botón
+chico abajo, en la barra de estado, que no se encontraba; se pegaba sólo a
+los vértices del triángulo tocado (15 cm) y no mostraba nada antes de tocar
+ni la medida en el modelo. Elegido con el usuario: **el imán a esquinas y a
+bordes**, y **varias medidas que quedan hasta borrarlas** (en vez de una por
+vez, como el 2D).
+
+- **El botón** va arriba, al lado de Ver / Avance / Pintar, y puesto se ve en
+  el violeta de Medir del 2D (`VIOLETA`, el mismo color). Toda la regla es
+  violeta: puntas, recta, catetos y número.
+- **El imán** (`pegarLaRegla`): primero la esquina que se vea a menos de 12 px
+  del mouse; si no hay, el punto más cercano de un borde a menos de 9 px; si
+  no, donde el rayo da en la cara. Se mide en **píxeles de pantalla**, como el
+  imán del 2D, así que pega igual de lejos que de cerca: lo que un punto se
+  aparta del rayo dividido lo lejos que está es un ángulo, sin proyectar
+  nada. Las esquinas y los bordes son **las aristas que dibuja el 3D**
+  (`aristasVistas`, juntadas en coordenadas del mundo cada vez que se arma
+  el edificio, así que siguen a los pisos que se miran y a las capas
+  prendidas) más los vértices del triángulo tocado, porque donde se juntan
+  dos cosas del mismo material no hay arista pero sí esquina. **Lo tapado no
+  atrae**: lo que queda antes de la cara tocada, o en ella, se ve; lo que
+  queda más atrás se confirma con un rayo hasta el punto (como mucho cuatro
+  por vez).
+- **Antes de tocar** se ve dónde caería el punto: lleno en una esquina, un
+  aro con su centro en un borde, un aro solo en una cara (`marcaDeLaRegla`,
+  del mismo tamaño en pantalla a cualquier distancia). La barra de abajo dice
+  "En una esquina · nivel +3,06". **Con el primer punto puesto** la medida
+  sigue al mouse, punteada como en el 2D, con su número en el medio y en la
+  barra el total, en planta y en altura. Eso se escribe directo en el DOM y
+  en la escena (`lecturaEnVivo`, el grupo `guia`), sin pasar por React:
+  rehacer la pantalla en cada cuadro del mouse sería lento.
+- **Las medidas tomadas quedan** (`medidas`), con sus catetos punteados si
+  van en diagonal y su número en el medio (`rotuloDeNivel` en violeta y
+  centrado), por encima de todo para que no las tape un muro. Quedan aunque
+  se guarde la regla, hasta "Borrar las N medidas" (abajo a la derecha) o
+  Supr, que borra la última. La barra de abajo dice la última: total, en
+  planta, en altura y **de qué nivel a qué nivel** (`formatNivel`). No se
+  guardan ni pasan por la base; recargar las borra.
+- **Teclas** (en la ventana, salvo escribiendo en un campo): Esc suelta el
+  punto empezado y, si no hay, guarda la regla; Supr borra la última medida.
+  En una pantalla angosta la ayuda de las teclas es lo primero que se achica.
+- **Costo**: en Andonaegui (cinco pisos dibujados) buscar dónde se pega
+  tarda 4,6 ms por cuadro en promedio, con picos de 20 ms cuando hay que
+  confirmar con rayos lo que queda detrás.
+- Probado en local, sin guardar nada: en LAR III (Bases), de la esquina de
+  la losa a lo alto de una columna, 9,95 m (9,74 en planta, 2,03 en altura,
+  de −1,90 a +0,13), con su cateto; Supr borró la segunda medida, Esc soltó
+  un punto empezado y guardó la regla, y la medida siguió dibujada hasta
+  "Borrar la medida". Y en Andonaegui, por la junta de la fachada, de losa a
+  losa: 2,93 m, en planta 0,00, pegado al borde.
