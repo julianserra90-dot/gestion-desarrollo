@@ -191,6 +191,7 @@ import {
   prismasDeHormigon,
   normalizarGiro,
   puntoDeAncla,
+  troncosHasta,
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import {
@@ -255,6 +256,27 @@ import {
   type Escalera,
 } from "@/lib/planta-escaleras";
 import { esPorMetro, esPorUnidad } from "@/lib/avance-del-plano";
+import {
+  BASE_INICIAL,
+  baseNueva,
+  calcularBase,
+  conLados,
+  conTronco,
+  cotasDe,
+  cotasPorTipo,
+  enCentimetros,
+  ESQUINAS_DE_BASE,
+  LADOS_DE_BASE,
+  proximoNombre as proximaBase,
+  rotuloDeBase,
+  tipoDeBase,
+  TIPOS_DE_BASE,
+  type Base,
+  type CalculoDeBase,
+  type LadoDeBase,
+  type MoldeDeBase,
+  type TipoDeBase,
+} from "@/lib/planta-bases";
 
 type Herramienta =
   | "seleccionar"
@@ -277,6 +299,7 @@ type Herramienta =
   | "tabique"
   | "losa"
   | "escalera"
+  | "base"
   | "boca"
   | "centro"
   | "debiles"
@@ -367,7 +390,7 @@ type Una = {
   // La buña se elige aparte del ambiente —su id es el del ambiente— porque su
   // anillo se edita encima del contorno: elegirla es decir cuál de los dos se
   // agarra.
-  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie" | "herreria" | "modulo" | "escalera";
+  tipo: "muro" | "ambiente" | "abertura" | "columna" | "viga" | "losa" | "capa" | "cajon" | "banquina" | "buna" | "boca" | "superficie" | "herreria" | "modulo" | "escalera" | "base";
   id: string;
   /** De una capa, el tramo que se tocó: es el que se puede quitar. */
   tramo?: number;
@@ -473,6 +496,9 @@ type Agarre =
   // esquina de su perímetro, por esa, y `alAncla` es cuánto hay de ella al
   // arranque.
   | { tipo: "escalera"; id: string; corrida: Punto; alAncla?: Punto }
+  // Una base, igual: del cuerpo se pega por donde quede más cerca; de una
+  // esquina, por esa, y `alAncla` es cuánto hay de ella al eje.
+  | { tipo: "base"; id: string; corrida: Punto; alAncla?: Punto }
   | { tipo: "abertura"; id: string }
   // Una boca de electricidad: la de muro se desliza sobre su muro y puede
   // pasar a la otra cara; el centro va adonde se lo lleve.
@@ -598,6 +624,9 @@ const HERRAMIENTAS: Record<Modo, { valor: Herramienta; nombre: string }[]> = {
     // Recta, en L o en U: un clic donde arranca y otro hacia donde sube
     // (pedido del usuario, 17/12/2026).
     { valor: "escalera", nombre: "Escalera" },
+    // En la planta de fundación: aislada o excéntrica, con su talón, su
+    // tronco y la limpieza (pedido del usuario, 29/12/2026).
+    { valor: "base", nombre: "Base" },
     { valor: "esquina", nombre: "Esquina" },
     { valor: "medir", nombre: "Medir" },
     // En la estructura también: el eje de una columna que sube por todo el
@@ -652,7 +681,7 @@ const GRUPOS_DE_HERRAMIENTAS: Record<Modo, { nombre: string; valores: Herramient
   ],
   estructura: [
     { nombre: "Elegir", valores: ["seleccionar", "mover"] },
-    { nombre: "Dibujar", valores: ["columna", "viga", "tabique", "losa", "escalera"] },
+    { nombre: "Dibujar", valores: ["columna", "viga", "tabique", "losa", "escalera", "base"] },
     { nombre: "Modificar", valores: ["esquina"] },
     { nombre: "Medir y ubicar", valores: ["medir", "guia"] },
   ],
@@ -1098,6 +1127,18 @@ export default function EditorPlanta({
     tarea: null,
     tareaNariz: null,
   });
+  /**
+   * Con qué sale la próxima base: todo menos dónde va. El nombre vacío es
+   * "el que sigue" (B1, B2…).
+   */
+  const [moldeDeBase, setMoldeDeBase] = useState<MoldeDeBase>(() => ({
+    ...BASE_INICIAL,
+    nombre: "",
+    tarea: tiposDeMuro.find((t) => esM3(t.unidad) && /\bbases?\b/i.test(t.nombre))?.id ?? null,
+    // La del hormigón de limpieza, no la limpieza del terreno.
+    tareaLimpieza:
+      tiposDeMuro.find((t) => /limpieza/i.test(t.nombre) && /hormig|h[°º]/i.test(t.nombre))?.id ?? null,
+  }));
   /** Los puntos de la capa que se marca a mano, cada uno sobre una cara. */
   const [puntosDeCapa, setPuntosDeCapa] = useState<PuntoEnCara[]>([]);
   /**
@@ -1444,7 +1485,7 @@ export default function EditorPlanta({
   /** Entre qué alturas queda cada viga: dice cómo se la dibuja en planta. */
   const vigasMedidas = new Map((hormigon?.vigas ?? []).map((v) => [v.id, v]));
   const hayEstructura =
-    estructura.columnas.length + estructura.vigas.length + estructura.losas.length > 0;
+    estructura.columnas.length + estructura.vigas.length + estructura.losas.length + dibujo.bases.length > 0;
 
   // ---- El lienzo mide lo que le deja la ventana ---------------------------
 
@@ -1580,8 +1621,9 @@ export default function EditorPlanta({
         if (!boca) return null;
         return boca.en === "muro" ? { tipo: "muro", id: boca.muroId } : { tipo: "boca", id: boca.id };
       }
-      // La escalera todavía no se copia ni se espeja con lo demás.
+      // La escalera y la base todavía no se copian ni se espejan con lo demás.
       case "escalera":
+      case "base":
         return null;
       default:
         return { tipo: sel.tipo, id: sel.id };
@@ -2208,6 +2250,44 @@ export default function EditorPlanta({
     elegir({ tipo: "escalera", id: nueva.id });
   };
 
+  // ---- Bases ----------------------------------------------------------------
+
+  const bases = dibujo.bases;
+  /** Hasta dónde sube cada tronco —el fondo de la viga de fundación— y qué
+   *  columna tiene encima, para el rótulo. */
+  const troncos = useMemo(
+    () => troncosHasta(bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon),
+    [bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon]
+  );
+  /** Las cuentas de una base. La que todavía no está —la del molde— busca
+   *  la viga que tendría encima ahí donde se la pondría. */
+  const calcularLaBase = (b: Base) => {
+    if (mpp === null) return null;
+    const tronco =
+      troncos.get(b.id) ?? troncosHasta([b], estructura, mpp, alturaDePlanta, pisoAPiso, hormigon).get(b.id);
+    return calcularBase(b, mpp, tronco?.hasta ?? b.altura);
+  };
+  const calculosDeBases = new Map(bases.map((b) => [b.id, calcularLaBase(b)] as const));
+  const conBases = (lista: Base[]) => cambiar({ escala, dibujo: { ...dibujo, bases: lista } });
+  /** Corrige una base; lo que se tipea no entra al historial letra por letra. */
+  const cambiarBase = (id: string, cambios: Partial<Base>, alHistorial = true) => {
+    const nuevo = { escala, dibujo: { ...dibujo, bases: bases.map((b) => (b.id === id ? { ...b, ...cambios } : b)) } };
+    if (alHistorial) {
+      cambiar(nuevo);
+    } else {
+      setTrazo(nuevo);
+      setSucio(true);
+    }
+  };
+  /** La base nueva, con su eje en `p`. */
+  const colocarBase = (p: Punto) => {
+    const nueva = baseNueva(bases, p, moldeDeBase);
+    conBases([...bases, nueva]);
+    // El nombre escrito era de ésta: la que sigue continúa su serie.
+    setMoldeDeBase({ ...moldeDeBase, nombre: "" });
+    elegir({ tipo: "base", id: nueva.id });
+  };
+
   // ---- Herrería -------------------------------------------------------------
 
   const herreria = dibujo.herreria;
@@ -2385,6 +2465,11 @@ export default function EditorPlanta({
     const { tipo, id } = seleccion;
     if (tipo === "escalera") {
       conEscaleras(escaleras.filter((e) => e.id !== id));
+      setSeleccion(null);
+      return;
+    }
+    if (tipo === "base") {
+      conBases(bases.filter((b) => b.id !== id));
       setSeleccion(null);
       return;
     }
@@ -3456,6 +3541,68 @@ export default function EditorPlanta({
     return { pegar, aDosLineas: (puntos: Punto[]) => correrADosLineas(puntos, lineas, tolerancia) };
   };
 
+  /**
+   * Dónde queda el eje de una base que se pone o se mueve entera, con su eje
+   * en `crudo`: se pega por sus bordes, que es como se arma una planta de
+   * bases —una contra la medianera, otra contra la de al lado—.
+   *
+   * Contra dos líneas a la vez si las tiene cerca, cada una por la esquina que
+   * la toque; si no, por el eje o la esquina que menos haya que corregir. La
+   * atraen lo de siempre, las otras bases, los bordes de las losas y donde se
+   * cruzan dos líneas que pasan cerca. `sinLaBase` es la que se mueve, que no
+   * se pega a sí misma; `esquinas`, las suyas, medidas desde el eje.
+   */
+  const ubicarBase = (crudo: Punto, esquinas: Punto[], sinLaBase: string | null): Ajuste & { punto: Punto } => {
+    const otras = bases.filter((b) => b.id !== sinLaBase).map((b) => calculosDeBases.get(b.id));
+    const vertices = [...verticesMenos(), ...otras.flatMap((c) => c?.contorno ?? [])];
+    const lineas = [
+      ...lineasDeApoyo(),
+      ...estructura.losas.flatMap((l) => ladosDe(l.puntos)),
+      ...otras.flatMap((c) => (c ? ladosDe(c.contorno) : [])),
+    ];
+    const tolerancia = IMAN * u;
+    const pegar = (punto: Punto, guias: boolean): Ajuste => {
+      const cerca = lineas.filter((l) => distancia(punto, proyectar(punto, l.a, l.b)) <= tolerancia);
+      return ajustar(punto, {
+        previo: null,
+        ortogonal: false,
+        tolerancia,
+        vertices: [...vertices, ...crucesDeCaras(cerca, cerca)],
+        muros: cerca,
+        guias,
+      });
+    };
+    const corrida = correrADosLineas(
+      esquinas.map((q) => ({ x: crudo.x + q.x, y: crudo.y + q.y })),
+      lineas,
+      tolerancia
+    );
+    if (corrida) return { punto: { x: crudo.x + corrida.x, y: crudo.y + corrida.y }, iman: true, guias: [] };
+    let mejor: { desde: Punto; corre: number } | null = null;
+    for (const desde of [{ x: 0, y: 0 }, ...esquinas]) {
+      const objetivo = { x: crudo.x + desde.x, y: crudo.y + desde.y };
+      const prueba = pegar(objetivo, false);
+      if (!prueba.iman) continue;
+      const corre = distancia(objetivo, prueba.punto);
+      if (!mejor || corre < mejor.corre) mejor = { desde, corre };
+    }
+    // Alinearse de lejos con una guía, sólo el eje: con todas las esquinas
+    // siempre habría alguna que tira.
+    const desde = mejor?.desde ?? { x: 0, y: 0 };
+    const ajuste = pegar({ x: crudo.x + desde.x, y: crudo.y + desde.y }, mejor ? false : conGuias);
+    return { ...ajuste, punto: { x: ajuste.punto.x - desde.x, y: ajuste.punto.y - desde.y } };
+  };
+  /** Las esquinas de una base medidas desde su eje, en el plano. */
+  const esquinasDesdeElEje = (b: Pick<Base, "p">, c: CalculoDeBase | null) =>
+    (c?.contorno ?? []).map((q) => ({ x: q.x - b.p.x, y: q.y - b.p.y }));
+  /** La base que saldría con el molde, con su eje en `p`. */
+  const baseDelMolde = (p: Punto): Base => ({
+    ...moldeDeBase,
+    id: "",
+    nombre: moldeDeBase.nombre.trim() || proximaBase(bases),
+    p,
+  });
+
   const ajustarAlDibujar = (crudo: Punto) =>
     ajustar(crudo, {
       previo: enCurso[enCurso.length - 1] ?? null,
@@ -3781,6 +3928,14 @@ export default function EditorPlanta({
 
     if (herramienta === "columna") {
       colocarColumna(ajustarAlDibujar(aPlano(e)).punto);
+      return;
+    }
+
+    if (herramienta === "base") {
+      // Un clic en el eje de la columna; la base se pega por sus bordes.
+      const crudo = aPlano(e);
+      const molde = baseDelMolde(crudo);
+      colocarBase(ubicarBase(crudo, esquinasDesdeElEje(molde, calcularLaBase(molde)), null).punto);
       return;
     }
 
@@ -4421,6 +4576,50 @@ export default function EditorPlanta({
         return;
       }
 
+      if (agarrado.tipo === "base") {
+        const base = bases.find((x) => x.id === agarrado.id);
+        if (!base) return;
+        const puntero = aPlano(e);
+        const crudo = { x: puntero.x - agarrado.corrida.x, y: puntero.y - agarrado.corrida.y };
+        let destino: Punto;
+        let guiasDelAjuste: Guia[];
+        if (agarrado.alAncla) {
+          // De una esquina: es ésa la que se pega, como cualquier punto.
+          const ajuste = ajustar(crudo, {
+            previo: null,
+            ortogonal: false,
+            tolerancia: IMAN * u,
+            vertices: [
+              ...verticesMenos(),
+              ...bases.filter((b) => b.id !== base.id).flatMap((b) => calculosDeBases.get(b.id)?.contorno ?? []),
+            ],
+            muros: [
+              ...lineasDeApoyo(),
+              ...bases
+                .filter((b) => b.id !== base.id)
+                .flatMap((b) => {
+                  const c = calculosDeBases.get(b.id);
+                  return c ? ladosDe(c.contorno) : [];
+                }),
+            ],
+            guias: conGuias,
+          });
+          destino = { x: ajuste.punto.x + agarrado.alAncla.x, y: ajuste.punto.y + agarrado.alAncla.y };
+          guiasDelAjuste = ajuste.guias;
+        } else {
+          const ajuste = ubicarBase(crudo, esquinasDesdeElEje(base, calculosDeBases.get(base.id) ?? null), base.id);
+          destino = ajuste.punto;
+          guiasDelAjuste = ajuste.guias;
+        }
+        setTrazo({
+          escala,
+          dibujo: { ...dibujo, bases: dibujo.bases.map((x) => (x.id === base.id ? { ...x, p: destino } : x)) },
+        });
+        setGuias(guiasDelAjuste);
+        setSucio(true);
+        return;
+      }
+
       if (agarrado.tipo === "escalera") {
         const escalera = escaleras.find((x) => x.id === agarrado.id);
         if (!escalera) return;
@@ -4658,6 +4857,17 @@ export default function EditorPlanta({
     if (herramienta === "cochera" || herramienta === "repetir" || herramienta === "pegar") {
       setCursor({ punto: aPlano(e), iman: false });
       setGuias([]);
+      return;
+    }
+
+    // La base que se va a poner sigue al puntero por su eje, y se pega por
+    // sus bordes (`ubicarBase`).
+    if (herramienta === "base") {
+      const crudo = aPlano(e);
+      const molde = baseDelMolde(crudo);
+      const ajuste = ubicarBase(crudo, esquinasDesdeElEje(molde, calcularLaBase(molde)), null);
+      setCursor(ajuste);
+      setGuias(ajuste.guias);
       return;
     }
 
@@ -5290,6 +5500,7 @@ export default function EditorPlanta({
     : null;
   const escaleraElegida =
     seleccion?.tipo === "escalera" ? escaleras.find((e) => e.id === seleccion.id) ?? null : null;
+  const baseElegida = seleccion?.tipo === "base" ? bases.find((b) => b.id === seleccion.id) ?? null : null;
   const banquinaElegida =
     seleccion?.tipo === "banquina" ? dibujo.banquinas.find((b) => b.id === seleccion.id) ?? null : null;
   const tiposDeHerreria = new Map(herreria.tipos.map((t) => [t.id, t]));
@@ -5665,6 +5876,7 @@ export default function EditorPlanta({
   const marcando =
     dibujando ||
     herramienta === "columna" ||
+    herramienta === "base" ||
     herramienta === "centro" ||
     herramienta === "guia" ||
     herramienta === "espejo";
@@ -7357,6 +7569,43 @@ export default function EditorPlanta({
                   );
                 })}
 
+                {/* Las bases, debajo de las vigas de fundación y de las
+                    columnas que les apoyan encima: como en la planilla, el
+                    contorno, las aristas de la pirámide, el tronco rayado, el
+                    rótulo y las cotas del eje a cada borde. */}
+                {bases.map((b) => {
+                  const c = calculosDeBases.get(b.id);
+                  if (!c) return null;
+                  const elegida = baseElegida?.id === b.id;
+                  return (
+                    <g key={b.id}>
+                      <DibujoDeBase
+                        base={b}
+                        calculo={c}
+                        rotulo={modo === "estructura" ? rotuloDeBase(b, c, troncos.get(b.id)?.columna ?? null) : null}
+                        cotas={modo === "estructura"}
+                        color={elegida ? ACENTO : HORMIGON}
+                        u={u}
+                      />
+                      <polygon
+                        points={enPuntos(c.contorno)}
+                        fill="transparent"
+                        style={{
+                          pointerEvents: tocableDeEstructura,
+                          cursor: tocableDeEstructura === "auto" ? "move" : undefined,
+                        }}
+                        onPointerDown={(ev) => {
+                          if (ev.button !== 0) return;
+                          lienzo.current?.focus({ preventScroll: true });
+                          elegir({ tipo: "base", id: b.id });
+                          const p = aPlano(ev);
+                          agarrar(ev, { tipo: "base", id: b.id, corrida: { x: p.x - b.p.x, y: p.y - b.p.y } });
+                        }}
+                      />
+                    </g>
+                  );
+                })}
+
                 {estructura.vigas.map((v) => {
                   const huella = huellas.get(v.id);
                   if (!huella || huella.length < 4) return null;
@@ -7709,6 +7958,18 @@ export default function EditorPlanta({
                 )}
               </g>
             )}
+
+            {/* La base que va a salir, con su eje en el puntero ya pegado. */}
+            {herramienta === "base" &&
+              cursor &&
+              (() => {
+                const c = calcularLaBase(baseDelMolde(cursor.punto));
+                return c ? (
+                  <g opacity={0.6} style={{ pointerEvents: "none" }}>
+                    <DibujoDeBase base={baseDelMolde(cursor.punto)} calculo={c} rotulo={null} cotas={false} color={ACENTO} u={u} />
+                  </g>
+                ) : null;
+              })()}
 
             {columnaFantasma && (
               <polygon
@@ -8744,6 +9005,33 @@ export default function EditorPlanta({
                       id: escaleraElegida.id,
                       corrida: { x: p.x - q.x, y: p.y - q.y },
                       alAncla: { x: escaleraElegida.p.x - q.x, y: escaleraElegida.p.y - q.y },
+                    });
+                  }}
+                />
+              ))}
+            {/* Las esquinas de la base elegida: la que se agarra es la que se
+                pega. La base se mueve entera. */}
+            {baseElegida &&
+              tocableDeEstructura === "auto" &&
+              ve("estructura") &&
+              (calculosDeBases.get(baseElegida.id)?.contorno ?? []).map((q, i) => (
+                <rect
+                  key={`esquina-de-base-${i}`}
+                  x={q.x - 4 * u}
+                  y={q.y - 4 * u}
+                  width={8 * u}
+                  height={8 * u}
+                  fill="#ffffff"
+                  stroke={ACENTO}
+                  strokeWidth={1.5 * u}
+                  style={{ cursor: "move" }}
+                  onPointerDown={(e) => {
+                    const p = aPlano(e);
+                    agarrar(e, {
+                      tipo: "base",
+                      id: baseElegida.id,
+                      corrida: { x: p.x - q.x, y: p.y - q.y },
+                      alAncla: { x: baseElegida.p.x - q.x, y: baseElegida.p.y - q.y },
                     });
                   }}
                 />
@@ -10268,6 +10556,38 @@ export default function EditorPlanta({
                 />
                 <button type="button" onClick={borrarSeleccion} style={botonBorrar}>
                   Borrar escalera
+                </button>
+              </section>
+            )}
+
+            {herramienta === "base" && !baseElegida && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Base a colocar</h3>
+                <CamposDeBase
+                  valores={moldeDeBase}
+                  calculo={calcularLaBase(baseDelMolde({ x: 0, y: 0 }))}
+                  proximo={proximaBase(bases)}
+                  tareasDeHormigon={tiposDeMuro.filter((t) => esM3(t.unidad))}
+                  tareasDeLimpieza={tiposDeMuro.filter((t) => esM3(t.unidad) || esM2(t.unidad))}
+                  alCambiar={(cambios) => setMoldeDeBase({ ...moldeDeBase, ...cambios })}
+                />
+              </section>
+            )}
+
+            {baseElegida && (
+              <section style={bloque}>
+                <h3 style={tituloBloque}>Base seleccionada</h3>
+                <CamposDeBase
+                  key={baseElegida.id}
+                  valores={baseElegida}
+                  calculo={calculosDeBases.get(baseElegida.id) ?? null}
+                  proximo={proximaBase(bases.filter((b) => b.id !== baseElegida.id))}
+                  tareasDeHormigon={tiposDeMuro.filter((t) => esM3(t.unidad))}
+                  tareasDeLimpieza={tiposDeMuro.filter((t) => esM3(t.unidad) || esM2(t.unidad))}
+                  alCambiar={(cambios, alHistorial) => cambiarBase(baseElegida.id, cambios, alHistorial)}
+                />
+                <button type="button" onClick={borrarSeleccion} style={botonBorrar}>
+                  Borrar base
                 </button>
               </section>
             )}
@@ -14694,6 +15014,495 @@ function DibujoDeEscalera({
   );
 }
 
+/**
+ * Lo que se le pone a una base, la nueva o la elegida: el tipo —un atajo que
+ * acomoda las cotas—, A1 y A2, las cotas del eje a cada borde como en el
+ * plano, D y T, el tronco, la limpieza y sus tareas. Abajo, lo que resulta.
+ */
+function CamposDeBase({
+  valores,
+  calculo,
+  proximo,
+  tareasDeHormigon,
+  tareasDeLimpieza,
+  alCambiar,
+}: {
+  valores: MoldeDeBase;
+  calculo: CalculoDeBase | null;
+  /** El nombre que le toca si se deja vacío. */
+  proximo: string;
+  tareasDeHormigon: TipoDeMuro[];
+  tareasDeLimpieza: TipoDeMuro[];
+  alCambiar: (cambios: Partial<Base>, alHistorial?: boolean) => void;
+}) {
+  const { tipo, lado, esquina, centrada } = tipoDeBase(valores);
+  const a1 = calculo?.a1 ?? valores.izquierda + valores.derecha;
+  const a2 = calculo?.a2 ?? valores.arriba + valores.abajo;
+  const cota = (l: LadoDeBase, nombre: string) => (
+    <label style={campo}>
+      <span style={rotulo}>{nombre}</span>
+      <CampoMetros valor={valores[l]} alCambiar={(n) => alCambiar({ [l]: n })} />
+    </label>
+  );
+  return (
+    <>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Nombre</span>
+          <input
+            type="text"
+            value={valores.nombre}
+            placeholder={proximo}
+            onChange={(e) => alCambiar({ nombre: e.target.value }, false)}
+            style={ui.input}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>Giro (°)</span>
+          <CampoGiro valor={valores.giro} alCambiar={(giro) => alCambiar({ giro })} />
+        </label>
+      </div>
+      <label style={campo}>
+        <span style={rotulo}>Tipo</span>
+        <select
+          value={tipo}
+          onChange={(e) => alCambiar(cotasPorTipo(valores, e.target.value as TipoDeBase))}
+          style={ui.input}
+        >
+          {TIPOS_DE_BASE.map((t) => (
+            <option key={t.valor} value={t.valor}>
+              {t.valor === "aislada" && !centrada ? "Aislada, columna corrida" : t.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      {tipo === "aislada" && !centrada && (
+        <button type="button" onClick={() => alCambiar(cotasPorTipo(valores, "aislada"))} style={botonChico}>
+          Centrar la columna
+        </button>
+      )}
+      {tipo === "medianera" && (
+        <label style={campo}>
+          <span style={rotulo}>Tronco al ras del lado</span>
+          <select
+            value={lado ?? "abajo"}
+            onChange={(e) => alCambiar(cotasPorTipo(valores, "medianera", e.target.value as LadoDeBase))}
+            style={ui.input}
+          >
+            {LADOS_DE_BASE.map((l) => (
+              <option key={l.valor} value={l.valor}>
+                {l.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {tipo === "esquina" && (
+        <label style={campo}>
+          <span style={rotulo}>Tronco en la esquina</span>
+          <select
+            value={esquina ?? "ii"}
+            onChange={(e) =>
+              alCambiar(cotasPorTipo(valores, "esquina", undefined, e.target.value as (typeof ESQUINAS_DE_BASE)[number]["valor"]))
+            }
+            style={ui.input}
+          >
+            {ESQUINAS_DE_BASE.map((q) => (
+              <option key={q.valor} value={q.valor}>
+                {q.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <EsquemaDeBase valores={valores} calculo={calculo} />
+
+      <h4 style={subtitulo}>Base</h4>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>A1 (m)</span>
+          <CampoMetros
+            valor={Math.round(a1 * 10000) / 10000}
+            alCambiar={(n) => alCambiar(conLados(valores, Math.max(n, valores.troncoAncho), a2))}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>A2 (m)</span>
+          <CampoMetros
+            valor={Math.round(a2 * 10000) / 10000}
+            alCambiar={(n) => alCambiar(conLados(valores, a1, Math.max(n, valores.troncoProfundidad)))}
+          />
+        </label>
+      </div>
+      <span style={rotulo}>Del eje de la columna a cada borde (m)</span>
+      <div style={dosCampos}>
+        {cota("izquierda", "Izquierda")}
+        {cota("derecha", "Derecha")}
+      </div>
+      <div style={dosCampos}>
+        {cota("arriba", "Arriba")}
+        {cota("abajo", "Abajo")}
+      </div>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>D, altura (m)</span>
+          <CampoMetros valor={valores.altura} alCambiar={(altura) => alCambiar({ altura })} />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>T, talón (m)</span>
+          <CampoMetros valor={valores.talon} desdeCero alCambiar={(talon) => alCambiar({ talon })} />
+        </label>
+      </div>
+
+      <h4 style={subtitulo}>Tronco</h4>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>B1 (m)</span>
+          <CampoMetros
+            valor={valores.troncoAncho}
+            alCambiar={(n) => alCambiar(conTronco(valores, n, valores.troncoProfundidad))}
+          />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>B2 (m)</span>
+          <CampoMetros
+            valor={valores.troncoProfundidad}
+            alCambiar={(n) => alCambiar(conTronco(valores, valores.troncoAncho, n))}
+          />
+        </label>
+      </div>
+      {calculo && (
+        <p style={nota}>
+          Sube {enCentimetros(calculo.alturaDeTronco)} cm, hasta {formatNivel(calculo.troncoHasta)} sobre el nivel de
+          fundación: el fondo de la viga que pasa por encima.
+        </p>
+      )}
+      <label style={campo}>
+        <span style={rotulo}>Tarea del cómputo</span>
+        <SelectorDeTipoDeMuro
+          valor={valores.tarea}
+          tipos={tareasDeHormigon}
+          alCambiar={(tarea) => alCambiar({ tarea })}
+          primero={["Estructuras"]}
+          vacio="Sin tarea: no se pasa"
+        />
+      </label>
+
+      <h4 style={subtitulo}>Hormigón de limpieza</h4>
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>
+            Espesor (m) <span style={{ color: "#888", fontWeight: 400 }}>0 sin limpieza</span>
+          </span>
+          <CampoMetros valor={valores.limpieza} desdeCero alCambiar={(limpieza) => alCambiar({ limpieza })} />
+        </label>
+        <label style={campo}>
+          <span style={rotulo}>Tarea (m³ o m²)</span>
+          <SelectorDeTipoDeMuro
+            valor={valores.tareaLimpieza}
+            tipos={tareasDeLimpieza}
+            alCambiar={(tareaLimpieza) => alCambiar({ tareaLimpieza })}
+            primero={["Estructuras"]}
+            vacio="Sin tarea: no se pasa"
+          />
+        </label>
+      </div>
+
+      {calculo && (
+        <Medidas
+          valores={[
+            { valor: formatM3(calculo.hormigon), nombre: "de hormigón" },
+            { valor: formatM3(calculo.hormigonLimpieza), nombre: "de limpieza" },
+            { valor: formatM2(calculo.superficie), nombre: "en planta" },
+          ]}
+        />
+      )}
+      {calculo?.avisos.map((a) => (
+        <p key={a} style={alerta}>
+          {a}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/**
+ * El esquema de la base en su panel (pedido del usuario, 29/12/2026: "un
+ * gráfico de la base indicando qué es lo que se configura para entender más
+ * rápido"): arriba la planta, con A1, A2, el tronco y las cotas del eje a cada
+ * borde; abajo el corte, con la limpieza, el talón, la pirámide, el tronco y
+ * la viga de fundación. Se dibuja **con las medidas de la base**, a escala: la
+ * columna corrida o el tronco al ras de la medianera se ven como quedaron.
+ * Las letras son las de los campos.
+ */
+function EsquemaDeBase({ valores, calculo }: { valores: MoldeDeBase; calculo: CalculoDeBase | null }) {
+  const c = calculo?.cotas ?? cotasDe(valores);
+  const a1 = c.izquierda + c.derecha;
+  const a2 = c.arriba + c.abajo;
+  const b1 = valores.troncoAncho;
+  const b2 = valores.troncoProfundidad;
+  const D = Math.max(valores.altura, 0.01);
+  const T = Math.min(Math.max(valores.talon, 0), D);
+  const cm = enCentimetros;
+
+  const ANCHO = 280;
+  const linea = "#475569";
+  const cota = ESQUEMA_COTA;
+  const texto = { fontSize: 10, fill: "#334155" } as const;
+
+  // ---- Planta: lo ancho en A1, lo alto en A2, a la misma escala.
+  const ep = Math.min(170 / a1, 100 / a2);
+  const pw = a1 * ep;
+  const ph = a2 * ep;
+  const px = (ANCHO - pw) / 2;
+  const py = 26;
+  const ex = px + c.izquierda * ep;
+  const ey = py + c.arriba * ep;
+  const tronco = { x: ex - (b1 / 2) * ep, y: ey - (b2 / 2) * ep, w: b1 * ep, h: b2 * ep };
+  const altoPlanta = py + ph + 30;
+
+  // ---- Corte por el eje, en el sentido de A1: la misma escala a lo ancho;
+  // a lo alto, D entra en 60 px. El tronco y la viga, de un alto fijo: suben
+  // hasta donde diga la viga, que no entra a escala.
+  const ev = 60 / D;
+  const base0 = altoPlanta + 128; // el nivel de fundación
+  const zT = base0 - T * ev;
+  const zD = base0 - D * ev;
+  const altoTronco = 22;
+  const tx0 = ex - (b1 / 2) * ep;
+  const tx1 = ex + (b1 / 2) * ep;
+  const limpieza = valores.limpieza > 0 ? 6 : 0;
+  const alto = base0 + limpieza + 20;
+
+  /** Una cota horizontal entre dos x, a la altura y, con su texto arriba. */
+  const horizontal = (x0: number, x1: number, y: number, rotulo: string, abajo = false) =>
+    x1 - x0 > 0.5 && (
+      <g>
+        <line x1={x0} y1={y} x2={x1} y2={y} stroke={cota} strokeWidth={0.8} />
+        <line x1={x0} y1={y - 3} x2={x0} y2={y + 3} stroke={cota} strokeWidth={0.8} />
+        <line x1={x1} y1={y - 3} x2={x1} y2={y + 3} stroke={cota} strokeWidth={0.8} />
+        <text x={(x0 + x1) / 2} y={abajo ? y + 11 : y - 3} textAnchor="middle" {...texto}>
+          {rotulo}
+        </text>
+      </g>
+    );
+  /** Una cota vertical entre dos y, en la x, con su texto a un costado. */
+  const vertical = (y0: number, y1: number, x: number, rotulo: string, aLaDerecha = false) =>
+    y1 - y0 > 0.5 && (
+      <g>
+        <line x1={x} y1={y0} x2={x} y2={y1} stroke={cota} strokeWidth={0.8} />
+        <line x1={x - 3} y1={y0} x2={x + 3} y2={y0} stroke={cota} strokeWidth={0.8} />
+        <line x1={x - 3} y1={y1} x2={x + 3} y2={y1} stroke={cota} strokeWidth={0.8} />
+        <text
+          x={aLaDerecha ? x + 4 : x - 4}
+          y={(y0 + y1) / 2 + 3}
+          textAnchor={aLaDerecha ? "start" : "end"}
+          {...texto}
+        >
+          {rotulo}
+        </text>
+      </g>
+    );
+
+  return (
+    <svg
+      viewBox={`0 0 ${ANCHO} ${alto}`}
+      width="100%"
+      role="img"
+      aria-label="Esquema de la base: planta y corte con sus medidas"
+      style={{ display: "block", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6 }}
+    >
+      <defs>
+        <pattern id="rayado-del-esquema" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke={HORMIGON} strokeWidth="1" />
+        </pattern>
+      </defs>
+
+      <text x={8} y={13} {...texto} fontWeight={700}>
+        Planta
+      </text>
+      {/* Del eje a cada borde, arriba y a la izquierda. */}
+      {horizontal(px, ex, py - 6, cm(c.izquierda))}
+      {horizontal(ex, px + pw, py - 6, cm(c.derecha))}
+      {vertical(py, ey, px - 6, cm(c.arriba))}
+      {vertical(ey, py + ph, px - 6, cm(c.abajo))}
+      <rect x={px} y={py} width={pw} height={ph} fill="#ffffff" stroke={linea} strokeWidth={1.2} />
+      {[
+        [px, py, tronco.x, tronco.y],
+        [px + pw, py, tronco.x + tronco.w, tronco.y],
+        [px + pw, py + ph, tronco.x + tronco.w, tronco.y + tronco.h],
+        [px, py + ph, tronco.x, tronco.y + tronco.h],
+      ].map(([x1, y1, x2, y2], i) => (
+        <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={linea} strokeWidth={0.7} />
+      ))}
+      <rect {...{ x: tronco.x, y: tronco.y, width: tronco.w, height: tronco.h }} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
+      <path d={`M${ex - 5} ${ey}h10M${ex} ${ey - 5}v10`} stroke={ACENTO} strokeWidth={1} />
+      {/* A1 abajo, A2 a la derecha, el tronco al lado del suyo. */}
+      {horizontal(px, px + pw, py + ph + 8, `A1 ${cm(a1)}`, true)}
+      {vertical(py, py + ph, px + pw + 6, `A2 ${cm(a2)}`, true)}
+      <text x={tronco.x + tronco.w + 3} y={tronco.y - 3} {...texto} fill={HORMIGON}>
+        B1×B2 {cm(b1)}×{cm(b2)}
+      </text>
+
+      <text x={8} y={altoPlanta + 8} {...texto} fontWeight={700}>
+        Corte
+      </text>
+      {/* La viga de fundación, cortada, y el tronco que llega a su fondo. */}
+      <rect
+        x={tx0 - 26}
+        y={zD - altoTronco - 14}
+        width={tx1 - tx0 + 52}
+        height={14}
+        fill="none"
+        stroke={linea}
+        strokeWidth={0.8}
+        strokeDasharray="3 2"
+      />
+      <text x={tx1 + 30} y={zD - altoTronco - 4} {...texto}>
+        Viga de fundación
+      </text>
+      <rect x={tx0} y={zD - altoTronco} width={tx1 - tx0} height={altoTronco} fill="url(#rayado-del-esquema)" stroke={HORMIGON} strokeWidth={1} />
+      {horizontal(tx0, tx1, zD - altoTronco - 18, `B1 ${cm(b1)}`)}
+      <text x={tx1 + 4} y={zD - altoTronco / 2 + 3} {...texto} fill={HORMIGON}>
+        Tronco
+      </text>
+      {/* La pirámide y el talón. */}
+      <path
+        d={`M${px} ${base0}V${zT}L${tx0} ${zD}H${tx1}L${px + pw} ${zT}V${base0}Z`}
+        fill="#ffffff"
+        stroke={linea}
+        strokeWidth={1.2}
+      />
+      <line x1={px} y1={zT} x2={px + pw} y2={zT} stroke={linea} strokeWidth={0.5} strokeDasharray="2 2" />
+      {vertical(zD, base0, px - 18, `D ${cm(D)}`)}
+      {vertical(zT, base0, px - 6, `T ${cm(T)}`)}
+      {/* La limpieza, debajo del nivel de fundación. */}
+      {limpieza > 0 && (
+        <>
+          <rect x={px - 4} y={base0} width={pw + 8} height={limpieza} fill="#e7e5e4" stroke="#a8a29e" strokeWidth={0.6} />
+          <text x={px + pw + 8} y={base0 + limpieza + 2} {...texto}>
+            Limpieza {cm(valores.limpieza)}
+          </text>
+        </>
+      )}
+      <line x1={8} y1={base0} x2={px + pw + 30} y2={base0} stroke={ACENTO} strokeWidth={0.6} strokeDasharray="4 2" />
+      <text x={8} y={base0 + limpieza + 12} {...texto} fill={ACENTO}>
+        Nivel de fundación
+      </text>
+    </svg>
+  );
+}
+
+const ESQUEMA_COTA = "#64748b";
+
+/**
+ * Una base en planta, como en la planilla del plano: el contorno, las aristas
+ * de la pirámide de cada esquina a la del tronco, el tronco rayado, el eje de
+ * la columna, el rótulo arriba y las cotas del eje a cada borde, del lado que
+ * no da a la medianera.
+ */
+function DibujoDeBase({
+  base,
+  calculo,
+  rotulo: lineas,
+  cotas,
+  color,
+  u,
+}: {
+  base: Base;
+  calculo: CalculoDeBase;
+  rotulo: string[] | null;
+  cotas: boolean;
+  color: string;
+  u: number;
+}) {
+  const { contorno, tronco, aristas, ras } = calculo;
+  const [si, sd, id, ii] = contorno;
+  const centro = {
+    x: (si.x + sd.x + id.x + ii.x) / 4,
+    y: (si.y + sd.y + id.y + ii.y) / 4,
+  };
+  /** La cota de un borde partida en el pie del eje: un tramo a cada lado. */
+  const cotasDeBorde = (a: Punto, b: Punto, textoA: string, textoB: string, clave: string) => {
+    const largo = distancia(a, b);
+    if (!(largo > 0)) return null;
+    const t = ((base.p.x - a.x) * (b.x - a.x) + (base.p.y - a.y) * (b.y - a.y)) / (largo * largo);
+    const pie = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    // Del lado de afuera: Cota pone el texto arriba o a la izquierda del
+    // tramo con lado 1, así que se mira hacia dónde queda eso.
+    let nx = (b.y - a.y) / largo;
+    let ny = -(b.x - a.x) / largo;
+    if (ny > 0 || (ny === 0 && nx > 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const medio = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const lado: 1 | -1 = nx * (medio.x - centro.x) + ny * (medio.y - centro.y) > 0 ? 1 : -1;
+    return (
+      <g key={clave}>
+        <Cota a={a} b={pie} u={u} separacion={10 * u} color={color} lado={lado}>
+          {textoA}
+        </Cota>
+        <Cota a={pie} b={b} u={u} separacion={10 * u} color={color} lado={lado}>
+          {textoB}
+        </Cota>
+      </g>
+    );
+  };
+  const c = calculo.cotas;
+  const conMedida = (m: number) => enCentimetros(m);
+  const arriba = Math.min(...contorno.map((p) => p.y));
+  const abajo = Math.max(...contorno.map((p) => p.y));
+  const izquierda = Math.min(...contorno.map((p) => p.x));
+  const renglon = 11 * u;
+  // El rótulo va arriba y las cotas abajo; en la de medianera de abajo, al
+  // revés, como en la planilla: las cotas no caen sobre la medianera.
+  const rotuloAbajo = ras.includes("abajo");
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <polygon points={enPuntos(contorno)} fill="#ffffff" fillOpacity={0.85} stroke={color} strokeWidth={1.4 * u} />
+      {aristas.map(([p, q], i) => (
+        <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={0.8 * u} />
+      ))}
+      <polygon points={enPuntos(tronco)} fill="#ffffff" />
+      <polygon points={enPuntos(tronco)} fill="url(#rayado-de-hormigon)" stroke={color} strokeWidth={1.2 * u} />
+      <path
+        d={`M${base.p.x - 5 * u} ${base.p.y}h${10 * u}M${base.p.x} ${base.p.y - 5 * u}v${10 * u}`}
+        stroke={color}
+        strokeWidth={0.8 * u}
+      />
+      {cotas && (
+        <>
+          {ras.includes("abajo")
+            ? cotasDeBorde(si, sd, conMedida(c.izquierda), conMedida(c.derecha), "h")
+            : cotasDeBorde(ii, id, conMedida(c.izquierda), conMedida(c.derecha), "h")}
+          {ras.includes("derecha")
+            ? cotasDeBorde(si, ii, conMedida(c.arriba), conMedida(c.abajo), "v")
+            : cotasDeBorde(sd, id, conMedida(c.arriba), conMedida(c.abajo), "v")}
+        </>
+      )}
+      {lineas && (
+        <text
+          x={izquierda}
+          y={rotuloAbajo ? abajo + 6 * u + 9 * u : arriba - (lineas.length - 1) * renglon - 6 * u}
+          fontSize={9 * u}
+          fill={color}
+          stroke="#ffffff"
+          strokeWidth={3 * u}
+          paintOrder="stroke"
+        >
+          {lineas.map((l, i) => (
+            <tspan key={i} x={izquierda} dy={i === 0 ? 0 : renglon} fontWeight={i === 0 ? 700 : 400}>
+              {l}
+            </tspan>
+          ))}
+        </text>
+      )}
+    </g>
+  );
+}
+
 /** Las hojas de una puerta o un portón de herrería: la hoja abierta y su barrido. */
 function HojasDeHerreria({ hojas, color, u }: { hojas: HojaEnPlanta[]; color: string; u: number }) {
   return (
@@ -14829,6 +15638,8 @@ function pistaDe(
       return puntos === 0
         ? "Baranda: clic en cada punto. Puerta o portón: clic sobre una baranda, del lado hacia donde abre."
         : "Clic donde termina: el siguiente arranca ahí. Doble clic o Esc para cortar.";
+    case "base":
+      return "Clic en el eje de la columna. La base se pega por sus bordes a los muros, las guías y las otras bases.";
     case "escalera":
       return puntos === 0
         ? "Clic en el medio del primer escalón, donde se arranca a subir."

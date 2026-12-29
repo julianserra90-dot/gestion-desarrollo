@@ -27,7 +27,8 @@ import { cantidadDeElemento, type Forma } from "@/lib/medicion";
 import { nombreDePiso, type Piso } from "@/lib/pisos";
 import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
 import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@/lib/planta-electricidad";
-import { medirEstructura } from "@/lib/planta-estructura";
+import { medirEstructura, troncosHasta } from "@/lib/planta-estructura";
+import { calcularBase } from "@/lib/planta-bases";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import { medirHerreria } from "@/lib/planta-herreria";
 import { calcularEscalera } from "@/lib/planta-escaleras";
@@ -227,6 +228,7 @@ export function delPlano(
     }
     pendientes.piezasSinTarea += losas.filter((l) => l.tarea === null).length;
     pendientes.piezasSinTarea += planta.dibujo.escaleras.filter((e) => e.tarea === null).length;
+    pendientes.piezasSinTarea += planta.dibujo.bases.filter((b) => b.tarea === null).length;
 
     for (const lugarDePlanta of ubicacionesDe(planta, pisos)) {
       const medida = medirCaras(
@@ -374,6 +376,35 @@ export function delPlano(
                 }
               : { forma: "directo", a: null, b: null, c: alCentimetroCubico(m.neto) };
           });
+        }
+
+        // Las bases, una por una: "B1 · Fundación". El hormigón de la base y su
+        // tronco en m³ —el tronco llega al fondo de la viga de fundación—, y
+        // la limpieza en su propia tarea: en m³, o en m² de superficie.
+        const troncos = troncosHasta(
+          planta.dibujo.bases,
+          planta.dibujo.estructura,
+          mpp,
+          planta.altura,
+          lugarDePlanta.pisoAPiso,
+          estructura,
+        );
+        for (const b of planta.dibujo.bases) {
+          const calculo = calcularBase(b, mpp, troncos.get(b.id)?.hasta ?? b.altura);
+          agregarPieza(b.tarea, b.nombre, (unidad) =>
+            esVolumen(unidad)
+              ? { forma: "directo", a: null, b: null, c: alCentimetroCubico(calculo.hormigon) }
+              : null,
+          );
+          if (calculo.limpieza) {
+            agregarPieza(b.tareaLimpieza, `${b.nombre.trim() || "Base"} · limpieza`, (unidad) =>
+              esVolumen(unidad)
+                ? { forma: "directo", a: null, b: null, c: alCentimetroCubico(calculo.hormigonLimpieza) }
+                : esSuperficie(unidad)
+                  ? { forma: "directo", a: null, b: null, c: alCentimetro(calculo.superficie) }
+                  : null,
+            );
+          }
         }
 
         // El encofrado, en m²: el común y el fenólico de las caras vistas, cada

@@ -27,6 +27,7 @@ export type NombreHerramienta =
   | "tabique"
   | "losa"
   | "escalera"
+  | "base"
   | "boca"
   | "centro"
   | "debiles"
@@ -270,6 +271,15 @@ const TRAZOS: Record<NombreHerramienta, React.ReactNode> = {
     <>
       <path d="M3 20h4v-4h4v-4h4V8h4V4h2" />
       <path d="M8 21.5L21 11" />
+    </>
+  ),
+  // Una base en planta, como en el plano: el contorno, el tronco al medio y
+  // las aristas de la pirámide de esquina a esquina.
+  base: (
+    <>
+      <rect x="3" y="3" width="18" height="18" />
+      <rect x="9.5" y="9.5" width="5" height="5" />
+      <path d="M3 3l6.5 6.5M21 3l-6.5 6.5M21 21l-6.5-6.5M3 21l6.5-6.5" />
     </>
   ),
   // La tapa de un toma sobre la cara del muro: el muro, la caja y sus patas.

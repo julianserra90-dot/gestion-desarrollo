@@ -47,6 +47,7 @@ import {
   prismasDeHormigon,
   recortar,
   sinLoQueLeGanan,
+  troncosHasta,
   type Tramo,
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
@@ -81,6 +82,7 @@ import {
 } from "@/lib/planta-trazo";
 import { CLASES_DE_HERRERIA, enTramo, intervaloDeModulo, medirHerreria } from "@/lib/planta-herreria";
 import { calcularEscalera, FORMAS_DE_ESCALERA } from "@/lib/planta-escaleras";
+import { calcularBase, tipoDeBase, TIPOS_DE_BASE } from "@/lib/planta-bases";
 
 /** Qué es cada sólido: decide de qué color va y con qué se prende o apaga. */
 export type ClaseDeSolido =
@@ -118,6 +120,10 @@ export type ClaseDeSolido =
   | "escalera"
   /** El ángulo L del borde de cada escalón. */
   | "nariz"
+  /** Una base de fundación: talón, pirámide y tronco. */
+  | "base"
+  /** El hormigón de limpieza debajo de una base. */
+  | "limpieza"
   /** Una boca de electricidad: la tapa de su caja, o el centro en el techo. */
   | "boca"
   /** Las superficies de venta: una lámina sobre el piso, del color de su
@@ -151,6 +157,9 @@ export type Solido = {
   /** Cuando el fondo no es plano —el de un escalón, que sigue la losa
    *  rampa—, su altura en cada punto de la huella. `desde` es la más baja. */
   fondo?: number[];
+  /** Igual con la cara de arriba —la de una cara de la pirámide de una
+   *  base—: su altura en cada punto de la huella. `hasta` es la más alta. */
+  techo?: number[];
   /**
    * Qué tareas lleva **esta pieza**, cuando las piezas de una cosa no llevan
    * lo mismo: el piso de un ambiente lleva el contrapiso y el porcelanato, su
@@ -333,7 +342,8 @@ export function modeloDePlanta(
     desde: number,
     hasta: number,
     tareas?: string[],
-    fondo?: number[]
+    fondo?: number[],
+    techo?: number[]
   ) => {
     if (huella.length < 3 || !(hasta - desde > MINIMO)) return;
     enObra.push({
@@ -345,6 +355,7 @@ export function modeloDePlanta(
       hasta,
       ...(tareas ? { tareas } : {}),
       ...(fondo ? { fondo } : {}),
+      ...(techo ? { techo } : {}),
     });
   };
   /** Las tareas de unas capas, con sus subtareas: el pastinado va con el porcelanato. */
@@ -1272,6 +1283,61 @@ export function modeloDePlanta(
     }
   }
 
+  // ---- Las bases ---------------------------------------------------------
+  // Con lo mismo que se computa (`calcularBase`): la limpieza debajo del
+  // nivel de fundación, el talón, la pirámide —cada cara con su tapa
+  // inclinada— y el tronco hasta el fondo de la viga de fundación.
+  const alturasDeTroncos = troncosHasta(dibujo.bases, dibujo.estructura, mpp, planta.altura, pisoAPiso, medida);
+  const calculosDeBases = new Map(
+    dibujo.bases.map((b) => [b.id, calcularBase(b, mpp, alturasDeTroncos.get(b.id)?.hasta ?? b.altura)] as const)
+  );
+  for (const base of dibujo.bases) {
+    const c = calculosDeBases.get(base.id);
+    if (!c) continue;
+    const objeto = `base:${base.id}`;
+    const tareasH = base.tarea ? [base.tarea] : undefined;
+    for (const pieza of c.piezas) {
+      sumar("base", objeto, objeto, pieza.huella, pieza.desde, pieza.hasta, tareasH, undefined, pieza.techo);
+    }
+    if (c.limpieza) {
+      sumar(
+        "limpieza",
+        objeto,
+        `${objeto}:limpieza`,
+        c.limpieza.huella,
+        c.limpieza.desde,
+        c.limpieza.hasta,
+        base.tareaLimpieza ? [base.tareaLimpieza] : undefined
+      );
+    }
+    const { tipo } = tipoDeBase(base);
+    const columna = alturasDeTroncos.get(base.id)?.columna ?? null;
+    objetos[objeto] = {
+      titulo: "Base",
+      nombre: base.nombre,
+      renglones: [
+        ["Tipo", TIPOS_DE_BASE.find((t) => t.valor === tipo)?.nombre ?? ""],
+        ["A1 × A2", `${cm(c.a1)} × ${cm(c.a2)}`],
+        ["D / T", `${cm(base.altura)} / ${cm(Math.min(base.talon, base.altura))}`],
+        ["Tronco", `${cm(base.troncoAncho)} × ${cm(base.troncoProfundidad)} · ${cm(c.alturaDeTronco)} de alto`],
+        ...((columna ? [["Columna", `${cm(columna.ancho)} × ${cm(columna.profundidad)}`]] : []) as Renglon[]),
+        ["Nivel", `${formatNivel(0)} a ${formatNivel(c.troncoHasta)}`],
+        ["Hormigón", formatM3(c.hormigon), [{ texto: formatM3(c.hormigon), tarea: base.tarea }]],
+        ...((c.limpieza
+          ? [
+              [
+                "Limpieza",
+                `${cm(base.limpieza)} · ${formatM3(c.hormigonLimpieza)}`,
+                [{ texto: `${cm(base.limpieza)} · ${formatM3(c.hormigonLimpieza)}`, tarea: base.tareaLimpieza }],
+              ],
+            ]
+          : []) as Renglon[]),
+        ["Tarea", tarea(base.tarea), [{ texto: tarea(base.tarea), tarea: base.tarea }]],
+      ],
+      campos: [],
+    };
+  }
+
   // ---- Las escaleras -----------------------------------------------------
   // Escalón por escalón, con el hormigón que se computa (`calcularEscalera`):
   // cada uno de su cara de arriba hasta la losa rampa, con el fondo inclinado,
@@ -1523,6 +1589,14 @@ export function modeloDePlanta(
       }
     }
   }
+  // Cada base, con lo mismo que pasa al cómputo: el hormigón de la base y el
+  // tronco para su tarea, y la limpieza para la suya.
+  for (const base of dibujo.bases) {
+    const c = calculosDeBases.get(base.id);
+    if (!c) continue;
+    anotar(`base:${base.id}`, base.tarea, c.superficie, c.hormigon);
+    if (c.limpieza) anotar(`base:${base.id}`, base.tareaLimpieza, c.superficie, c.hormigonLimpieza);
+  }
   // Cada escalera, con lo mismo que pasa al cómputo: la proyección y el
   // hormigón para su tarea, y el ángulo por metro y por escalón.
   for (const escalera of dibujo.escaleras) {
@@ -1619,6 +1693,7 @@ export function modeloDePlanta(
     desde: alMm(s.desde),
     hasta: alMm(s.hasta),
     ...(s.fondo ? { fondo: s.fondo.map(alMm) } : {}),
+    ...(s.techo ? { techo: s.techo.map(alMm) } : {}),
   }));
 
   // ---- Las aristas, de cada conjunto -------------------------------------
@@ -1636,7 +1711,7 @@ export function modeloDePlanta(
   }
 
   return {
-    solidos: corridos.map(({ clase, objeto, puntos, desde, hasta, tareas, fondo }) => ({
+    solidos: corridos.map(({ clase, objeto, puntos, desde, hasta, tareas, fondo, techo }) => ({
       clase,
       objeto,
       puntos,
@@ -1644,6 +1719,7 @@ export function modeloDePlanta(
       hasta,
       ...(tareas ? { tareas } : {}),
       ...(fondo ? { fondo } : {}),
+      ...(techo ? { techo } : {}),
     })),
     aristas: Array.from(porClase, ([clase, lineas]) => ({ clase, lineas })),
     objetos,
@@ -1685,6 +1761,9 @@ type Prisma = {
    *  `desde`), y en cualquier punto de adentro. */
   fondo: number[] | null;
   abajo: (x: number, y: number) => number;
+  /** Igual con la cara de arriba (null: plana, en `hasta`). */
+  techo: number[] | null;
+  arriba: (x: number, y: number) => number;
   /** Lo que ocupa en planta, para descartar rápido. */
   minX: number;
   minY: number;
@@ -1755,17 +1834,20 @@ function puntoEnHuella(x: number, y: number, huella: Punto[]): boolean {
  * de una puerta es un filo hasta el dintel y una junta de ahí para arriba—,
  * así que antes cada una se parte donde otro prisma del conjunto la cruza.
  */
-export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "fondo">[]): number[] {
+export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "fondo" | "techo">[]): number[] {
   const prismas: Prisma[] = solidos.map((s) => {
     const huella: Punto[] = [];
     for (let i = 0; i < s.puntos.length; i += 2) huella.push({ x: s.puntos[i], y: s.puntos[i + 1] });
     const fondo = s.fondo && s.fondo.length === huella.length ? s.fondo : null;
+    const techo = s.techo && s.techo.length === huella.length ? s.techo : null;
     return {
       huella,
       desde: s.desde,
       hasta: s.hasta,
       fondo,
       abajo: fondo ? planoPor(huella, fondo) : () => s.desde,
+      techo,
+      arriba: techo ? planoPor(huella, techo) : () => s.hasta,
       minX: Math.min(...huella.map((p) => p.x)),
       maxX: Math.max(...huella.map((p) => p.x)),
       minY: Math.min(...huella.map((p) => p.y)),
@@ -1778,6 +1860,7 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "
       if (p.z <= s.desde || p.z >= s.hasta) continue;
       if (p.x < s.minX || p.x > s.maxX || p.y < s.minY || p.y > s.maxY) continue;
       if (s.fondo && p.z <= s.abajo(p.x, p.y)) continue;
+      if (s.techo && p.z >= s.arriba(p.x, p.y)) continue;
       if (puntoEnHuella(p.x, p.y, s.huella)) return true;
     }
     return false;
@@ -1853,9 +1936,11 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "
   };
 
   for (const prisma of prismas) {
-    const { huella, desde, hasta, fondo } = prisma;
+    const { huella, desde, hasta, fondo, techo } = prisma;
     /** El fondo en la esquina `i`: con el fondo inclinado, cada una el suyo. */
     const piso = (i: number) => (fondo ? fondo[i % huella.length] : desde);
+    /** Y la tapa, igual. */
+    const tapa = (i: number) => (techo ? techo[i % huella.length] : hasta);
 
     for (let i = 0; i < huella.length; i++) {
       const p = huella[i];
@@ -1864,12 +1949,13 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "
       // La arista parada en cada esquina de la huella: se parte en cada
       // altura donde algún prisma empieza o termina.
       const abajo = piso(i);
-      const alto = hasta - abajo;
+      const tope = tapa(i);
+      const alto = tope - abajo;
       if (alto > MINIMO) {
         recorrer(
           { x: p.x, y: p.y, z: abajo },
-          { x: p.x, y: p.y, z: hasta },
-          todasLasAlturas.filter((z) => z > abajo && z < hasta).map((z) => (z - abajo) / alto)
+          { x: p.x, y: p.y, z: tope },
+          todasLasAlturas.filter((z) => z > abajo && z < tope).map((z) => (z - abajo) / alto)
         );
       }
 
@@ -1908,7 +1994,7 @@ export function aristasDe(solidos: Pick<Solido, "puntos" | "desde" | "hasta" | "
         }
       }
       recorrer({ x: p.x, y: p.y, z: piso(i) }, { x: q.x, y: q.y, z: piso(i + 1) }, cortes);
-      recorrer({ x: p.x, y: p.y, z: hasta }, { x: q.x, y: q.y, z: hasta }, cortes);
+      recorrer({ x: p.x, y: p.y, z: tapa(i) }, { x: q.x, y: q.y, z: tapa(i + 1) }, cortes);
     }
   }
 

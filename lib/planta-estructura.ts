@@ -26,6 +26,7 @@ import {
   areaDe,
   distancia,
 } from "@/lib/planta-dibujo";
+import type { Base } from "@/lib/planta-bases";
 
 // ---- Las huellas ----------------------------------------------------------
 
@@ -827,6 +828,72 @@ export function prismasDeHormigon(
   }
   for (const l of estructura.losas) sumar(l.id, l.puntos);
   return prismas;
+}
+
+/**
+ * Hasta dónde sube el tronco de cada base, en metros sobre el nivel de
+ * fundación —el piso terminado de su planta—: **hasta el fondo de la viga de
+ * fundación que pasa por encima** (elegido con el usuario, 29/12/2026). Si lo
+ * cruzan dos, el de la más baja.
+ *
+ * Sin viga encima, hasta donde arranca la columna de la planta de arriba: la
+ * cara de arriba de la estructura, `bajoNpt` por debajo del piso que sostiene
+ * —o el techo de la planta, si eso no se dijo—, como lo que no tiene una losa
+ * dibujada encima (`medirEstructura`).
+ *
+ * También dice, de cada base, qué columna de hormigón tiene encima, para el
+ * C1/C2 de su rótulo.
+ */
+export function troncosHasta(
+  bases: Base[],
+  estructura: Estructura,
+  mpp: number | null,
+  alturaDePlanta: number,
+  pisoAPiso: number | null = null,
+  medida: MedidaDeEstructura | null = medirEstructura(estructura, mpp, alturaDePlanta, pisoAPiso)
+): Map<string, { hasta: number; columna: Columna | null }> {
+  const resultado = new Map<string, { hasta: number; columna: Columna | null }>();
+  if (mpp === null || bases.length === 0) return resultado;
+  const techo = alturaDePlanta > 0 ? alturaDePlanta : 0;
+  const sinViga =
+    estructura.bajoNpt !== null && pisoAPiso !== null ? pisoAPiso - estructura.bajoNpt : techo;
+  const pixel2 = mpp * mpp;
+  const vigas = estructura.vigas
+    .filter((v) => !v.tabique)
+    .map((v) => ({
+      huella: huellaDeVigaUnida(v, estructura.vigas, mpp),
+      fondo: medida?.vigas.find((m) => m.id === v.id)?.desde ?? null,
+    }));
+  const columnas = estructura.columnas
+    .filter((c) => c.material === "hormigon")
+    .map((c) => ({ columna: c, huella: huellaDeColumna(c, mpp) }));
+  for (const base of bases) {
+    const tronco = huellaDeTronco(base, mpp);
+    let hasta: number | null = null;
+    for (const v of vigas) {
+      if (v.fondo === null || !(areaDe(recortar(v.huella, tronco)) * pixel2 > 1e-6)) continue;
+      hasta = hasta === null ? v.fondo : Math.min(hasta, v.fondo);
+    }
+    const columna =
+      columnas.find((c) => areaDe(recortar(c.huella, tronco)) * pixel2 > 1e-6)?.columna ?? null;
+    resultado.set(base.id, { hasta: hasta ?? sinViga, columna });
+  }
+  return resultado;
+}
+
+/** El rectángulo del tronco de una base en el plano, en píxeles. */
+export function huellaDeTronco(base: Base, mpp: number): Punto[] {
+  const b1 = base.troncoAncho / 2 / mpp;
+  const b2 = base.troncoProfundidad / 2 / mpp;
+  const angulo = (base.giro * Math.PI) / 180;
+  const cos = Math.cos(angulo);
+  const sen = Math.sin(angulo);
+  return [
+    [-b1, -b2],
+    [b1, -b2],
+    [b1, b2],
+    [-b1, b2],
+  ].map(([u, v]) => ({ x: base.p.x + u * cos - v * sen, y: base.p.y + u * sen + v * cos }));
 }
 
 /**

@@ -5998,3 +5998,74 @@ de nariz**.
   ("E1"), en m³ o —si la tarea va en m²— la proyección; la nariz en otro
   ("E1 · nariz"), en ml o u. Cada piso con su altura de piso a piso. Una
   escalera sin tarea suma a "piezas sin tarea".
+
+## Herramienta Base en el modo Estructura (29/12/2026)
+
+Pedido del usuario, con un croquis de "datos geométricos" y una planta de
+bases de un plano: "me gustaría sumar a estructura en el 2D y 3D como
+herramienta las bases… la base debería configurar sus lados, su talón, su
+tronco, qué tipo de base es si es excéntrica o aislada", y "la columna no está
+centrada siempre al centro de la base, eso se debería poder configurar".
+
+Elegido con el usuario:
+- **El nivel de fundación es un piso más** en la definición de pisos (ej.
+  "Fundación"), con su planta de bases. Las bases van en esa planta; su 0,00
+  es el nivel de fundación (el fondo de la base).
+- **Las vigas de fundación se hacen con la herramienta Viga** y la platea del
+  ascensor con Losa. La columna que apoya en la base se dibuja después con
+  Columna: la base se pone suelta.
+- **El tronco llega hasta el fondo de la viga de fundación** que pasa por
+  encima: su altura no se carga.
+- **La limpieza se configura en la misma base**, con su espesor y su propia
+  tarea del cómputo ("Hormigón de limpieza", que se crea en el catálogo).
+- **Las bases se pegan** una a otra (las de medianera, de a pares), no hay
+  base combinada.
+
+- Modelo: `lib/planta-bases.ts` → `Dibujo.bases` (en el JSON de la planta,
+  sin migración). Cada una: eje `p` (el de la columna), `giro`, **las cuatro
+  cotas del eje a cada borde** (`izquierda`, `derecha`, `arriba`, `abajo`, en
+  metros, sin girar), tronco B1 × B2 centrado en el eje, D (`altura`), T
+  (`talon`), `limpieza` (espesor; 0 sin limpieza), `tarea` (base + tronco,
+  m³) y `tareaLimpieza` (m³ o m²).
+- **El corrimiento se carga como en el plano**: A1 = izquierda + derecha, A2
+  = arriba + abajo. Una cota igual a medio tronco es un lado **al ras**: el
+  tronco toca el borde y esa cara de la pirámide va a plomo, sola, en el 2D,
+  el 3D y el cómputo. **El tipo no se guarda**: se deduce (`tipoDeBase`):
+  ningún lado al ras es aislada (centrada o "columna corrida"), uno es de
+  medianera, dos que se tocan es de esquina. En el panel el tipo es un atajo
+  (`cotasPorTipo`) que acomoda las cotas sin cambiar A1 ni A2; cambiar A1/A2
+  (`conLados`) o el tronco (`conTronco`) mantiene al ras los lados que lo
+  estaban.
+- `calcularBase`: el hormigón de la pirámide es el del **prismatoide**,
+  h/6 · (abajo + arriba + 4 · el del medio), exacto aunque el tronco esté
+  corrido. Base = A1·A2·T + pirámide; tronco = B1·B2·(fondo de viga − D).
+  Controlado con una base de 1,20 × 1,20, D 60, T 30, tronco 25 × 25: 0,612
+  m³ de base; los sólidos del 3D suman lo mismo que la fórmula.
+- `troncosHasta` (en `planta-estructura.ts`): de cada base, el fondo más bajo
+  de las vigas (no tabiques) que pisan su tronco; sin viga, la cara de arriba
+  de la estructura (`pisoAPiso − bajoNpt`, o el techo de la planta), que es
+  donde arranca la columna de la planta de arriba. Devuelve también la
+  columna de hormigón que tiene encima, para el C1/C2 del rótulo.
+- 2D (`EditorPlanta`): herramienta "base" en Estructura → Dibujar. Un clic en
+  el eje; la base que va a salir sigue al puntero y **se pega por sus
+  bordes** (`ubicarBase`: contra dos líneas a la vez con `correrADosLineas`,
+  si no por el eje o la esquina que menos se corrija; atraen lo de siempre,
+  las otras bases y los bordes de las losas). Se dibuja como en la planilla:
+  contorno, aristas de la pirámide, tronco rayado, eje, rótulo (B1, A1/A2,
+  D/T, B1/B2 y C1/C2 si tiene columna) y las cotas del eje a cada borde, del
+  lado que no da a la medianera; en la de medianera de abajo el rótulo va
+  debajo. Seleccionar la elige, la arrastra entera o de una esquina (la que
+  se agarra es la que se pega). **No entra todavía en Copiar/Espejar.** Las
+  tareas del molde arrancan con la del catálogo que diga "Bases" (m³) y la
+  que diga "limpieza" y "hormigón".
+- 3D: clases "base" y "limpieza" (capa Estructura). Las caras de la pirámide
+  son prismas con **la tapa inclinada** (`Solido.techo`, como `fondo` pero
+  arriba): `conFondoInclinado` y `aristasDe` los saben armar. Ficha con tipo,
+  A1 × A2, D/T, tronco, columna, nivel, hormigón y limpieza; las tareas van
+  con superficie y volumen para el avance.
+- Cómputo (`delPlano`): un renglón por base y piso ("B1") en m³, y la
+  limpieza aparte ("B1 · limpieza") en m³ o m². Una base sin tarea suma a
+  "piezas sin tarea".
+- Pendiente: que una columna dibujada sobre una base arranque sola en la
+  punta del tronco (hoy hay que darle su "Desde NPT"); si se superponen, su
+  hormigón se cuenta dos veces.

@@ -17,6 +17,7 @@ import { ELECTRICIDAD_VACIA, leerElectricidad, type Electricidad } from "@/lib/p
 import { leerSuperficies, type Superficie } from "@/lib/planta-superficies";
 import { HERRERIA_VACIA, leerHerreria, type Herreria } from "@/lib/planta-herreria";
 import { leerEscaleras, type Escalera } from "@/lib/planta-escaleras";
+import { leerBases, type Base } from "@/lib/planta-bases";
 
 export type Punto = { x: number; y: number };
 
@@ -747,6 +748,9 @@ export type Dibujo = {
   /** Las escaleras de hormigón, que suben de esta planta a la de arriba
    *  (`lib/planta-escaleras.ts`). */
   escaleras: Escalera[];
+  /** Las bases de hormigón, en la planta de fundación
+   *  (`lib/planta-bases.ts`). */
+  bases: Base[];
 };
 
 /** Una línea auxiliar: horizontal a la altura `en`, o vertical en esa x. */
@@ -772,6 +776,7 @@ export const DIBUJO_VACIO: Dibujo = {
   superficies: [],
   herreria: HERRERIA_VACIA,
   escaleras: [],
+  bases: [],
 };
 
 /** Con qué arranca cada tipo: las medidas más comunes, para corregir de ahí. */
@@ -1242,6 +1247,8 @@ export function leerDibujo(valor: unknown): Dibujo {
     herreria: leerHerreria(crudo.herreria),
     // Igual: un dibujo de antes abre sin escaleras.
     escaleras: leerEscaleras(crudo.escaleras),
+    // Igual: un dibujo de antes abre sin bases.
+    bases: leerBases(crudo.bases),
   };
 }
 

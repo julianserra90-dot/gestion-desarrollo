@@ -2436,7 +2436,12 @@ function rotuloDeNivel(texto: string) {
 }
 
 function geometriaDe(solido: Solido): THREE.BufferGeometry {
-  if (solido.fondo && solido.fondo.length * 2 === solido.puntos.length) return conFondoInclinado(solido, solido.fondo);
+  const n = solido.puntos.length / 2;
+  const fondo = solido.fondo && solido.fondo.length === n ? solido.fondo : null;
+  const techo = solido.techo && solido.techo.length === n ? solido.techo : null;
+  if (fondo || techo) {
+    return conFondoInclinado(solido, fondo ?? new Array(n).fill(solido.desde), techo ?? new Array(n).fill(solido.hasta));
+  }
   const forma = new THREE.Shape();
   for (let i = 0; i < solido.puntos.length; i += 2) {
     // La y del plano crece hacia abajo; la de la forma, hacia arriba.
@@ -2463,13 +2468,14 @@ function geometriaDe(solido: Solido): THREE.BufferGeometry {
  * normal y uv, sin índice) para que se funda con las demás. La huella es
  * convexa: cada triángulo se da vuelta, si hace falta, para que mire afuera.
  */
-function conFondoInclinado(solido: Solido, fondo: number[]): THREE.BufferGeometry {
+function conFondoInclinado(solido: Solido, fondo: number[], techo: number[]): THREE.BufferGeometry {
   const n = fondo.length;
   const arriba: THREE.Vector3[] = [];
   const abajo: THREE.Vector3[] = [];
   for (let i = 0; i < n; i++) {
-    // En el modelo la y del plano es la z, y la altura la y.
-    arriba.push(new THREE.Vector3(solido.puntos[2 * i], solido.hasta, solido.puntos[2 * i + 1]));
+    // En el modelo la y del plano es la z, y la altura la y. La tapa también
+    // puede ir inclinada: la cara de la pirámide de una base.
+    arriba.push(new THREE.Vector3(solido.puntos[2 * i], techo[i], solido.puntos[2 * i + 1]));
     abajo.push(new THREE.Vector3(solido.puntos[2 * i], fondo[i], solido.puntos[2 * i + 1]));
   }
   const centro = new THREE.Vector3();
@@ -2578,6 +2584,8 @@ const CAPA_DE: Record<ClaseDeSolido, CapaDeVista> = {
   metal: "estructura",
   escalera: "estructura",
   nariz: "estructura",
+  base: "estructura",
+  limpieza: "estructura",
   boca: "electricidad",
   ventaCubierta: "superficies",
   ventaSemicubierta: "superficies",
@@ -2657,6 +2665,10 @@ const ASPECTO: Record<ClaseDeSolido, { color: string; opacidad: number }> = {
   // de los escalones. El ángulo de nariz, del gris del acero.
   escalera: { color: "#c9cdd4", opacidad: 1 },
   nariz: { color: "#3f4754", opacidad: 1 },
+  // La base, del gris de las columnas; la limpieza, más pálida y un poco
+  // transparente: es hormigón pobre, y se ve que es otra cosa.
+  base: { color: "#8a919e", opacidad: 1 },
+  limpieza: { color: "#d6d3cb", opacidad: 0.85 },
   // Amarillo de electricidad: se ven de lejos sobre el blanco de las paredes.
   boca: { color: "#e8401c", opacidad: 1 },
   // Los mismos colores que en el modo Venta de la planta, translúcidos: se
