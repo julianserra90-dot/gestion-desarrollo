@@ -26,6 +26,7 @@ import {
   guardarTipoDeAbertura,
   guardarTipoDeMuro,
   pasarCapasAlDibujo,
+  sumarColumnaAPlanta,
 } from "../actions";
 
 export default async function PlantaPage({
@@ -142,6 +143,7 @@ export default async function PlantaPage({
         // su plano con el punto guía y la escala que tenga en ese momento, y
         // ahí cortan los troncos de las bases.
         vigasDeArriba={vigasDelPisoDeArriba(planta.id, plantas, pisos)}
+        sumarColumnaA={sumarColumnaAPlanta.bind(null, planta.id)}
         guardarPisos={guardarPisos.bind(null, obra.slug, obra.id)}
         tiposDeLaObra={tiposDeLaObra}
         tareasPorMetro={tareasPorMetro}

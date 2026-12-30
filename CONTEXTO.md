@@ -6494,3 +6494,34 @@ fuera de la cara de la otra, y del otro lado no llegaba.
   contra una horizontal marcada por su cara, la diagonal termina al ras
   (y = 0) y la horizontal en inglete; dos en línea, sin cambio. Y en Vigas
   de Fundación (LAR III), en el nudo de V-121: el diente ya no está.
+
+## Pasar una columna a otra planta (30/12/2026)
+
+Pedido del usuario, con el panel de columna de Archicad de referencia: "una
+columna la dibujo en vigas de fundación y la tengo que cambiar a planta
+baja; ese cambio se debería poder hacer desde el elemento".
+
+- En el panel de la columna hay un selector **Planta**, con las plantas de
+  la obra y el NPT de sus pisos. Elegir otra **pasa la columna a esa
+  planta**, en el mismo lugar del edificio, y la saca de ésta. Pregunta
+  antes, porque se guarda en el momento.
+- La cuenta va por el punto guía, el giro y la escala de las dos plantas
+  (`columnaAlEdificio` / `columnaDelEdificio`, en `lib/planta-estructura.ts`),
+  igual que el 3D y las vigas de arriba. Las plantas sin escala o sin punto
+  guía aparecen apagadas.
+- **Los niveles no se convierten**: "Desde NPT" y "Altura" quedan como
+  estaban y pasan a medirse desde el piso de la planta nueva. Es lo que se
+  quiere al corregir en qué piso está; no es "mostrarla en otro piso sin
+  moverla".
+- Son dos guardados: primero se suma en destino (`sumarColumnaAPlanta`, va
+  contra lo guardado allá) y después se guarda ésta sin ella. Si falla el
+  segundo queda en las dos —se ve y se borra—, nunca en ninguna. Deshacer
+  después la trae de vuelta acá sin sacarla de la otra. Si la planta de
+  destino está abierta en otra pestaña con cambios sin guardar, al guardarla
+  ahí se pisa la columna recién llegada.
+- Sólo columnas, de a una. Vigas, losas y bases no tienen el selector.
+- Probado con números: ida y vuelta entre dos planos con guía, giro (90°) y
+  escala distintos, cae donde tiene que caer y vuelve al mismo punto; sin
+  guía o sin escala, no pasa. En el editor se vio el selector en C25 de
+  Vigas de Fundación (LAR III), con Planta Baja disponible. **El pase en sí
+  no se apretó**: movía una columna del usuario y guardaba.

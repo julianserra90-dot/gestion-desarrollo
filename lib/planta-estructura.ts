@@ -1062,6 +1062,46 @@ export function vigasSobre(
   });
 }
 
+/**
+ * Una columna llevada de su plano al edificio y del edificio a otro plano,
+ * para pasarla de piso (pedido del usuario, 30/12/2026: "una columna la
+ * dibujo en vigas de fundación y la tengo que cambiar a planta baja").
+ *
+ * En el edificio su punto va en metros alrededor del punto guía, y todo
+ * girado a como está el edificio (`Dibujo.giro`), igual que `vigasEnObra`.
+ * Cae en el mismo lugar del edificio, con su ancla y su giro. **Sus niveles
+ * no se tocan**: `desde` y `altura` pasan a medirse desde el NPT del piso
+ * nuevo, que es lo que se quiere al corregir en qué piso está.
+ *
+ * Null sin punto guía o sin escala: no hay cómo ubicarla.
+ */
+export function columnaAlEdificio(
+  columna: Columna,
+  planta: { guia: Punto | null; giro: number; mpp: number | null }
+): Columna | null {
+  const { guia, giro, mpp } = planta;
+  if (guia === null || mpp === null) return null;
+  return {
+    ...columna,
+    p: girarLibre({ x: (columna.p.x - guia.x) * mpp, y: (columna.p.y - guia.y) * mpp }, giro),
+    giro: normalizarGiro(columna.giro + giro),
+  };
+}
+
+export function columnaDelEdificio(
+  columna: Columna,
+  planta: { guia: Punto | null; giro: number; mpp: number | null }
+): Columna | null {
+  const { guia, giro, mpp } = planta;
+  if (guia === null || mpp === null) return null;
+  const q = girarLibre(columna.p, -giro);
+  return {
+    ...columna,
+    p: { x: guia.x + q.x / mpp, y: guia.y + q.y / mpp },
+    giro: normalizarGiro(columna.giro - giro),
+  };
+}
+
 /** El rectángulo de arriba del tronco de una base en el plano, en píxeles:
  *  donde apoya la viga y arranca la columna (en cuña, el más chico). */
 export function huellaDeTronco(base: Base, mpp: number): Punto[] {

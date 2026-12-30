@@ -189,6 +189,7 @@ import {
   alPlanoDe,
   caraDeArribaDeViga,
   type VigaEnObra,
+  columnaAlEdificio,
   huellaDeColumna,
   huellaDeViga,
   huellaDeVigaUnida,
@@ -797,6 +798,7 @@ export default function EditorPlanta({
   pisosDeObra,
   plantasDeObra,
   vigasDeArriba,
+  sumarColumnaA,
   guardarPisos,
   tiposDeLaObra = [],
   tareasPorMetro = [],
@@ -890,6 +892,9 @@ export default function EditorPlanta({
   /** Las vigas del piso de arriba, en el edificio (`vigasDelPisoDeArriba`):
    *  las de fundación, vistas desde la planta de bases. */
   vigasDeArriba: VigaEnObra[];
+  /** Suma a otra planta de la obra una columna de ésta, ya en el edificio
+   *  (`columnaAlEdificio`): la mitad de pasarla de piso. */
+  sumarColumnaA: (destinoId: string, columna: Columna) => Promise<{ error?: string }>;
   guardarPisos: (pisos: Piso[]) => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
@@ -5469,6 +5474,62 @@ export default function EditorPlanta({
         // Guardada está: el aviso dice lo que no llegó, sin dejarla sucia.
         setError(resultado.aviso ?? null);
         setSucio(false);
+      }
+    });
+  };
+
+  /**
+   * Pasa una columna a otra planta de la obra: la que se dibujó en Vigas de
+   * Fundación y era de Planta Baja (pedido del usuario, 30/12/2026). Cae en
+   * el mismo lugar del edificio, por el punto guía de las dos.
+   *
+   * Primero se la suma allá y recién después se la saca de acá y se guarda:
+   * si algo falla a mitad de camino queda en las dos, que se ve y se borra,
+   * y nunca en ninguna. Deshacer después la trae de vuelta acá, pero no la
+   * saca de la otra.
+   */
+  const pasarColumnaA = async (columna: Columna, destinoId: string) => {
+    const destino = plantasDeObra.find((p) => p.id === destinoId);
+    const enObra = columnaAlEdificio(columna, { guia: dibujo.guia, giro: dibujo.giro, mpp });
+    if (!destino || !enObra) {
+      setError("Para pasarla a otra planta, ésta necesita la escala y el punto guía.");
+      return;
+    }
+    const si = await preguntar(
+      `${columna.nombre || "La columna"} pasa a "${destino.nombre}", en el mismo lugar del edificio, y sale de esta planta. Sus niveles pasan a medirse desde el piso de esa planta. Se guarda en el momento.`,
+      "Pasarla"
+    );
+    if (!si) return;
+    const sinElla = {
+      ...dibujo,
+      estructura: { ...estructura, columnas: estructura.columnas.filter((c) => c.id !== columna.id) },
+    };
+    iniciarGuardado(async () => {
+      try {
+        const sumada = await sumarColumnaA(destinoId, enObra);
+        if (sumada.error) {
+          setError(sumada.error);
+          return;
+        }
+        cambiar({ escala, dibujo: sinElla });
+        setSeleccion(null);
+        const guardado = await guardar(slug, planta.id, {
+          nombre,
+          altura: Number(altura),
+          repeticiones: pisosDeLaPlanta.length > 0 ? pisosDeLaPlanta.length : Number(repeticiones),
+          escala,
+          dibujo: sinElla,
+        });
+        if (guardado.error) {
+          setError(`La columna ya está en "${destino.nombre}", pero esta planta no se pudo guardar: ${guardado.error}`);
+        } else {
+          setError(guardado.aviso ?? null);
+          setSucio(false);
+        }
+      } catch {
+        setError(
+          "Se cortó la conexión o se venció la sesión mientras se pasaba la columna. Fijate si quedó en la otra planta antes de volver a intentarlo."
+        );
       }
     });
   };
@@ -11779,6 +11840,37 @@ export default function EditorPlanta({
                     </>
                   ) : null;
                 })()}
+                {/* En qué planta está, para corregirlo: la dibujada en Vigas
+                    de Fundación que era de Planta Baja. */}
+                {plantasDeObra.length > 1 && (
+                  <label style={campo}>
+                    <span style={rotulo}>Planta</span>
+                    <select
+                      value={planta.id}
+                      disabled={guardando}
+                      onChange={(e) => {
+                        if (e.target.value !== planta.id) pasarColumnaA(columnaElegida, e.target.value);
+                      }}
+                      style={ui.input}
+                    >
+                      {plantasDeObra.map((p) => {
+                        const pisos = pisosDeObra.filter((piso) => piso.plantaId === p.id);
+                        const nivel =
+                          pisos.length > 0 ? ` · NPT ${pisos.map((piso) => formatNivel(piso.cota)).join(", ")}` : "";
+                        const sePuede = p.id === planta.id || (p.conGuia && metrosPorPixel(p.escala) !== null);
+                        return (
+                          <option key={p.id} value={p.id} disabled={!sePuede}>
+                            {p.nombre}
+                            {p.id === planta.id ? " (ésta)" : sePuede ? nivel : " · sin escala o sin punto guía"}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {(dibujo.guia === null || mpp === null) && (
+                      <span style={nota}>Para pasarla a otra, esta planta necesita la escala y el punto guía.</span>
+                    )}
+                  </label>
+                )}
                 <button type="button" onClick={borrarSeleccion} style={botonBorrar}>
                   Borrar columna
                 </button>

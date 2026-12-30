@@ -15,7 +15,7 @@ import { type Pincelada, pintar } from "@/lib/planta-pintura";
 import { getPisos, getPlantas, getSubtareas, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { cantidadEnUnidad } from "@/lib/avance-del-plano";
 import { modeloDePlanta } from "@/lib/planta-3d";
-import { vigasSobre } from "@/lib/planta-estructura";
+import { columnaDelEdificio, vigasSobre } from "@/lib/planta-estructura";
 import { aplicarCambio } from "@/lib/planta-edicion";
 import { conSusTipos, leerComposicion, medidasDelMuro } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
@@ -447,6 +447,60 @@ export async function guardarPisos(
 
   revalidatePath("/", "layout");
   return superficies.error ? { error: superficies.error } : {};
+}
+
+/**
+ * Suma a una planta una columna que viene de otra de la misma obra: la mitad
+ * de "pasarla de piso". La otra mitad —sacarla de donde estaba— la hace el
+ * editor, que es quien tiene esa planta abierta, y la guarda enseguida.
+ *
+ * La columna llega **en el edificio** (`columnaAlEdificio`): acá se la lleva
+ * al plano de destino con su punto guía y su escala guardados. Pasa por el
+ * lector del dibujo, como todo lo que entra a la base. Si ya estaba —se
+ * repitió el pase—, se la reemplaza: no queda dos veces.
+ */
+export async function sumarColumnaAPlanta(
+  origenId: string,
+  destinoId: string,
+  cruda: unknown
+): Promise<Resultado> {
+  if (!ES_ID.test(String(origenId)) || !ES_ID.test(String(destinoId)) || origenId === destinoId) {
+    return { error: "Elegí otra planta para pasarla." };
+  }
+  const columna = leerDibujo({ estructura: { columnas: [cruda] } }).estructura.columnas[0];
+  if (!columna) return { error: "Esa columna no se puede leer." };
+
+  const supabase = await createClient();
+  const { data: plantas, error: alLeer } = await supabase
+    .from("plantas")
+    .select("id, obra_id, dibujo, escala")
+    .in("id", [origenId, destinoId]);
+  if (alLeer) return { error: alLeer.message };
+  const origen = plantas?.find((p) => p.id === origenId);
+  const destino = plantas?.find((p) => p.id === destinoId);
+  if (!origen || !destino || origen.obra_id !== destino.obra_id) {
+    return { error: "No se encontró esa planta en la obra." };
+  }
+
+  const dibujo = leerDibujo(destino.dibujo);
+  const enDestino = columnaDelEdificio(columna, {
+    guia: dibujo.guia,
+    giro: dibujo.giro,
+    mpp: metrosPorPixel(leerEscala(destino.escala)),
+  });
+  if (!enDestino) return { error: "A esa planta le falta la escala o el punto guía: sin eso no se sabe dónde va." };
+
+  const columnas = [...dibujo.estructura.columnas.filter((c) => c.id !== enDestino.id), enDestino];
+  const { data, error } = await supabase
+    .from("plantas")
+    .update({ dibujo: { ...dibujo, estructura: { ...dibujo.estructura, columnas } } as unknown as Json })
+    .eq("id", destinoId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (noTocoNada(data)) return { error: sinPermisoPara("modificar esa planta") };
+
+  revalidatePath("/", "layout");
+  return {};
 }
 
 /**
