@@ -6578,3 +6578,72 @@ agarraba de sus dos puntas.
   mismo que el cuerpo (`vigaEntera`). Las puntas van huecas y el del medio
   lleno, para distinguirlos. Se comprobó que está dibujado en la viga
   elegida del usuario (v134); arrastrarlo no se probó aparte.
+
+## Medir en el 3D: cruces entre volúmenes y escuadra a una cara (30/12/2026)
+
+Pedido del usuario, midiendo en LAR III un tabique que atraviesa una viga de
+fundación: "debería detectar las interferencias de volúmenes, por ejemplo las
+verticales, y que detecte la cara de un volumen para medir, por ejemplo ese
+tabique hasta la losa". El imán sólo veía las aristas dibujadas y los
+vértices del triángulo tocado: donde un volumen pasa por otro de otra clase
+no hay arista de ninguno, y el punto caía "en un borde" cualquiera.
+
+Todo en `pegarLaRegla` (`components/Edificio3D.tsx`), con este orden:
+esquina → **cruce** → escuadra (con el mouse encima) → borde → **encuentro**
+→ **escuadra** (hasta 24 px) → cara.
+
+- **Cruce** (se marca como una esquina, 12 px; la barra dice "Donde se cruzan
+  dos volúmenes"): el punto donde una arista de `aristasVistas` perfora el
+  plano de la cara tocada, de lado a lado (las que sólo se apoyan ya son
+  esquinas). También el rincón donde la cara tocada se junta con otras dos.
+- **Encuentro** (como un borde, 9 px; "Donde se encuentran dos caras"): la
+  línea en que la cara tocada corta a otra de las que se ven alrededor del
+  mouse. Las otras caras salen de seis rayos en un anillo de 9 px
+  (`alrededor`), que se tiran sólo si no hubo esquina ni borde. El plano de
+  una cara sigue más allá de ella, así que una pared del fondo que se ve por
+  al lado no cuenta: lo que se vio de la otra cara tiene que estar a menos
+  de 40 px de la línea.
+- **Escuadra** ("A escuadra de la cara", un aro con la te invertida): con el
+  primer punto puesto, el segundo cae al pie de la perpendicular a la cara
+  tocada si el mouse anda a menos de 24 px del pie. Es la distancia del
+  punto a la cara: del tabique a la losa, sin buscar a ojo el punto de abajo.
+- En los tres el punto tiene que estar **sobre algo que se ve** (`enCara`:
+  lo primero que hay en esa dirección está ahí), no en el plano en el aire.
+- El primer punto le llega al imán por `medidor.current.desde`.
+
+Probado en LAR III en una pestaña aparte: barriendo el modelo con el mouse
+salen "Donde se cruzan dos volúmenes" y "Donde se encuentran dos caras", y
+con un primer punto puesto, "a escuadra de la cara" con 0,00 m en planta y
+1,60 m en altura. **No probado**: el caso exacto de la captura (tabique,
+viga y base) mirado de cerca, ni caras inclinadas (la pirámide de una base).
+El costo no se midió bien: en esa pestaña cada movimiento tardaba unos
+350 ms también en el vacío, donde lo nuevo no corre.
+
+### La regla y el nivel de piso terminado (30/12/2026)
+
+Pedido del usuario, enseguida de lo anterior: "debería detectar también el
+nivel de piso terminado, quizás indicar que está midiendo desde ese nivel".
+El NPT no es la cara de nada —queda arriba de la losa—, así que no había
+dónde pegarse.
+
+- **El imán** (`pegarLaRegla`, `cotas`): el punto donde una arista cruza la
+  altura de un NPT (como una esquina, 12 px, después del cruce) y la línea
+  en que la cara tocada la corta (como un borde, 9 px, después de los
+  bordes). La barra dice "En el piso terminado · NPT de Planta Baja ±0,00".
+  Son los NPT de los pisos que se miran (`nivelesVistos`), **se vean o no
+  sus planos azules**: el plano sigue sin ser tocable.
+- **Desde dónde se mide**: si el primer punto está justo en un NPT (a 1,5 mm,
+  haya caído ahí por el imán o por una esquina que coincide), la barra
+  empieza con "Desde el NPT de Planta Baja ±0,00 ·", y si el segundo cae en
+  otro, termina con "hasta el NPT de…". En vez de "nivel −0,30" dice el NPT
+  cuando lo es, y la medida tomada dice "De NPT de… a NPT de…"
+  (`nivelConNpt`).
+- De paso, la línea entre dos planos y lo que se aparta del mouse quedaron
+  en `lineaEntre` y `sobreLinea`, que usan los encuentros y los niveles.
+
+Probado en LAR III en una pestaña aparte: barriendo salió "En el piso
+terminado · NPT de Planta Baja ±0,00"; con el primer punto ahí, "Desde el
+NPT de Planta Baja ±0,00 · … · hasta el NPT de Vigas de Fundación −0,30", y
+la medida tomada, "De NPT de Planta Baja ±0,00 a NPT de Vigas de Fundación
+−0,30". **No probado**: con un solo piso a la vista, ni medir sobre el plano
+azul en el vacío (no engancha: ahí no hay nada que tocar).

@@ -57,7 +57,10 @@ type Vista = "ver" | "avance" | "pintar";
  * Dónde caería un punto de la regla: pegado a una esquina, a un borde, o
  * donde el rayo da en una cara. En metros del modelo: x, y (altura), z.
  */
-type Apunte = { punto: THREE.Vector3; donde: "esquina" | "borde" | "cara" };
+type Apunte = {
+  punto: THREE.Vector3;
+  donde: "esquina" | "cruce" | "nivel" | "borde" | "encuentro" | "perpendicular" | "cara";
+};
 
 /** Una medida tomada con la regla: queda dibujada hasta borrarla. */
 type Medida = { a: THREE.Vector3; b: THREE.Vector3 };
@@ -184,6 +187,9 @@ export default function Edificio3D({
    * dos puntas de cada una. Es a lo que se pega la regla.
    */
   const aristasVistas = useRef<Float32Array>(new Float32Array(0));
+  /** Los niveles de piso terminado de los pisos que se miran: la regla se
+   *  pega a ellos y dice cuándo se mide desde uno, se vean o no sus planos. */
+  const nivelesVistos = useRef<{ cota: number; nombre: string }[]>([]);
 
   // Las mismas capas de vista que la planta: lo que se oculta allá se oculta acá.
   const { ve, poner } = useCapasDeVista();
@@ -244,6 +250,8 @@ export default function Edificio3D({
   const medidor = useRef<{
     tocar: (apunte: Apunte | null) => void;
     sobrevolar: (apunte: Apunte | null) => void;
+    /** El primer punto, si ya está puesto: el segundo puede caer a escuadra. */
+    desde: THREE.Vector3 | null;
   } | null>(null);
   /** Si se está midiendo. */
   const [midiendo, setMidiendo] = useState(false);
@@ -482,21 +490,61 @@ export default function Edificio3D({
      * de cerca.
      */
     const visto = new THREE.Raycaster();
-    const apuntar = (toques: THREE.Intersection[]) =>
-      pegarLaRegla(
+    const apuntar = (toques: THREE.Intersection[]) => {
+      const porPixel =
+        (2 * Math.tan((camara.fov * Math.PI) / 360)) / Math.max(render.domElement.clientHeight, 1);
+      /** Lo primero que hay yendo hacia un punto, y lo lejos que está el punto. */
+      const hacia = (punto: THREE.Vector3, hasta: number) => {
+        const rumbo = punto.clone().sub(rayo.ray.origin);
+        const lejos = rumbo.length();
+        visto.set(rayo.ray.origin, rumbo.normalize());
+        visto.far = lejos + hasta;
+        return { lejos, toque: visto.intersectObjects(tocables.current, false)[0] };
+      };
+      return pegarLaRegla(
         rayo.ray,
-        (2 * Math.tan((camara.fov * Math.PI) / 360)) / Math.max(render.domElement.clientHeight, 1),
+        porPixel,
         aristasVistas.current,
         toques[0],
         (punto) => {
           // Se ve si el rayo hasta el punto no choca con nada antes de llegar.
-          const hacia = punto.clone().sub(rayo.ray.origin);
-          const lejos = hacia.length();
-          visto.set(rayo.ray.origin, hacia.normalize());
-          visto.far = lejos - Math.max(0.02, lejos * 0.002);
-          return visto.intersectObjects(tocables.current, false).length === 0;
-        }
+          const { lejos, toque } = hacia(punto, 0);
+          return !toque || toque.distance > lejos - Math.max(0.02, lejos * 0.002);
+        },
+        (punto) => {
+          // Está en una cara si lo primero que se ve en esa dirección está ahí.
+          const holgura = Math.max(0.02, punto.distanceTo(rayo.ray.origin) * 0.002);
+          const { lejos, toque } = hacia(punto, holgura);
+          return !!toque && Math.abs(toque.distance - lejos) < holgura;
+        },
+        () => {
+          // Lo que se ve alrededor del mouse, en un anillo: las otras caras
+          // que hay cerca, para encontrar dónde se encuentran con la tocada.
+          const d = rayo.ray.direction;
+          const lado = new THREE.Vector3().crossVectors(d, camara.up).normalize();
+          const arriba = new THREE.Vector3().crossVectors(lado, d);
+          const radio = IMAN_DE_LA_REGLA.borde * porPixel;
+          const cerca: THREE.Intersection[] = [];
+          for (let i = 0; i < 6; i++) {
+            const giro = (i * Math.PI) / 3;
+            visto.set(
+              rayo.ray.origin,
+              d
+                .clone()
+                .addScaledVector(lado, Math.cos(giro) * radio)
+                .addScaledVector(arriba, Math.sin(giro) * radio)
+                .normalize()
+            );
+            visto.far = Infinity;
+            const toque = visto.intersectObjects(tocables.current, false)[0];
+            if (toque) cerca.push(toque);
+          }
+          return cerca;
+        },
+        medidor.current?.desde ?? null,
+        nivelesVistos.current.map((n) => n.cota)
       );
+    };
     let bajo: { x: number; y: number } | null = null;
     const alBajar = (e: PointerEvent) => {
       bajo = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
@@ -631,7 +679,8 @@ export default function Edificio3D({
   // Dos toques, dos puntos: la distancia entre ellos, y cuánto es en planta y
   // cuánto en altura. Cada punto se pega a la esquina o al borde que se ve
   // cerca del mouse —una esquina de muro, de losa o de vano; el borde de una
-  // viga—, como el imán del 2D (`pegarLaRegla`). Antes de tocar se ve dónde
+  // viga—, a donde un volumen atraviesa a otro, o a escuadra de la cara desde
+  // el primer punto, como el imán del 2D (`pegarLaRegla`). Antes de tocar se ve dónde
   // caería, y con el primer punto puesto la medida sigue al mouse. Las
   // medidas quedan dibujadas hasta borrarlas, y no se guardan.
   useEffect(() => {
@@ -643,7 +692,11 @@ export default function Edificio3D({
     const { guia } = armado;
     const marcas = {
       esquina: marcaDeLaRegla("esquina"),
+      cruce: marcaDeLaRegla("esquina"),
+      nivel: marcaDeLaRegla("borde"),
       borde: marcaDeLaRegla("borde"),
+      encuentro: marcaDeLaRegla("borde"),
+      perpendicular: marcaDeLaRegla("perpendicular"),
       cara: marcaDeLaRegla("cara"),
     };
     // La medida en curso, punteada como en el 2D.
@@ -659,6 +712,11 @@ export default function Edificio3D({
       if (lecturaEnVivo.current) lecturaEnVivo.current.textContent = texto;
     };
 
+    /** El piso terminado que hay a una altura, si justo hay uno. */
+    const nptEn = (y: number) => {
+      const nivel = nivelesVistos.current.find((n) => Math.abs(n.cota - y) < 0.0015);
+      return nivel ? `NPT de ${nivel.nombre} ${formatNivel(nivel.cota)}` : null;
+    };
     const sobrevolar = (apunte: Apunte | null) => {
       guia.clear();
       if (!apunte) {
@@ -670,7 +728,9 @@ export default function Edificio3D({
       marca.position.copy(apunte.punto);
       guia.add(marca);
       if (!empezada) {
-        escribir(`${DONDE_CAE[apunte.donde]} · nivel ${formatNivel(apunte.punto.y)}`);
+        escribir(
+          `${DONDE_CAE[apunte.donde]} · ${nptEn(apunte.punto.y) ?? `nivel ${formatNivel(apunte.punto.y)}`}`
+        );
       } else {
         const largo = empezada.distanceTo(apunte.punto);
         const posiciones = tramo.getAttribute("position") as THREE.BufferAttribute;
@@ -690,7 +750,17 @@ export default function Edificio3D({
         }
         rotulo.sprite.position.copy(empezada).lerp(apunte.punto, 0.5);
         guia.add(rotulo.sprite);
-        escribir(`${lecturaDeMedida(empezada, apunte.punto)} · ${DONDE_CAE[apunte.donde].toLowerCase()}`);
+        // Desde un piso terminado, o hasta uno, se dice: es de dónde se mide.
+        const desdeNpt = nptEn(empezada.y);
+        const hastaNpt = nptEn(apunte.punto.y);
+        escribir(
+          [
+            ...(desdeNpt ? [`Desde el ${desdeNpt}`] : []),
+            lecturaDeMedida(empezada, apunte.punto),
+            DONDE_CAE[apunte.donde].toLowerCase(),
+            ...(hastaNpt && hastaNpt !== desdeNpt ? [`hasta el ${hastaNpt}`] : []),
+          ].join(" · ")
+        );
       }
       armado.dibujar();
     };
@@ -707,6 +777,7 @@ export default function Edificio3D({
         }
       },
       sobrevolar,
+      desde: empezada,
     };
     return () => {
       medidor.current = null;
@@ -1421,6 +1492,9 @@ export default function Edificio3D({
       }
     });
     aristasVistas.current = new Float32Array(puntas);
+    nivelesVistos.current = pisos
+      .filter((piso) => soloElPiso === null || piso.numero === soloElPiso)
+      .map((piso) => ({ cota: piso.cota, nombre: nombreDe(piso) }));
 
     // El suelo, en el ±0,00 de la obra: da la referencia de qué está enterrado.
     const limites = new THREE.Box3().setFromObject(edificio);
@@ -1434,7 +1508,8 @@ export default function Edificio3D({
 
       // Los niveles de piso terminado: un plano translúcido por piso, a su
       // cota y un poco más grande que el edificio, con su nombre y su NPT.
-      // No se tocan: no entran en lo tocable, y la regla mide a través.
+      // No se tocan: no entran en lo tocable, y la regla mide a través; pero
+      // se pega a donde cortan lo que hay (`nivelesVistos`).
       if (conNiveles) {
         const tamano = limites.getSize(new THREE.Vector3());
         const margen = Math.max(1, Math.max(tamano.x, tamano.z) * 0.08);
@@ -2245,7 +2320,7 @@ export default function Edificio3D({
             </span>
             <span>En altura {formatMetros(Math.abs(ultimaMedida.b.y - ultimaMedida.a.y))}</span>
             <span>
-              De {formatNivel(ultimaMedida.a.y)} a {formatNivel(ultimaMedida.b.y)}
+              De {nivelConNpt(ultimaMedida.a.y, pisos)} a {nivelConNpt(ultimaMedida.b.y, pisos)}
             </span>
           </span>
         )}
@@ -2657,6 +2732,15 @@ function marcaDeLaRegla(tipo: Apunte["donde"] | "punta") {
         contexto.fillStyle = VIOLETA;
         contexto.fill();
       }
+      // A escuadra: la te invertida de la perpendicular, adentro del aro.
+      if (tipo === "perpendicular") {
+        contexto.beginPath();
+        contexto.moveTo(c - 11, c + 9);
+        contexto.lineTo(c + 11, c + 9);
+        contexto.moveTo(c, c + 9);
+        contexto.lineTo(c, c - 12);
+        contexto.stroke();
+      }
     }
   }
   const textura = new THREE.CanvasTexture(lienzo2d);
@@ -2684,17 +2768,37 @@ function marcaDeLaRegla(tipo: Apunte["donde"] | "punta") {
  * los vértices del triángulo tocado, porque donde se juntan dos cosas del
  * mismo material no hay arista pero sí esquina.
  *
+ * Donde un volumen atraviesa a otro —un tabique que pasa por una viga— no
+ * hay arista dibujada, y también pega: en el punto donde una arista perfora
+ * la cara tocada, o donde tres caras se juntan ("cruce", como una esquina), y
+ * a lo largo de la línea en que la cara tocada se encuentra con otra de las
+ * que se ven alrededor del mouse ("encuentro", como un borde). Y con el
+ * primer punto puesto (`desde`), el segundo cae al pie de la perpendicular
+ * a la cara tocada si el mouse anda cerca: la distancia del punto a la cara.
+ *
+ * Los niveles de piso terminado (`cotas`) también atraen ("nivel"), aunque
+ * ahí no haya nada dibujado —el piso terminado queda arriba de la losa—:
+ * el punto donde una arista cruza esa altura, como una esquina, y la línea
+ * en que la cara tocada la corta, como un borde.
+ *
  * Se mide en pantalla sin proyectar nada: lo que un punto se aparta del rayo
  * dividido lo lejos que está es un ángulo, y `porPixel` es el ángulo de un
  * píxel. `seVe` dice si un punto no queda tapado; lo que está antes de la
- * cara tocada, o en ella, se ve sin preguntar.
+ * cara tocada, o en ella, se ve sin preguntar. `enCara` dice si un punto
+ * está sobre algo que se ve —el plano de una cara sigue más allá de ella—, y
+ * `alrededor` da lo que se ve en un anillo en torno al mouse; se lo pide
+ * sólo si no hubo esquina ni borde, porque son varios rayos más.
  */
 function pegarLaRegla(
   rayo: THREE.Ray,
   porPixel: number,
   bordes: Float32Array,
   toque: THREE.Intersection | undefined,
-  seVe: (punto: THREE.Vector3) => boolean
+  seVe: (punto: THREE.Vector3) => boolean,
+  enCara: (punto: THREE.Vector3) => boolean,
+  alrededor: () => THREE.Intersection[],
+  desde: THREE.Vector3 | null,
+  cotas: number[]
 ): Apunte | null {
   const o = rayo.origin;
   const d = rayo.direction;
@@ -2732,6 +2836,95 @@ function pegarLaRegla(
   const esquina = elMasCercanoQueSeVe(esquinas);
   if (esquina) return { punto: esquina, donde: "esquina" };
 
+  // La cara tocada, como plano: por dónde pasa y hacia dónde mira.
+  const planoDe = (t: THREE.Intersection) =>
+    t.face
+      ? new THREE.Plane().setFromNormalAndCoplanarPoint(
+          t.face.normal.clone().transformDirection(t.object.matrixWorld),
+          t.point
+        )
+      : null;
+  const tocada = toque ? planoDe(toque) : null;
+  /** La línea en que se cortan dos planos; nada si son casi paralelos, que
+   *  no se cortan cerca. */
+  const lineaEntre = (uno: THREE.Plane, otro: THREE.Plane) => {
+    const rumbo = new THREE.Vector3().crossVectors(uno.normal, otro.normal);
+    const seno2 = rumbo.lengthSq();
+    if (seno2 < 0.01) return null;
+    // Un punto de la línea: el que cumple los dos planos.
+    const punto = new THREE.Vector3()
+      .crossVectors(otro.normal, rumbo)
+      .multiplyScalar(-uno.constant)
+      .add(new THREE.Vector3().crossVectors(rumbo, uno.normal).multiplyScalar(-otro.constant))
+      .divideScalar(seno2);
+    return { punto, rumbo: rumbo.normalize() };
+  };
+  /** Cuánto se aparta del mouse una línea, y el punto de ella más cercano. */
+  const sobreLinea = ({ punto, rumbo }: { punto: THREE.Vector3; rumbo: THREE.Vector3 }) => {
+    const lejos = 1e4;
+    const desdeAhi = punto.clone().addScaledVector(rumbo, -lejos);
+    const hastaAhi = punto.clone().addScaledVector(rumbo, lejos);
+    const enElRayo = new THREE.Vector3();
+    const enLaLinea = new THREE.Vector3();
+    const enDistancia = Math.sqrt(rayo.distanceSqToSegment(desdeAhi, hastaAhi, enElRayo, enLaLinea));
+    const adelante = enElRayo.distanceTo(o);
+    return adelante <= 1e-6 ? null : { punto: enLaLinea, px: enDistancia / adelante / porPixel };
+  };
+  const elPrimeroEnCara = (candidatos: { punto: THREE.Vector3; px: number }[]) => {
+    candidatos.sort((x, y) => x.px - y.px);
+    return candidatos.slice(0, 4).find((c) => enCara(c.punto))?.punto ?? null;
+  };
+
+  // Dónde una arista perfora la cara tocada: el filo de un tabique que sale
+  // de una viga. Tiene que cruzarla de lado a lado, no apoyarse en ella.
+  if (tocada) {
+    const cruces: { punto: THREE.Vector3; px: number }[] = [];
+    const n = tocada.normal;
+    for (let i = 0; i < bordes.length; i += 6) {
+      const da = n.x * bordes[i] + n.y * bordes[i + 1] + n.z * bordes[i + 2] + tocada.constant;
+      const db = n.x * bordes[i + 3] + n.y * bordes[i + 4] + n.z * bordes[i + 5] + tocada.constant;
+      if (da * db >= 0 || Math.abs(da) < 0.002 || Math.abs(db) < 0.002) continue;
+      const t = da / (da - db);
+      const x = bordes[i] + (bordes[i + 3] - bordes[i]) * t;
+      const y = bordes[i + 1] + (bordes[i + 4] - bordes[i + 1]) * t;
+      const z = bordes[i + 2] + (bordes[i + 5] - bordes[i + 2]) * t;
+      const px = desvio(x, y, z);
+      if (px < IMAN_DE_LA_REGLA.esquina) cruces.push({ punto: new THREE.Vector3(x, y, z), px });
+    }
+    const cruce = elPrimeroEnCara(cruces);
+    if (cruce) return { punto: cruce, donde: "cruce" };
+  }
+
+  // Dónde una arista cruza un nivel de piso terminado: el filo de una
+  // columna a la altura del piso.
+  const enNivel: { punto: THREE.Vector3; px: number }[] = [];
+  for (const cota of cotas) {
+    for (let i = 0; i < bordes.length; i += 6) {
+      const da = bordes[i + 1] - cota;
+      const db = bordes[i + 4] - cota;
+      if (da * db >= 0 || Math.abs(da) < 0.002 || Math.abs(db) < 0.002) continue;
+      const t = da / (da - db);
+      const x = bordes[i] + (bordes[i + 3] - bordes[i]) * t;
+      const z = bordes[i + 2] + (bordes[i + 5] - bordes[i + 2]) * t;
+      const px = desvio(x, cota, z);
+      if (px < IMAN_DE_LA_REGLA.esquina) enNivel.push({ punto: new THREE.Vector3(x, cota, z), px });
+    }
+  }
+  const nivel = elMasCercanoQueSeVe(enNivel);
+  if (nivel) return { punto: nivel, donde: "nivel" };
+
+  // A escuadra de la cara desde el primer punto. Con el mouse encima gana
+  // a los bordes; algo más lejos, sólo si no hay borde.
+  let pie: { punto: THREE.Vector3; px: number } | null = null;
+  if (tocada && desde) {
+    const punto = tocada.projectPoint(desde, new THREE.Vector3());
+    const px = desvio(punto.x, punto.y, punto.z);
+    if (punto.distanceTo(desde) > 0.001 && px < IMAN_DE_LA_REGLA.perpendicular && enCara(punto)) {
+      pie = { punto, px };
+    }
+  }
+  if (pie && pie.px < IMAN_DE_LA_REGLA.borde) return { punto: pie.punto, donde: "perpendicular" };
+
   const enRayo = new THREE.Vector3();
   const enBorde = new THREE.Vector3();
   const a = new THREE.Vector3();
@@ -2749,7 +2942,82 @@ function pegarLaRegla(
   const borde = elMasCercanoQueSeVe(sobreBordes);
   if (borde) return { punto: borde, donde: "borde" };
 
+  // Dónde la cara tocada corta un nivel de piso terminado: la altura del
+  // piso marcada sobre una columna o un tabique.
+  if (tocada) {
+    const alNivel: { punto: THREE.Vector3; px: number }[] = [];
+    for (const cota of cotas) {
+      const linea = lineaEntre(tocada, new THREE.Plane(new THREE.Vector3(0, 1, 0), -cota));
+      const cerca = linea && sobreLinea(linea);
+      if (cerca && cerca.px < IMAN_DE_LA_REGLA.borde) alNivel.push(cerca);
+    }
+    const sobreElNivel = elPrimeroEnCara(alNivel);
+    if (sobreElNivel) return { punto: sobreElNivel, donde: "nivel" };
+  }
+
+  // Dónde la cara tocada se encuentra con las otras que se ven alrededor:
+  // la línea en que el tabique sale de la viga, que no es arista de ninguno.
+  if (tocada) {
+    const otras: { plano: THREE.Plane; visto: THREE.Vector3; lejos: number }[] = [];
+    for (const t of alrededor()) {
+      const plano = planoDe(t);
+      if (!plano) continue;
+      const mismo = (p: THREE.Plane) =>
+        Math.abs(p.normal.dot(plano.normal)) > 0.999 &&
+        Math.abs(p.distanceToPoint(t.point)) < 0.002;
+      if (!mismo(tocada) && !otras.some((otra) => mismo(otra.plano))) {
+        otras.push({ plano, visto: t.point, lejos: t.distance });
+      }
+    }
+    const lineas: { punto: THREE.Vector3; rumbo: THREE.Vector3; con: THREE.Plane }[] = [];
+    for (const { plano: otra, visto, lejos } of otras) {
+      const linea = lineaEntre(tocada, otra);
+      if (!linea) continue;
+      const { punto, rumbo } = linea;
+      // El plano de una cara sigue más allá de ella: una pared del fondo,
+      // que se ve por al lado de la cara tocada, no se encuentra con ésta
+      // aunque su plano la corte. Lo que se vio de la otra cara tiene que
+      // estar al lado de la línea.
+      const aLaLinea = visto.clone().sub(punto);
+      aLaLinea.addScaledVector(rumbo, -aLaLinea.dot(rumbo));
+      if (aLaLinea.length() > 40 * porPixel * lejos) continue;
+      lineas.push({ punto, rumbo, con: otra });
+    }
+    // Tres caras en un punto: el rincón del cruce.
+    const rincones: { punto: THREE.Vector3; px: number }[] = [];
+    for (const linea of lineas) {
+      for (const { plano: tercera } of otras) {
+        if (tercera === linea.con) continue;
+        const haciaElPlano = tercera.normal.dot(linea.rumbo);
+        if (Math.abs(haciaElPlano) < 0.1) continue;
+        const punto = linea.punto
+          .clone()
+          .addScaledVector(linea.rumbo, -tercera.distanceToPoint(linea.punto) / haciaElPlano);
+        const px = desvio(punto.x, punto.y, punto.z);
+        if (px < IMAN_DE_LA_REGLA.esquina) rincones.push({ punto, px });
+      }
+    }
+    const rincon = elPrimeroEnCara(rincones);
+    if (rincon) return { punto: rincon, donde: "cruce" };
+
+    const encuentros: { punto: THREE.Vector3; px: number }[] = [];
+    for (const linea of lineas) {
+      const cerca = sobreLinea(linea);
+      if (cerca && cerca.px < IMAN_DE_LA_REGLA.borde) encuentros.push(cerca);
+    }
+    const encuentro = elPrimeroEnCara(encuentros);
+    if (encuentro) return { punto: encuentro, donde: "encuentro" };
+  }
+
+  if (pie) return { punto: pie.punto, donde: "perpendicular" };
+
   return toque ? { punto: toque.point.clone(), donde: "cara" } : null;
+}
+
+/** Un nivel, con el nombre del piso si es justo su piso terminado. */
+function nivelConNpt(y: number, pisos: PisoEn3D[]) {
+  const piso = pisos.find((p) => Math.abs(p.cota - y) < 0.0015);
+  return piso ? `NPT de ${nombreDe(piso)} ${formatNivel(piso.cota)}` : formatNivel(y);
 }
 
 /** Lo que mide una medida: en total, en planta y en altura. */
@@ -2869,12 +3137,16 @@ const ESTRUCTURA = new Set<ClaseDeSolido>(["losa", "viga", "columna", "metal"]);
  * Hasta cuántos píxeles del mouse un punto de la regla se pega a una esquina
  * o a un borde, como el imán del 2D.
  */
-const IMAN_DE_LA_REGLA = { esquina: 12, borde: 9 };
+const IMAN_DE_LA_REGLA = { esquina: 12, borde: 9, perpendicular: 24 };
 
 /** Lo que dice la barra de dónde caería el punto. */
 const DONDE_CAE: Record<Apunte["donde"], string> = {
   esquina: "En una esquina",
+  cruce: "Donde se cruzan dos volúmenes",
+  nivel: "En el piso terminado",
   borde: "En un borde",
+  encuentro: "Donde se encuentran dos caras",
+  perpendicular: "A escuadra de la cara",
   cara: "En una cara",
 };
 
