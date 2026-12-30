@@ -566,6 +566,17 @@ export function nivelPropioDeLosa(
 }
 
 /**
+ * A qué altura queda la cara de arriba de una viga con el nivel puesto a
+ * mano, en metros sobre el piso terminado de la planta. El nivel es el de la
+ * cara que la viga diga (`nivelDe`): si es el del fondo, la de arriba queda
+ * un alto más arriba. Null si va con su losa.
+ */
+export function caraDeArribaDeViga(viga: Pick<Viga, "nivel" | "nivelDe" | "alto">): number | null {
+  if (viga.nivel === null) return null;
+  return viga.nivelDe === "fondo" ? viga.nivel + viga.alto : viga.nivel;
+}
+
+/**
  * Cuánto hormigón lleva la estructura de una planta.
  *
  * **Los cruces se descuentan**, y quién se queda con el nudo está fijo:
@@ -690,18 +701,19 @@ export function medirEstructura(
     // hormigón —se cuela con ella—, o el fondo de esa losa si es metálica
     // —la sostiene desde abajo—. Con el nivel puesto a mano, su losa es la que
     // la toca en altura.
-    let arriba = viga.nivel;
+    const propio = caraDeArribaDeViga(viga);
+    let arriba = propio;
     let fondoDeSuLosa: number | null = null;
     for (const { prisma } of losas) {
       if (!(areaDe(recortar(prisma.huella, huella)) * pixel2 > 1e-6)) continue;
-      if (viga.nivel === null) {
+      if (propio === null) {
         if (fondoDeSuLosa === null || prisma.desde > fondoDeSuLosa) {
           arriba = metalica ? prisma.desde : prisma.hasta;
           fondoDeSuLosa = prisma.desde;
         }
       } else if (
-        prisma.hasta > viga.nivel - viga.alto + HOLGURA &&
-        prisma.desde < viga.nivel - HOLGURA
+        prisma.hasta > propio - viga.alto + HOLGURA &&
+        prisma.desde < propio - HOLGURA
       ) {
         fondoDeSuLosa = Math.min(fondoDeSuLosa ?? prisma.desde, prisma.desde);
       }

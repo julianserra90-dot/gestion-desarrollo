@@ -6357,3 +6357,31 @@ columna de Vigas quedaba corrida del tronco de su base.
 - Probado en el 3D de LAR III, leyendo el modelo que manda la página: la
   columna de Vigas (x −8,855 a −8,155, y −1,269 a −1,129) cae sobre el
   tronco de su base (−8,854 a −8,154, −1,27 a −1,14), al milímetro.
+
+## Nivel de la viga: con signo y a qué cara (30/12/2026)
+
+Pedido del usuario, con la ficha de viga de Archicad al lado: "hay que tener
+una referencia desde dónde se toma el nivel … las vigas de fundación se
+encuentran a −0,30 m; si la viga tiene 40 cm, ¿cómo se ubica con respecto a
+ese nivel?". La viga tenía sólo "Cara de arriba (m)", sin signo
+(`CampoMetros desdeCero`): no decía desde dónde, y una de fundación no se
+podía bajar del piso.
+
+- **Desde dónde**: siempre el NPT de la planta (`Viga.nivel`, ahora con su
+  signo, `CampoNivel`). La nota lo dice, con el nivel de la planta en la obra
+  entre paréntesis si es de un solo piso.
+- **A qué cara** (`Viga.nivelDe`, "arriba" | "fondo"; las de antes, arriba):
+  el desplegable "Medido a". La cuenta está en `caraDeArribaDeViga`
+  (`lib/planta-estructura.ts`), que usa `medirEstructura`. **Cambiar de cara
+  no mueve la viga**: el número se vuelve a contar, como en la losa. Vacío,
+  va con su losa como siempre.
+- Abajo, "Fondo a cara de arriba" (sobre el NPT de la planta) y **"En la
+  obra"**, lo mismo sumado al nivel de la planta: una de 40 con la cara de
+  arriba en 0 en una planta a −0,30 lee −0,70 a −0,30.
+- El 3D nombra el campo por su cara, como el de la losa.
+- No se hizo: que el molde de Viga lleve el nivel, para dibujar varias de
+  fundación ya ubicadas; ni la referencia en columnas y tabiques, que ya
+  tienen "Desde NPT" con signo.
+- Probado: tipos, y el panel en V-122 de Vigas de Fundación (LAR III), sólo
+  mirando: nivel 0,4 a la cara de arriba, ±0,00 a +0,40, en la obra −0,30 a
+  +0,10. **No se probó cambiar el nivel ni la cara**: el editor guarda solo.

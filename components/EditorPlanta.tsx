@@ -185,6 +185,7 @@ import {
 } from "@/lib/planta-trazo";
 import { fondoGirado, fondoParaElIman, inicioDeTexto, leerFondoCad, type FondoCad } from "@/lib/planta-dwg";
 import {
+  caraDeArribaDeViga,
   huellaDeColumna,
   huellaDeViga,
   huellaDeVigaUnida,
@@ -3813,6 +3814,7 @@ export default function EditorPlanta({
               ancho: moldeDeTabique.ancho,
               alto: VIGA_INICIAL.alto,
               nivel: null,
+              nivelDe: "arriba",
               tabique: true,
               desde: null,
               altura: null,
@@ -3845,6 +3847,7 @@ export default function EditorPlanta({
               ancho: moldeDeViga.ancho,
               alto: moldeDeViga.alto,
               nivel: null,
+              nivelDe: "arriba",
               tabique: false,
               desde: null,
               altura: null,
@@ -11897,29 +11900,78 @@ export default function EditorPlanta({
                   />
                 </label>
                 {(() => {
-                  const medida = hormigon?.vigas.find((v) => v.id === vigaElegida.id);
+                  const v = vigaElegida;
+                  const medida = hormigon?.vigas.find((m) => m.id === v.id);
+                  const alMilimetro = (n: number) => Math.round(n * 1000) / 1000;
+                  // En qué nivel de la obra queda, si la planta es de un
+                  // solo piso: el NPT de la planta más lo de la viga.
+                  const cotaDePlanta = pisosDeLaPlanta.length === 1 ? pisosDeLaPlanta[0].cota : null;
+                  // Cambiar de cara no mueve la viga: el número se vuelve a
+                  // contar hasta la otra. La que va con su losa sigue así.
+                  const medirA = (nivelDe: Viga["nivelDe"]) => {
+                    const arriba = caraDeArribaDeViga(v);
+                    cambiarPieza(
+                      "vigas",
+                      v.id,
+                      arriba === null
+                        ? { nivelDe }
+                        : { nivelDe, nivel: alMilimetro(nivelDe === "fondo" ? arriba - v.alto : arriba) }
+                    );
+                  };
                   return (
                     <>
-                      <label style={campo}>
-                        <span style={rotulo}>Cara de arriba (m)</span>
-                        <CampoMetros
-                          key={vigaElegida.id}
-                          desdeCero
-                          valor={vigaElegida.nivel}
-                          vacio={medida ? formatMedida(medida.hasta) : undefined}
-                          alCambiar={(nivel) => cambiarPieza("vigas", vigaElegida.id, { nivel })}
-                          alVaciar={() => cambiarPieza("vigas", vigaElegida.id, { nivel: null })}
-                        />
-                        <span style={nota}>
-                          {vigaElegida.material === "metalica"
-                            ? "Vacío: contra el fondo de su losa."
-                            : "Vacío: al ras de arriba de su losa. El alto incluye la losa."}
-                        </span>
-                      </label>
+                      {/* El nivel, con desde dónde se toma y a qué cara
+                          (pedido del usuario, 30/12/2026): del NPT de esta
+                          planta, con su signo, a la cara de arriba o al
+                          fondo. Antes era sólo la de arriba y sin signo: una
+                          viga de fundación no se podía bajar. */}
+                      <div style={dosCampos}>
+                        <label style={campo}>
+                          <span style={rotulo}>Nivel (m)</span>
+                          <CampoNivel
+                            key={v.id}
+                            etiqueta="Nivel de la viga, desde el NPT de la planta"
+                            valor={v.nivel}
+                            vacio={
+                              medida
+                                ? formatNivel(v.nivelDe === "fondo" ? medida.desde : medida.hasta)
+                                : undefined
+                            }
+                            alCambiar={(nivel) => cambiarPieza("vigas", v.id, { nivel })}
+                          />
+                        </label>
+                        <label style={campo}>
+                          <span style={rotulo}>Medido a</span>
+                          <select
+                            value={v.nivelDe}
+                            onChange={(e) => medirA(e.target.value as Viga["nivelDe"])}
+                            style={ui.input}
+                          >
+                            <option value="arriba">Cara de arriba</option>
+                            <option value="fondo">Fondo</option>
+                          </select>
+                        </label>
+                      </div>
+                      <p style={nota}>
+                        Desde el piso terminado de esta planta
+                        {cotaDePlanta !== null ? ` (${formatNivel(cotaDePlanta)} en la obra)` : ""}: 0 es
+                        en el piso, −0,40 cuarenta centímetros más abajo.{" "}
+                        {v.material === "metalica"
+                          ? "Vacío: contra el fondo de su losa."
+                          : "Vacío: al ras de arriba de su losa. El alto incluye la losa."}
+                      </p>
                       {medida && (
                         <>
                           <Renglon nombre="Largo">{formatMetros(medida.largo)}</Renglon>
-                          <Renglon nombre="Fondo de viga">{formatNivel(medida.desde)}</Renglon>
+                          <Renglon nombre="Fondo a cara de arriba">
+                            {formatNivel(medida.desde)} a {formatNivel(medida.hasta)}
+                          </Renglon>
+                          {cotaDePlanta !== null && (
+                            <Renglon nombre="En la obra">
+                              {formatNivel(cotaDePlanta + medida.desde)} a{" "}
+                              {formatNivel(cotaDePlanta + medida.hasta)}
+                            </Renglon>
+                          )}
                           {medida.bajoLosa !== null && (
                             <Renglon nombre="Bajo fondo de losa">
                               {formatMetros(medida.bajoLosa)}

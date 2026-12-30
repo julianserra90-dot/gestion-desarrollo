@@ -1242,9 +1242,9 @@ export function modeloDePlanta(
           { clave: "alto", nombre: "Alto (m)", valor: viga.alto },
           {
             clave: "nivel",
-            nombre: "Cara de arriba (m)",
+            nombre: `Nivel de su ${viga.nivelDe === "fondo" ? "fondo" : "cara de arriba"}, desde el NPT de la planta (m)`,
             valor: viga.nivel,
-            vacio: `${formatNivel(m.hasta)} — con su losa`,
+            vacio: `${formatNivel(viga.nivelDe === "fondo" ? m.desde : m.hasta)} — con su losa`,
             conSigno: true,
           },
         ],

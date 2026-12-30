@@ -545,12 +545,19 @@ export type Viga = {
   ancho: number;
   alto: number;
   /**
-   * A qué altura está su cara de arriba, en metros sobre el piso terminado.
+   * A qué altura está, en metros sobre el piso terminado de la planta —con
+   * su signo: una de fundación va por debajo—. Es el nivel de la cara que
+   * diga `nivelDe`.
    * Null: donde le toca por su material —en la cara de arriba de la losa que
    * tiene encima si es de hormigón, en el fondo de esa losa si es metálica—.
-   * Con número, una viga invertida o una de un entrepiso.
+   * Con número, una viga invertida, una de un entrepiso o una de fundación.
    */
   nivel: number | null;
+  /**
+   * Qué cara de la viga queda en `nivel`: la de arriba —lo de siempre— o el
+   * fondo. Sin `nivel` no dice nada.
+   */
+  nivelDe: "arriba" | "fondo";
   /**
    * Un **tabique** de hormigón —el de un ascensor, un núcleo—: se dibuja como
    * una viga, por su línea y su espesor (`ancho`), pero va de losa a losa como
@@ -1730,6 +1737,7 @@ function leerEstructura(valor: unknown): Estructura {
       ancho: medida(r.ancho, VIGA_INICIAL.ancho),
       alto: medida(r.alto, VIGA_INICIAL.alto),
       nivel: numero(r.nivel),
+      nivelDe: r.nivelDe === "fondo" ? "fondo" : "arriba",
       tabique: r.tabique === true,
       desde: numero(r.desde),
       altura: (() => {
