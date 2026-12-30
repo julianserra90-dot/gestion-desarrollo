@@ -965,6 +965,97 @@ export function unirEnEsquina<T extends { id: string; a: Punto; b: Punto }>(
 }
 
 /**
+ * Une varias vigas en un mismo punto (pedido del usuario, 30/12/2026: "en
+ * vigas faltaría una herramienta que las una todas"): las que llegan a un
+ * nudo —una columna— cada una hasta donde se la dibujó, y no se tocan.
+ *
+ * El punto es **donde se cruzan sus líneas**. Dos se cruzan en uno solo, y es
+ * lo mismo que `unirEnEsquina`. Tres o más casi nunca pasan por el mismo
+ * lugar: se toma el que queda más cerca de todas a la vez (mínimos
+ * cuadrados), que es el que menos tuerce a cada una. De cada viga se lleva
+ * ahí su punta más cercana, **exacto**: con la punta compartida, las huellas
+ * se estiran para llenar el nudo (`huellaDeVigaUnida`).
+ *
+ * `alcance`, en píxeles: una viga cuya punta queda más lejos que eso del
+ * punto no se mueve —se eligió de más, o el nudo le cae en el medio— y
+ * vuelve en `lejos`. `desvio` es cuánto se apartó de su línea la que más,
+ * en píxeles: lo que se torció.
+ *
+ * Null si son menos de dos, o todas paralelas: no tienen dónde cruzarse.
+ */
+export function unirEnUnPunto<T extends { id: string; a: Punto; b: Punto }>(
+  piezas: T[],
+  ids: string[],
+  alcance: number = Infinity
+): { piezas: T[]; punto: Punto; desvio: number; unidas: string[]; lejos: string[] } | null {
+  const elegidas = piezas.filter((p) => ids.includes(p.id) && distancia(p.a, p.b) > 0);
+  if (elegidas.length < 2) return null;
+
+  // De cada línea, su normal y un punto: el cruce es el P que hace mínima la
+  // suma de las distancias al cuadrado, (Σ n nᵀ) P = Σ n nᵀ a.
+  const cruceDe = (lineas: T[]): Punto | null => {
+    let mxx = 0;
+    let mxy = 0;
+    let myy = 0;
+    let bx = 0;
+    let by = 0;
+    for (const l of lineas) {
+      const largo = distancia(l.a, l.b);
+      const nx = -(l.b.y - l.a.y) / largo;
+      const ny = (l.b.x - l.a.x) / largo;
+      const k = nx * l.a.x + ny * l.a.y;
+      mxx += nx * nx;
+      mxy += nx * ny;
+      myy += ny * ny;
+      bx += nx * k;
+      by += ny * k;
+    }
+    const det = mxx * myy - mxy * mxy;
+    // Con dos líneas es el seno al cuadrado del ángulo entre ellas: el mismo
+    // umbral que `unirEnEsquina`.
+    if (det < 0.0025) return null;
+    return { x: (bx * myy - by * mxy) / det, y: (by * mxx - bx * mxy) / det };
+  };
+
+  const puntaDe = (p: T, a: Punto): "a" | "b" => (distancia(p.a, a) <= distancia(p.b, a) ? "a" : "b");
+  // Las que quedan lejos no opinan. Para saber cuáles son, el nudo se busca
+  // primero de a pares: el cruce de dos al que llegan más puntas. Una viga
+  // elegida de más tira del cruce de todas y no deja ver cuál sobra.
+  const llegan = (p: Punto) => elegidas.filter((v) => distancia(v[puntaDe(v, p)], p) <= alcance);
+  let cerca: T[] = [];
+  for (let i = 0; i < elegidas.length; i++) {
+    for (let k = i + 1; k < elegidas.length; k++) {
+      const p = cruceDe([elegidas[i], elegidas[k]]);
+      if (!p) continue;
+      const las = llegan(p);
+      if (las.includes(elegidas[i]) && las.includes(elegidas[k]) && las.length > cerca.length) cerca = las;
+    }
+  }
+  const cruce = cerca.length >= 2 ? cruceDe(cerca) : null;
+  if (!cruce) return null;
+
+  const punto = cruce;
+  let desvio = 0;
+  for (const p of cerca) desvio = Math.max(desvio, distancia(punto, proyectarEnRecta(punto, p.a, p.b)));
+  const unidas = cerca.map((p) => p.id);
+  return {
+    piezas: piezas.map((p) => (unidas.includes(p.id) ? { ...p, [puntaDe(p, punto)]: punto } : p)),
+    punto,
+    desvio,
+    unidas,
+    lejos: elegidas.filter((p) => !unidas.includes(p.id)).map((p) => p.id),
+  };
+}
+
+/** El pie de la perpendicular de `p` a la recta —entera, no el tramo— de `a` a `b`. */
+function proyectarEnRecta(p: Punto, a: Punto, b: Punto): Punto {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+/**
  * Dónde se puede cortar un muro: donde las caras de los otros muros, llevadas
  * hasta él, cruzan su línea. Es el tabique que llega a un medianero: sus dos
  * caras, prolongadas, parten el medianero en el tramo del dormitorio, el del

@@ -6436,3 +6436,29 @@ viga; el tronco va hasta su fondo.
 - Probado en LAR III leyendo el modelo que manda el 3D: las 19 bases quedan
   de ±0,00 a +2,20 (−0,30 en la obra, el fondo de las vigas); antes, +2,63.
   El pase al cómputo no se corrió.
+
+## Unir varias vigas en un punto (30/12/2026)
+
+Pedido del usuario, con cuatro vigas de fundación que llegan a una columna
+cada una hasta la cara: "en vigas faltaría una herramienta que las una
+todas". Esquina une de a dos; acá son tres o cuatro en un nudo.
+
+- Con **dos o más vigas elegidas** (rectángulo o Shift+clic), el panel suma
+  la sección "Vigas" con **"Unir las N en un punto"**. Lleva la punta más
+  cercana de cada una al cruce de sus líneas, exacto: con la punta
+  compartida, `huellaDeVigaUnida` llena el nudo. Se deshace con Ctrl+Z.
+- `unirEnUnPunto` (`lib/planta-trazo.ts`, al lado de `unirEnEsquina`): con
+  dos, el cruce; con más, el punto más cerca de todas las líneas (mínimos
+  cuadrados), que es el que menos tuerce a cada una. El nudo se busca primero
+  de a pares —el cruce al que llegan más puntas—: una viga elegida de más
+  tiraría del cruce de todas. Las que quedan a más de 1,5 m no se mueven.
+- Avisa cuánto se corrió de su línea la que más (si pasa de medio
+  centímetro) y cuáles quedaron lejos. El aviso usa el estado de Esquina
+  (`avisoDeEsquina`), a propósito: un hook nuevo rehace el editor en caliente.
+- Lo que se une es la **línea de referencia** de cada viga, que puede ser su
+  eje o una cara: dos en línea marcadas por caras opuestas no quedan
+  alineadas por unirlas.
+- Probado con números: cuatro que paran a 10 px de un nudo quedan en un
+  punto, corridas medio píxel; dos dan el cruce exacto; dos paralelas, nada;
+  una lejos queda afuera. En el navegador sólo se vio el botón con dos vigas
+  elegidas: **no se apretó**, el dibujo es del usuario.

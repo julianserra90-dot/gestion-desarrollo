@@ -170,6 +170,7 @@ import {
   mamposteriaDeMuro,
   franjasEnPlanta,
   unirEnEsquina,
+  unirEnUnPunto,
   cuerpoDeMuro,
   escuadrar,
   esquinasDeCuerpo,
@@ -10207,6 +10208,30 @@ export default function EditorPlanta({
                 eje === "linea" || eje === "medio"
                   ? empezarEje(varios.piezas, copia, eje === "medio")
                   : espejarSobreEje(varios.piezas, eje, copia);
+              // Unir las vigas elegidas en un punto (pedido del usuario,
+              // 30/12/2026): las que llegan a una columna cada una hasta
+              // donde se la dibujó. Las que quedan a más de un metro y medio
+              // del cruce no se mueven: se eligieron de más.
+              const vigasElegidas = varios.piezas.filter((p) => p.tipo === "viga").map((p) => p.id);
+              const unirVigas = () => {
+                const union = unirEnUnPunto(estructura.vigas, vigasElegidas, mpp !== null ? 1.5 / mpp : Infinity);
+                if (!union) {
+                  setAvisoDeEsquina("No se cruzan cerca de sus puntas: son paralelas o están lejos.");
+                  return;
+                }
+                const nombres = (ids: string[]) =>
+                  estructura.vigas.filter((v) => ids.includes(v.id)).map((v) => v.nombre.trim() || "sin nombre").join(", ");
+                const torcida = mpp !== null ? union.desvio * mpp : 0;
+                setAvisoDeEsquina(
+                  [
+                    torcida >= 0.005 ? `No pasaban por el mismo punto: la que más se corrió, ${formatMetros(torcida)}.` : "",
+                    union.lejos.length > 0 ? `Quedan lejos y no se movieron: ${nombres(union.lejos)}.` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                );
+                agregarAEstructura({ vigas: union.piezas });
+              };
               return (
                 <section style={bloqueDePanel}>
                   <Encabezado
@@ -10253,6 +10278,19 @@ export default function EditorPlanta({
                       <Fila icono="duplicar" nombre="Una copia">
                         <BotonesDeEspejo alEspejar={espejar(true)} />
                       </Fila>
+                    </Seccion>
+                  )}
+                  {!pegando && vigasElegidas.length >= 2 && (
+                    <Seccion titulo="Vigas">
+                      <button
+                        type="button"
+                        onClick={unirVigas}
+                        title="Lleva la punta más cercana de cada viga adonde se cruzan sus líneas"
+                        style={mesa.botonDeMesa}
+                      >
+                        Unir las {vigasElegidas.length} en un punto
+                      </button>
+                      {avisoDeEsquina && <p style={nota}>{avisoDeEsquina}</p>}
                     </Seccion>
                   )}
                 </section>
