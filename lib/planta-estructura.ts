@@ -162,6 +162,15 @@ const mismo = (p: Punto, q: Punto) => Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.y
  * marcado por el eje, por la cara de adentro o por la de afuera. Lo que las
  * dos pisan se cuenta una vez: el nudo es de la que se dibujó primero
  * (`medirEstructura`).
+ *
+ * **La punta termina sobre la cara de afuera de la otra**, no a escuadra
+ * (pedido del usuario, 30/12/2026: "en las uniones se debería recortar ese
+ * diente"). A escuadra, una viga que llega en diagonal asomaba una esquina
+ * por fuera de la otra y del otro lado no llegaba. Cada costado de la viga se
+ * lleva hasta donde corta esa cara: en ángulo recto da lo mismo que antes, y
+ * en diagonal la punta queda en inglete. Si llegan varias, hasta la primera
+ * cara que encuentra, así no asoma por ninguna. Siguen siendo cuatro puntos,
+ * en el mismo orden: los lados que se marcan vistos no cambian de número.
  */
 export function huellaDeVigaUnida(
   viga: Pick<Viga, "id" | "a" | "b" | "ancho" | "referencia">,
@@ -172,8 +181,19 @@ export function huellaDeVigaUnida(
   if (!(largo > 0)) return [];
   const dx = (viga.b.x - viga.a.x) / largo;
   const dy = (viga.b.y - viga.a.y) / largo;
-  const estirar = (punta: Punto, ex: number, ey: number) => {
-    let extra = 0;
+  // La normal de la viga, la de `huellaDeViga`, y entre qué distancias de su
+  // línea van sus dos costados.
+  const mx = -dy;
+  const my = dx;
+  const [desde, hasta] = rangoDeViga(viga, mpp);
+  /**
+   * Cuánto se alarga cada costado —el de `desde` y el de `hasta`— más allá
+   * de la punta, en el sentido `e` (hacia afuera de la viga). Negativo: ese
+   * costado se acorta.
+   */
+  const estirar = (punta: Punto, ex: number, ey: number): [number, number] => {
+    let aEscuadra = 0;
+    let enInglete: [number, number] | null = null;
     for (const otra of vigas) {
       if (otra.id === viga.id || (!mismo(otra.a, punta) && !mismo(otra.b, punta))) continue;
       const l = distancia(otra.a, otra.b);
@@ -182,20 +202,35 @@ export function huellaDeVigaUnida(
       const ny = (otra.b.x - otra.a.x) / l;
       const haciaAfuera = nx * ex + ny * ey;
       const [d, h] = rangoDeViga(otra, mpp);
-      extra = Math.max(extra, d * haciaAfuera, h * haciaAfuera);
+      // Casi en línea no hay cara que cruzar cerca: como antes, lo que su
+      // ancho asoma en este sentido, que es casi nada.
+      if (Math.abs(haciaAfuera) < 0.2) {
+        aEscuadra = Math.max(aEscuadra, d * haciaAfuera, h * haciaAfuera);
+        continue;
+      }
+      // La cara de afuera de la otra: la que queda más lejos en este sentido.
+      const cara = haciaAfuera > 0 ? h : d;
+      const entreNormales = mx * nx + my * ny;
+      const hastaLaCara = (costado: number) => (cara - costado * entreNormales) / haciaAfuera;
+      const t: [number, number] = [hastaLaCara(desde), hastaLaCara(hasta)];
+      enInglete = enInglete ? [Math.min(enInglete[0], t[0]), Math.min(enInglete[1], t[1])] : t;
     }
-    return extra;
+    return enInglete ?? [aEscuadra, aEscuadra];
   };
   const enA = estirar(viga.a, -dx, -dy);
   const enB = estirar(viga.b, dx, dy);
-  return huellaDeViga(
-    {
-      ...viga,
-      a: { x: viga.a.x - dx * enA, y: viga.a.y - dy * enA },
-      b: { x: viga.b.x + dx * enB, y: viga.b.y + dy * enB },
-    },
-    mpp
-  );
+  const esquina = (punta: Punto, alLargo: number, costado: number): Punto => ({
+    x: punta.x + dx * alLargo + mx * costado,
+    y: punta.y + dy * alLargo + my * costado,
+  });
+  // En el orden de `huellaDeViga`: a y b por el costado `desde`, b y a por
+  // el `hasta`.
+  return [
+    esquina(viga.a, -enA[0], desde),
+    esquina(viga.b, enB[0], desde),
+    esquina(viga.b, enB[1], hasta),
+    esquina(viga.a, -enA[1], hasta),
+  ];
 }
 
 // ---- Recortar polígonos ---------------------------------------------------

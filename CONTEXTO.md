@@ -6433,9 +6433,16 @@ viga; el tronco va hasta su fondo.
   dos estén en la definición de pisos. Si falta algo, como antes.
 - Sólo mira un piso hacia arriba, y la columna sobre la base sigue sin
   descontarse (pendiente de la sección de Bases).
-- Probado en LAR III leyendo el modelo que manda el 3D: las 19 bases quedan
-  de ±0,00 a +2,20 (−0,30 en la obra, el fondo de las vigas); antes, +2,63.
-  El pase al cómputo no se corrió.
+- Probado con las funciones reales y datos armados (dos plantas con guías
+  distintas, la de vigas girada 90°): la base bajo la viga corta en 1,80, la
+  de afuera sigue en 2,20 y la que tiene el nivel a mano lo conserva. El pase
+  al cómputo no se corrió.
+- **Ojo, corrección**: el mismo día se anotó acá que en LAR III "las 19
+  bases quedan en +2,20" por este corte. No era prueba de nada: las 19
+  tienen `troncoNivel` 2,2 cargado a mano, que gana siempre. Con las vigas
+  como están guardadas (fondo en −0,70 y −0,75 de la obra, o sea 1,80 y 1,75
+  sobre Bases), las bases que tienen una viga encima se meten 40 cm en ella
+  mientras tengan el 2,2: hay que vaciarles "Llega hasta".
 
 ## Unir varias vigas en un punto (30/12/2026)
 
@@ -6462,3 +6469,28 @@ todas". Esquina une de a dos; acá son tres o cuatro en un nudo.
   punto, corridas medio píxel; dos dan el cruce exacto; dos paralelas, nada;
   una lejos queda afuera. En el navegador sólo se vio el botón con dos vigas
   elegidas: **no se apretó**, el dibujo es del usuario.
+
+## Las vigas se unen en inglete, sin diente (30/12/2026)
+
+Pedido del usuario, mirando el nudo de V-121 con una diagonal: "en las
+uniones se debería recortar ese diente". `huellaDeVigaUnida` estiraba la
+punta a escuadra lo que asomaba el ancho de la otra: en ángulo recto llena el
+rincón justo, pero una viga que llega en diagonal sacaba una esquina por
+fuera de la cara de la otra, y del otro lado no llegaba.
+
+- Ahora **cada costado de la viga va hasta donde corta la cara de afuera de
+  la otra**: la punta queda en inglete sobre esa cara. En ángulo recto da
+  exactamente lo de antes. Si en la punta hay varias, hasta la primera cara
+  que encuentra, para no asomar por ninguna. Con una casi en línea (menos de
+  unos 11°) no hay cara que cruzar cerca y sigue como antes.
+- **Siguen siendo cuatro puntos en el mismo orden**: los lados que se marcan
+  vistos (`vistas`, por número de lado) no cambian. No se recorta el
+  polígono a propósito: eso sumaba lados.
+- Cambia apenas el hormigón y el encofrado de las vigas en diagonal: el
+  largo sale del área de la huella. Lo ya pasado al cómputo no se mueve
+  hasta volver a pasarlo.
+- Los muros (`cuerpoDeMuro`) tienen su propia cuenta y no se tocaron.
+- Probado con números: L a 90° por el eje, igual que antes; una diagonal
+  contra una horizontal marcada por su cara, la diagonal termina al ras
+  (y = 0) y la horizontal en inglete; dos en línea, sin cambio. Y en Vigas
+  de Fundación (LAR III), en el nudo de V-121: el diente ya no está.
