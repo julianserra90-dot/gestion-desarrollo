@@ -6525,3 +6525,56 @@ baja; ese cambio se debería poder hacer desde el elemento".
   guía o sin escala, no pasa. En el editor se vio el selector en C25 de
   Vigas de Fundación (LAR III), con Planta Baja disponible. **El pase en sí
   no se apretó**: movía una columna del usuario y guardaba.
+
+## Nudos de tres o más vigas (30/12/2026)
+
+El usuario, con cuatro vigas unidas en C22 (Vigas de Fundación, LAR III):
+"estas vigas las interseca mal". El inglete de más arriba cortaba cada
+costado contra "la primera cara" de **todas** las demás: con dos vigas anda,
+con tres o más mezclaba caras de vigas distintas y dejaba puntas torcidas,
+en pico, y huecos.
+
+- Con **dos** vigas en la punta sigue la cuenta de antes, sin tocar.
+- Con **tres o más**, `nudoDeVigas` (en `lib/planta-estructura.ts`) las
+  ordena al girar alrededor del nudo y corta cada costado contra el de la
+  **vecina** de ese lado: es el contorno de verdad. Con la vecina en línea,
+  ese costado termina a escuadra en el nudo.
+- Después la punta **avanza derecho para tapar el medio**, hasta la primera
+  de: el rincón entre otras dos que le quede adentro del ancho; la cara de
+  otra viga por la que saldría (si salen los dos costados, a escuadra en la
+  primera salida); o el nudo, si otra viga la sigue en línea. Lo que se
+  pisan entre ellas se sigue contando una vez (`medirEstructura`).
+- Siguen siendo cuatro puntos, convexos, en el mismo orden.
+- Probado con números, muestreando el nudo punto por punto: tres a 120°,
+  cruz de cuatro (anchos iguales y distintos), T de tres, tres del mismo
+  lado y uno parecido al de C22: todas convexas y sin hueco. Queda un diente
+  de milímetros cuando una viga cruza justo el escalón entre dos en línea de
+  distinto ancho. En el plano del usuario se leyeron los cuatro polígonos de
+  C22: terminan a escuadra en el nudo, sin picos. **No se vio en pantalla**
+  (el panel estaba angosto) ni en el 3D.
+
+## Mover la viga entera desde el cuerpo (30/12/2026)
+
+Pedido del usuario: "las vigas se deberían poder mover desde el centro
+también, para no mover cada vértice". Con Seleccionar, una viga sólo se
+agarraba de sus dos puntas.
+
+- Arrastrarla **del cuerpo** la lleva entera, sin cambiar de largo ni de
+  dirección (`Agarre` nuevo, `vigaEntera`). De las puntas se la sigue
+  estirando. Vale igual para los tabiques, que son vigas.
+- Se pega por sus puntas y por las esquinas de su cuerpo a las esquinas de
+  lo demás, a las líneas guía y a las caras derechas (`corrimientoParaPegar`,
+  como una superficie).
+- **Se mueve sola**: las vigas que comparten una punta con ella no la
+  siguen, quedan donde estaban y el nudo se suelta.
+- Un clic sin arrastrar sigue siendo sólo elegirla. Una entrada en el
+  historial por arrastre.
+- Probado en Vigas de Fundación (LAR III), en una pestaña aparte: V137
+  arrastrada del medio se corrió entera, y Ctrl+Z la devolvió a su lugar. No
+  se guardó nada. El imán al soltar cerca de una esquina no se miró.
+- **Un punto lleno en el medio de la viga elegida**, sobre su línea de
+  referencia: el usuario probó el arrastre del cuerpo y pidió igual "algo en
+  el centro para mover todo junto" —no se veía que se podía—. Agarra lo
+  mismo que el cuerpo (`vigaEntera`). Las puntas van huecas y el del medio
+  lleno, para distinguirlos. Se comprobó que está dibujado en la viga
+  elegida del usuario (v134); arrastrarlo no se probó aparte.

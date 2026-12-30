@@ -503,6 +503,9 @@ type Agarre =
   | { tipo: "cielorraso"; id: string; indice: number }
   | { tipo: "buna"; id: string; indice: number }
   | { tipo: "viga"; id: string; punta: "a" | "b"; eje: Eje | null }
+  // Una viga (o un tabique) entera, agarrada del cuerpo: se corre lo que se
+  // movió el puntero desde `inicio`, sin cambiar de largo ni de dirección.
+  | { tipo: "vigaEntera"; id: string; inicio: Punto }
   // Una columna entera. `corrida` es cuánto hay de su punto marcado a donde se
   // la agarró: lo que se pega a las esquinas es ese punto, no el puntero.
   // Agarrada de una esquina de su huella, lo que se pega es esa esquina, y
@@ -4812,6 +4815,32 @@ export default function EditorPlanta({
         return;
       }
 
+      // Pedido del usuario (30/12/2026): "las vigas se deberían poder mover
+      // desde el centro también, para no mover cada vértice".
+      if (agarrado.tipo === "vigaEntera") {
+        const base = alAgarrar.current?.dibujo ?? dibujo;
+        const antes = base.estructura.vigas.find((v) => v.id === agarrado.id);
+        if (!antes) return;
+        const p = aPlano(e);
+        const d = { x: p.x - agarrado.inicio.x, y: p.y - agarrado.inicio.y };
+        // Se pega por sus puntas y por las esquinas de su cuerpo: a las
+        // esquinas de lo demás, a las líneas guía y a las caras derechas.
+        const propia = new Set([antes.id]);
+        const llevada = correr(
+          [antes.a, antes.b, ...(mpp === null ? [] : huellaDeViga(antes, mpp))],
+          d
+        );
+        const pegar = corrimientoParaPegar(llevada, verticesMenos(undefined, propia), lineasDeApoyo(propia), IMAN * u);
+        setTrazo(
+          conPieza("vigas", antes.id, {
+            a: { x: antes.a.x + d.x + pegar.x, y: antes.a.y + d.y + pegar.y },
+            b: { x: antes.b.x + d.x + pegar.x, y: antes.b.y + d.y + pegar.y },
+          })
+        );
+        setSucio(true);
+        return;
+      }
+
       if (agarrado.tipo === "viga") {
         const viga = estructura.vigas.find((v) => v.id === agarrado.id);
         if (!viga) return;
@@ -7955,6 +7984,11 @@ export default function EditorPlanta({
                           e.stopPropagation();
                           lienzo.current?.focus({ preventScroll: true });
                           elegir({ tipo: "viga", id: v.id });
+                          // Del cuerpo se la lleva entera; de las puntas,
+                          // que van dibujadas encima, se la estira.
+                          if (herramienta === "seleccionar") {
+                            agarrar(e, { tipo: "vigaEntera", id: v.id, inicio: aPlano(e) });
+                          }
                         }}
                       />
                       {modo === "estructura" && (
@@ -9204,6 +9238,24 @@ export default function EditorPlanta({
                     }
                   />
                 ))}
+                {/* El punto del medio, lleno: de ahí se la lleva entera. Del
+                    cuerpo también se puede, pero no se veía que se podía (el
+                    usuario, 30/12/2026: "falta algo en el centro para mover
+                    todo junto"). */}
+                <circle
+                  cx={(vigaElegida.a.x + vigaElegida.b.x) / 2}
+                  cy={(vigaElegida.a.y + vigaElegida.b.y) / 2}
+                  r={6 * u}
+                  fill={ACENTO}
+                  stroke="#ffffff"
+                  strokeWidth={2 * u}
+                  style={{ cursor: "move" }}
+                  onPointerDown={(e) =>
+                    agarrar(e, { tipo: "vigaEntera", id: vigaElegida.id, inicio: aPlano(e) })
+                  }
+                >
+                  <title>Mover la viga entera</title>
+                </circle>
               </>
             )}
             {/* Las dos puntas de la baranda elegida: de ahí se la estira. */}

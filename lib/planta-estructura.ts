@@ -155,6 +155,65 @@ function rangoDeViga(viga: Pick<Viga, "ancho" | "referencia">, mpp: number): [nu
 const mismo = (p: Punto, q: Punto) => Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.y - q.y) < 1e-6;
 
 /**
+ * Las vigas que llegan a un punto, ordenadas al girar alrededor de él, y
+ * dónde termina cada costado de cada una: en la **esquina con su vecina**,
+ * donde se cruzan los dos costados que se miran. Es el contorno del nudo.
+ * Todo medido desde el nudo, en píxeles.
+ *
+ * Con la vecina en línea (o casi) los costados no se cruzan cerca: ese
+ * costado termina a escuadra, a la altura del nudo.
+ */
+function nudoDeVigas(
+  nudo: Punto,
+  vigas: Pick<Viga, "id" | "a" | "b" | "ancho" | "referencia">[],
+  mpp: number
+) {
+  const puntas = vigas
+    .flatMap((v) => {
+      const enA = mismo(v.a, nudo);
+      const l = distancia(v.a, v.b);
+      if ((!enA && !mismo(v.b, nudo)) || !(l > 0)) return [];
+      const dx = (v.b.x - v.a.x) / l;
+      const dy = (v.b.y - v.a.y) / l;
+      const [d, h] = rangoDeViga(v, mpp);
+      // Hacia dónde sale la viga desde el nudo, y cuál de sus costados mira
+      // a la que sigue al girar ("mas") y cuál a la anterior ("menos").
+      const s = enA ? 1 : -1;
+      const mas = enA ? h : d;
+      const menos = enA ? d : h;
+      return [
+        {
+          id: v.id,
+          ux: s * dx,
+          uy: s * dy,
+          mas,
+          menos,
+          angulo: Math.atan2(s * dy, s * dx),
+          pMas: { x: -dy * mas, y: dx * mas } as Punto,
+          pMenos: { x: -dy * menos, y: dx * menos } as Punto,
+        },
+      ];
+    })
+    .sort((p, q) => p.angulo - q.angulo);
+  /** `rincon`: la esquina de adentro entre dos vecinas, no la de afuera. */
+  const esquinas: (Punto & { rincon: boolean })[] = [];
+  for (let k = 0; puntas.length >= 2 && k < puntas.length; k++) {
+    const una = puntas[k];
+    const otra = puntas[(k + 1) % puntas.length];
+    const den = una.ux * otra.uy - una.uy * otra.ux;
+    if (Math.abs(den) < 0.2) continue;
+    const wx = otra.pMenos.x - una.pMas.x;
+    const wy = otra.pMenos.y - una.pMas.y;
+    const s = (wx * otra.uy - wy * otra.ux) / den;
+    const esquina = { x: una.pMas.x + s * una.ux, y: una.pMas.y + s * una.uy, rincon: s > 0 };
+    una.pMas = esquina;
+    otra.pMenos = esquina;
+    esquinas.push(esquina);
+  }
+  return { puntas, esquinas };
+}
+
+/**
  * La huella de una viga **unida a las que llegan a sus puntas**: en cada
  * punta que comparte con otra viga (o tabique) que no sigue en línea, se
  * estira lo justo para tapar el ancho de la otra, como un muro
@@ -168,9 +227,16 @@ const mismo = (p: Punto, q: Punto) => Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.y
  * diente"). A escuadra, una viga que llega en diagonal asomaba una esquina
  * por fuera de la otra y del otro lado no llegaba. Cada costado de la viga se
  * lleva hasta donde corta esa cara: en ángulo recto da lo mismo que antes, y
- * en diagonal la punta queda en inglete. Si llegan varias, hasta la primera
- * cara que encuentra, así no asoma por ninguna. Siguen siendo cuatro puntos,
- * en el mismo orden: los lados que se marcan vistos no cambian de número.
+ * en diagonal la punta queda en inglete. Siguen siendo cuatro puntos, en el
+ * mismo orden: los lados que se marcan vistos no cambian de número.
+ *
+ * **Con tres o más en el mismo punto** la cuenta es otra (`nudoDeVigas`):
+ * cortar contra "la primera cara" de todas las demás dejaba puntas torcidas y
+ * huecos (el usuario, mismo día, en el nudo de C22: "estas vigas las
+ * interseca mal"). Ahí cada costado se corta contra el de la viga **vecina**
+ * —la que sigue al girar alrededor del nudo—, que es el contorno de verdad,
+ * y después la punta avanza derecho para tapar el medio, hasta donde
+ * saldría por la cara de otra o por el rincón entre otras dos.
  */
 export function huellaDeVigaUnida(
   viga: Pick<Viga, "id" | "a" | "b" | "ancho" | "referencia">,
@@ -192,6 +258,64 @@ export function huellaDeVigaUnida(
    * costado se acorta.
    */
   const estirar = (punta: Punto, ex: number, ey: number): [number, number] => {
+    const nudo = nudoDeVigas(punta, vigas, mpp);
+    const yo = nudo.puntas.find((p) => p.id === viga.id);
+    if (yo && nudo.puntas.length >= 3 && hasta - desde > 1e-9) {
+      const alLargo = (p: Punto) => p.x * ex + p.y * ey;
+      const alAncho = (p: Punto) => p.x * mx + p.y * my;
+      let tMas = alLargo(yo.pMas);
+      let tMenos = alLargo(yo.pMenos);
+      // Después avanza derecho, para tapar el medio del nudo. Lo frena un
+      // rincón entre otras dos que le quede adentro del ancho: pasarlo sería
+      // asomar por ese rincón.
+      let rincon = Infinity;
+      for (const c of nudo.esquinas) {
+        if (!c.rincon || c === yo.pMas || c === yo.pMenos) continue;
+        const o = alAncho(c);
+        if (o <= desde + 1e-6 || o >= hasta - 1e-6) continue;
+        const enLaPunta = tMenos + ((tMas - tMenos) * (o - yo.menos)) / (yo.mas - yo.menos);
+        if (alLargo(c) > enLaPunta + 1e-6) rincon = Math.min(rincon, alLargo(c));
+      }
+      // Y a cada costado, la primera cara de otra viga por la que saldría
+      // del nudo: las caras arrancan en las esquinas y siguen a su viga.
+      const salida = (costado: number, t0: number) => {
+        let t = Infinity;
+        for (const otra of nudo.puntas) {
+          if (otra === yo) continue;
+          const den = ex * otra.uy - ey * otra.ux;
+          if (Math.abs(den) < 1e-9) continue;
+          for (const cara of [otra.pMas, otra.pMenos]) {
+            const px = cara.x - mx * costado;
+            const py = cara.y - my * costado;
+            const aca = (px * otra.uy - py * otra.ux) / den;
+            const alla = (px * ey - py * ex) / den;
+            if (alla >= -1e-6 && aca > t0 + 1e-6) t = Math.min(t, aca);
+          }
+        }
+        return t;
+      };
+      // Con otra que la sigue en línea no pasa del nudo: del otro lado ya
+      // está esa, y por adentro de ella no saldría nunca.
+      const sigue = nudo.puntas.some(
+        (otra) =>
+          otra !== yo &&
+          Math.abs(yo.ux * otra.uy - yo.uy * otra.ux) < 0.2 &&
+          yo.ux * otra.ux + yo.uy * otra.uy < 0
+      );
+      const tope = sigue ? Math.min(rincon, 0) : rincon;
+      // Si los dos costados salen, la punta queda a escuadra en la primera
+      // salida: llegar con cada uno a la suya asoma cuando las caras de
+      // enfrente no están a la misma altura (una viga más ancha que la que
+      // la sigue).
+      const sMas = salida(yo.mas, tMas);
+      const sMenos = salida(yo.menos, tMenos);
+      const juntas = Number.isFinite(sMas) && Number.isFinite(sMenos) ? Math.min(sMas, sMenos) : Infinity;
+      const hastaMas = Math.min(tope, sMas, juntas);
+      const hastaMenos = Math.min(tope, sMenos, juntas);
+      if (Number.isFinite(hastaMas)) tMas = Math.max(tMas, hastaMas);
+      if (Number.isFinite(hastaMenos)) tMenos = Math.max(tMenos, hastaMenos);
+      return yo.mas === hasta ? [tMenos, tMas] : [tMas, tMenos];
+    }
     let aEscuadra = 0;
     let enInglete: [number, number] | null = null;
     for (const otra of vigas) {
