@@ -18,8 +18,12 @@
 import {
   type Ancla,
   type Columna,
+  type Dibujo,
+  type Escala,
   type Material,
   type Estructura,
+  girarLibre,
+  metrosPorPixel,
   type Losa,
   type Punto,
   type Viga,
@@ -889,7 +893,9 @@ export function troncosHasta(
   mpp: number | null,
   alturaDePlanta: number,
   pisoAPiso: number | null = null,
-  medida: MedidaDeEstructura | null = medirEstructura(estructura, mpp, alturaDePlanta, pisoAPiso)
+  medida: MedidaDeEstructura | null = medirEstructura(estructura, mpp, alturaDePlanta, pisoAPiso),
+  /** Las vigas de la planta de arriba, ya en este plano (`vigasSobre`). */
+  deArriba: VigaDeArriba[] = []
 ): Map<string, { hasta: number; columna: Columna | null }> {
   const resultado = new Map<string, { hasta: number; columna: Columna | null }>();
   if (mpp === null || bases.length === 0) return resultado;
@@ -902,7 +908,8 @@ export function troncosHasta(
     .map((v) => ({
       huella: huellaDeVigaUnida(v, estructura.vigas, mpp),
       fondo: medida?.vigas.find((m) => m.id === v.id)?.desde ?? null,
-    }));
+    }))
+    .concat(deArriba);
   const columnas = estructura.columnas
     .filter((c) => c.material === "hormigon")
     .map((c) => ({ columna: c, huella: huellaDeColumna(c, mpp) }));
@@ -915,9 +922,109 @@ export function troncosHasta(
     }
     const columna =
       columnas.find((c) => areaDe(recortar(c.huella, tronco)) * pixel2 > 1e-6)?.columna ?? null;
-    resultado.set(base.id, { hasta: hasta ?? sinViga, columna });
+    // Salvo que la base lo diga (`Base.troncoNivel`): entonces, hasta ahí.
+    resultado.set(base.id, { hasta: base.troncoNivel ?? hasta ?? sinViga, columna });
   }
   return resultado;
+}
+
+/**
+ * Una viga de otra planta: su huella y a qué altura está su fondo.
+ *
+ * Las vigas de fundación suelen dibujarse en su propia planta, arriba de la
+ * de bases (pedido del usuario, 30/12/2026: "esas intersecciones entre viga
+ * de fundación y base se computan una sola"): el tronco tiene que cortar en
+ * su fondo igual, o el nudo se cuenta en la viga y en el tronco.
+ *
+ * `VigaEnObra` va en metros del edificio —alrededor del punto guía, girada a
+ * como está el edificio, como en el 3D— y con el fondo en el nivel de la obra:
+ * no depende de ninguna planta. `VigaDeArriba` es la misma ya llevada a un
+ * plano: en sus píxeles, y con el fondo sobre su piso terminado.
+ */
+export type VigaEnObra = { huella: Punto[]; fondo: number };
+export type VigaDeArriba = { huella: Punto[]; fondo: number };
+
+type PlantaConEstructura = {
+  dibujo: Pick<Dibujo, "estructura" | "guia" | "giro">;
+  escala: Escala | null;
+  altura: number;
+};
+
+/**
+ * Las vigas de una planta, en el edificio. `piso` es el suyo: su nivel y lo
+ * que tiene de piso a piso. Sin escala o sin punto guía no hay cómo
+ * ubicarlas respecto de otra planta: ninguna.
+ */
+export function vigasEnObra(planta: PlantaConEstructura, piso: { cota: number; altura: number }): VigaEnObra[] {
+  const mpp = metrosPorPixel(planta.escala);
+  const { guia, giro, estructura } = planta.dibujo;
+  if (mpp === null || guia === null) return [];
+  const medida = medirEstructura(estructura, mpp, planta.altura, piso.altura);
+  const vigas: VigaEnObra[] = [];
+  for (const v of estructura.vigas) {
+    const m = v.tabique ? undefined : medida?.vigas.find((x) => x.id === v.id);
+    if (!m) continue;
+    vigas.push({
+      huella: huellaDeVigaUnida(v, estructura.vigas, mpp).map((p) =>
+        girarLibre({ x: (p.x - guia.x) * mpp, y: (p.y - guia.y) * mpp }, giro)
+      ),
+      fondo: piso.cota + m.desde,
+    });
+  }
+  return vigas;
+}
+
+/** Las vigas del edificio, en el plano de una planta que está a `cota`. */
+export function alPlanoDe(
+  vigas: VigaEnObra[],
+  planta: { guia: Punto | null; giro: number; mpp: number | null; cota: number | null }
+): VigaDeArriba[] {
+  const { guia, giro, mpp, cota } = planta;
+  if (guia === null || mpp === null || cota === null) return [];
+  return vigas.map((v) => ({
+    huella: v.huella.map((p) => {
+      const q = girarLibre(p, -giro);
+      return { x: guia.x + q.x / mpp, y: guia.y + q.y / mpp };
+    }),
+    fondo: v.fondo - cota,
+  }));
+}
+
+/**
+ * Las vigas del piso que está justo encima de una planta, en el edificio: las
+ * que pueden pisar los troncos de sus bases. Ninguna si la planta no es de
+ * ningún piso, o si el de arriba no tiene planta, escala o punto guía.
+ */
+export function vigasDelPisoDeArriba(
+  plantaId: string,
+  plantas: (PlantaConEstructura & { id: string })[],
+  pisos: { plantaId: string | null; cota: number; altura: number }[]
+): VigaEnObra[] {
+  const suPiso = pisos.find((p) => p.plantaId === plantaId);
+  if (!suPiso) return [];
+  const arriba = pisos
+    .filter((p) => p.cota > suPiso.cota && p.plantaId !== null && p.plantaId !== plantaId)
+    .sort((a, b) => a.cota - b.cota)[0];
+  const planta = arriba ? plantas.find((p) => p.id === arriba.plantaId) : undefined;
+  return planta && arriba ? vigasEnObra(planta, arriba) : [];
+}
+
+/**
+ * Lo mismo, ya en el plano de la planta: lo que `troncosHasta` recibe. Sólo
+ * si tiene bases, que es para lo único que sirve.
+ */
+export function vigasSobre(
+  planta: { id: string; dibujo: Pick<Dibujo, "guia" | "giro" | "bases">; escala: Escala | null },
+  plantas: (PlantaConEstructura & { id: string })[],
+  pisos: { plantaId: string | null; cota: number; altura: number }[]
+): VigaDeArriba[] {
+  if (planta.dibujo.bases.length === 0) return [];
+  return alPlanoDe(vigasDelPisoDeArriba(planta.id, plantas, pisos), {
+    guia: planta.dibujo.guia,
+    giro: planta.dibujo.giro,
+    mpp: metrosPorPixel(planta.escala),
+    cota: pisos.find((p) => p.plantaId === planta.id)?.cota ?? null,
+  });
 }
 
 /** El rectángulo de arriba del tronco de una base en el plano, en píxeles:

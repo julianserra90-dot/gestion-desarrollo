@@ -85,6 +85,15 @@ export type Base = {
    *  hacia el eje. */
   troncoAnchoArriba: number | null;
   troncoProfundidadArriba: number | null;
+  /**
+   * Hasta dónde llega el tronco, en metros sobre el piso terminado de la
+   * planta —el nivel de fundación, el fondo de la base—. Null: solo, hasta el
+   * fondo de la viga que pasa por encima (`troncosHasta`). Con número, hasta
+   * ahí aunque no haya viga dibujada en esta planta (pedido del usuario,
+   * 30/12/2026: "no tengo hasta dónde llega el tronco con respecto al nivel
+   * de piso terminado").
+   */
+  troncoNivel: number | null;
   /** D: del fondo a la punta de la pirámide, en metros. */
   altura: number;
   /** T: el talón, la parte recta de abajo. */
@@ -112,6 +121,7 @@ export const BASE_INICIAL = {
   troncoProfundidad: 0.25,
   troncoAnchoArriba: null as number | null,
   troncoProfundidadArriba: null as number | null,
+  troncoNivel: null as number | null,
   altura: 0.6,
   talon: 0.3,
   limpieza: 0.05,
@@ -506,7 +516,7 @@ export function calcularBase(base: Base, mpp: number, troncoHasta: number): Calc
     avisos.push("El tronco no puede ser más ancho arriba que abajo: se toma el de abajo.");
   }
   if (troncoHasta < D - RAS) {
-    avisos.push("La viga que tiene encima arranca más abajo que la punta de la base: el tronco no tiene alto.");
+    avisos.push("El tronco termina más abajo que la punta de la base: no tiene alto.");
   }
 
   return {
@@ -643,6 +653,7 @@ export function leerBases(valor: unknown): Base[] {
       troncoProfundidad: positivo(r.troncoProfundidad, BASE_INICIAL.troncoProfundidad),
       troncoAnchoArriba: anchoArriba !== null && anchoArriba > 0 ? anchoArriba : null,
       troncoProfundidadArriba: profundidadArriba !== null && profundidadArriba > 0 ? profundidadArriba : null,
+      troncoNivel: numero(r.troncoNivel),
       altura: positivo(r.altura, BASE_INICIAL.altura),
       talon: talon !== null && talon >= 0 ? talon : BASE_INICIAL.talon,
       limpieza: limpieza !== null && limpieza >= 0 ? limpieza : BASE_INICIAL.limpieza,

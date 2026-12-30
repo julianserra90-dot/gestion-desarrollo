@@ -15,6 +15,7 @@ import { type Pincelada, pintar } from "@/lib/planta-pintura";
 import { getPisos, getPlantas, getSubtareas, getTiposDeMuroDeObra } from "@/lib/plantas";
 import { cantidadEnUnidad } from "@/lib/avance-del-plano";
 import { modeloDePlanta } from "@/lib/planta-3d";
+import { vigasSobre } from "@/lib/planta-estructura";
 import { aplicarCambio } from "@/lib/planta-edicion";
 import { conSusTipos, leerComposicion, medidasDelMuro } from "@/lib/tipos-de-muro";
 import { createClient } from "@/lib/supabase/server";
@@ -1227,7 +1228,13 @@ export async function marcarEnElPlano(obraId: string, crudo: MarcaEnElPlano): Pr
       primerPiso.altura,
       new Map(),
       tipos,
-      subtareas
+      subtareas,
+      undefined,
+      undefined,
+      undefined,
+      // Con las vigas de arriba, como el 3D: el tronco de una base mide lo
+      // mismo acá que allá.
+      vigasSobre(planta, plantas, pisos)
     );
     const medida = modelo?.objetos[objeto]?.tareas?.find((t) => t.tarea === tareaId);
     const cantidad = medida ? cantidadEnUnidad(medida, deLaTarea.unidad) : null;

@@ -6385,3 +6385,54 @@ podía bajar del piso.
 - Probado: tipos, y el panel en V-122 de Vigas de Fundación (LAR III), sólo
   mirando: nivel 0,4 a la cara de arriba, ±0,00 a +0,40, en la obra −0,30 a
   +0,10. **No se probó cambiar el nivel ni la cara**: el editor guarda solo.
+
+## Hasta dónde llega el tronco de la base (30/12/2026)
+
+Pedido del usuario: "en las bases tampoco tengo hasta dónde llega el tronco
+con respecto al nivel de piso terminado". El tronco subía solo hasta el fondo
+de la viga que lo pisa **en la misma planta**; en LAR III las vigas de
+fundación están en otra planta (Vigas de Fundación), así que en Bases no hay
+viga y el tronco se iba hasta la cara de arriba de la estructura: +2,63 sobre
+una planta a −2,50, o sea +0,13 en la obra, por encima de las vigas.
+
+- `Base.troncoNivel` (null = solo, como antes): hasta dónde llega, en metros
+  sobre el NPT de la planta, que es el fondo de la base. Lo aplica
+  `troncosHasta`, así que vale igual en el 2D, el 3D y el cómputo. Va en el
+  molde: las bases nuevas salen con el de la última.
+- En el panel, bajo el tronco: **"Llega hasta (m)"** con signo; vacío, se lee
+  ahí el que sale solo. Al lado, cuánto sube; abajo, **"En la obra, fondo a
+  tronco"** si la planta es de un solo piso.
+- La nota ya no dice que es "el fondo de la viga" cuando no hay viga.
+- Pendiente: que el tronco busque solo la viga de la planta de arriba; y la
+  ficha del 3D no deja cambiarlo (sólo lo muestra en "Nivel").
+- Probado: tipos, y el panel en una base de Bases (LAR III), sólo mirando:
+  vacío, +2,63, sube 168 cm, en la obra −2,50 a +0,13. **No se probó
+  escribir el nivel**: el editor guarda solo.
+
+## El tronco corta en la viga de la planta de arriba (30/12/2026)
+
+Pedido del usuario, mirando en el 3D el tronco atravesar la viga: "esas
+intersecciones entre viga de fundación y base se computan una sola". El
+tronco sólo veía las vigas de su propia planta; con las de fundación en otra
+(LAR III: Bases a −2,50, Vigas de Fundación a −0,30) seguía de largo y el
+nudo se contaba en la viga y en el tronco. **La regla**: el nudo es de la
+viga; el tronco va hasta su fondo.
+
+- `troncosHasta` recibe además `deArriba`: las vigas del **piso que está
+  justo encima** en la definición de pisos, ya en el plano de las bases. Gana
+  el fondo más bajo entre las propias y las de arriba; `Base.troncoNivel`, si
+  está, sigue mandando.
+- Cómo se llevan de un plano al otro (`lib/planta-estructura.ts`):
+  `vigasEnObra` las pasa a metros del edificio —alrededor del punto guía,
+  giradas por `Dibujo.giro`, igual que el 3D— con el fondo en el nivel de la
+  obra; `alPlanoDe` las trae al plano de otra planta. `vigasSobre` hace todo
+  para el 3D, el cómputo y el avance (`marcarEnElPlano`); el editor recibe
+  las de `vigasDelPisoDeArriba` y las convierte él, porque su punto guía y
+  su escala pueden cambiar mientras se dibuja.
+- **Hacen falta el punto guía y la escala en las dos plantas**, y que las
+  dos estén en la definición de pisos. Si falta algo, como antes.
+- Sólo mira un piso hacia arriba, y la columna sobre la base sigue sin
+  descontarse (pendiente de la sección de Bases).
+- Probado en LAR III leyendo el modelo que manda el 3D: las 19 bases quedan
+  de ±0,00 a +2,20 (−0,30 en la obra, el fondo de las vigas); antes, +2,63.
+  El pase al cómputo no se corrió.

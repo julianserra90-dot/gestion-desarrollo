@@ -185,7 +185,9 @@ import {
 } from "@/lib/planta-trazo";
 import { fondoGirado, fondoParaElIman, inicioDeTexto, leerFondoCad, type FondoCad } from "@/lib/planta-dwg";
 import {
+  alPlanoDe,
   caraDeArribaDeViga,
+  type VigaEnObra,
   huellaDeColumna,
   huellaDeViga,
   huellaDeVigaUnida,
@@ -793,6 +795,7 @@ export default function EditorPlanta({
   tiposDeMuro,
   pisosDeObra,
   plantasDeObra,
+  vigasDeArriba,
   guardarPisos,
   tiposDeLaObra = [],
   tareasPorMetro = [],
@@ -883,6 +886,9 @@ export default function EditorPlanta({
       lineas: string | null;
     } | null;
   } & PlanoConEscala)[];
+  /** Las vigas del piso de arriba, en el edificio (`vigasDelPisoDeArriba`):
+   *  las de fundación, vistas desde la planta de bases. */
+  vigasDeArriba: VigaEnObra[];
   guardarPisos: (pisos: Piso[]) => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
@@ -2330,16 +2336,23 @@ export default function EditorPlanta({
   const bases = dibujo.bases;
   /** Hasta dónde sube cada tronco —el fondo de la viga de fundación— y qué
    *  columna tiene encima, para el rótulo. */
+  // Con las vigas de la planta de arriba —las de fundación, que suelen ir en
+  // la suya— llevadas a este plano por el punto guía.
+  const cotaDeEstaPlanta = pisosDeLaPlanta[0]?.cota ?? null;
+  const vigasEncima = useMemo(
+    () => alPlanoDe(vigasDeArriba, { guia: dibujo.guia, giro: dibujo.giro, mpp, cota: cotaDeEstaPlanta }),
+    [vigasDeArriba, dibujo.guia, dibujo.giro, mpp, cotaDeEstaPlanta]
+  );
   const troncos = useMemo(
-    () => troncosHasta(bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon),
-    [bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon]
+    () => troncosHasta(bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon, vigasEncima),
+    [bases, estructura, mpp, alturaDePlanta, pisoAPiso, hormigon, vigasEncima]
   );
   /** Las cuentas de una base. La que todavía no está —la del molde— busca
    *  la viga que tendría encima ahí donde se la pondría. */
   const calcularLaBase = (b: Base) => {
     if (mpp === null) return null;
     const tronco =
-      troncos.get(b.id) ?? troncosHasta([b], estructura, mpp, alturaDePlanta, pisoAPiso, hormigon).get(b.id);
+      troncos.get(b.id) ?? troncosHasta([b], estructura, mpp, alturaDePlanta, pisoAPiso, hormigon, vigasEncima).get(b.id);
     return calcularBase(b, mpp, tronco?.hasta ?? b.altura);
   };
   const calculosDeBases = new Map(bases.map((b) => [b.id, calcularLaBase(b)] as const));
@@ -10806,6 +10819,7 @@ export default function EditorPlanta({
                 <CamposDeBase
                   valores={moldeDeBase}
                   calculo={calcularLaBase(baseDelMolde({ x: 0, y: 0 }))}
+                  cotaDePlanta={pisosDeLaPlanta.length === 1 ? pisosDeLaPlanta[0].cota : null}
                   proximo={proximaBase(bases)}
                   tareasDeHormigon={tiposDeMuro.filter((t) => esM3(t.unidad))}
                   tareasDeLimpieza={tiposDeMuro.filter((t) => esM3(t.unidad) || esM2(t.unidad))}
@@ -10821,6 +10835,7 @@ export default function EditorPlanta({
                   key={baseElegida.id}
                   valores={baseElegida}
                   calculo={calculosDeBases.get(baseElegida.id) ?? null}
+                  cotaDePlanta={pisosDeLaPlanta.length === 1 ? pisosDeLaPlanta[0].cota : null}
                   proximo={proximaBase(bases.filter((b) => b.id !== baseElegida.id))}
                   tareasDeHormigon={tiposDeMuro.filter((t) => esM3(t.unidad))}
                   tareasDeLimpieza={tiposDeMuro.filter((t) => esM3(t.unidad) || esM2(t.unidad))}
@@ -15389,10 +15404,14 @@ function CamposDeBase({
   proximo,
   tareasDeHormigon,
   tareasDeLimpieza,
+  cotaDePlanta,
   alCambiar,
 }: {
   valores: MoldeDeBase;
   calculo: CalculoDeBase | null;
+  /** El nivel de la planta en la obra, si es de un solo piso: para decir en
+   *  qué nivel de la obra queda la base. */
+  cotaDePlanta: number | null;
   /** El nombre que le toca si se deja vacío. */
   proximo: string;
   tareasDeHormigon: TipoDeMuro[];
@@ -15597,11 +15616,35 @@ function CamposDeBase({
           />
         </label>
       </div>
-      {calculo && (
-        <p style={nota}>
-          Sube {enCentimetros(calculo.alturaDeTronco)} cm, hasta {formatNivel(calculo.troncoHasta)} sobre el nivel de
-          fundación: el fondo de la viga que pasa por encima.
-        </p>
+      {/* Hasta dónde llega, desde el piso terminado de la planta (pedido del
+          usuario, 30/12/2026). Vacío sigue saliendo solo, y se lee en el
+          campo. */}
+      <div style={dosCampos}>
+        <label style={campo}>
+          <span style={rotulo}>Llega hasta (m)</span>
+          <CampoNivel
+            etiqueta="Hasta dónde llega el tronco, desde el NPT de la planta"
+            valor={valores.troncoNivel}
+            vacio={calculo ? formatNivel(calculo.troncoHasta) : undefined}
+            alCambiar={(troncoNivel) => alCambiar({ troncoNivel })}
+          />
+        </label>
+        {calculo && (
+          <p style={{ ...nota, alignSelf: "end", paddingBottom: "10px" }}>
+            Sube {enCentimetros(calculo.alturaDeTronco)} cm.
+          </p>
+        )}
+      </div>
+      <p style={nota}>
+        Desde el piso terminado de esta planta
+        {cotaDePlanta !== null ? ` (${formatNivel(cotaDePlanta)} en la obra)` : ""}, que es el fondo de la base.
+        Vacío: hasta el fondo de la viga que pasa por encima, de esta planta o de la de arriba; sin viga, hasta
+        donde arranca la estructura de arriba.
+      </p>
+      {calculo && cotaDePlanta !== null && (
+        <Renglon nombre="En la obra, fondo a tronco">
+          {formatNivel(cotaDePlanta)} a {formatNivel(cotaDePlanta + calculo.troncoHasta)}
+        </Renglon>
       )}
       <label style={campo}>
         <span style={rotulo}>Tarea del cómputo</span>

@@ -8,6 +8,7 @@ import * as mesa from "@/lib/mesa-tecnica";
 import { getObraPorSlug } from "@/lib/obras";
 import { porcentajesDeLaObra } from "@/lib/planta-superficies";
 import { esquinaDeLasGuiadas, type Modelo, modeloDePlanta } from "@/lib/planta-3d";
+import { vigasSobre } from "@/lib/planta-estructura";
 import { conTareaEfectiva, tareasDeBoca } from "@/lib/planta-electricidad";
 import {
   getPisos,
@@ -107,7 +108,8 @@ export default async function Edificio3DPage({
       subtareas,
       revestimientos,
       apilado,
-      porcentajesDeLaObra(obra)
+      porcentajesDeLaObra(obra),
+      vigasSobre(planta, plantas, pisosDeObra)
     );
     if (modelo && modelo.solidos.length > 0) modelos[planta.id] = modelo;
   };

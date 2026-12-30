@@ -4,6 +4,7 @@ import ObraHeader from "@/components/ObraHeader";
 import ObraSidebar from "@/components/ObraSidebar";
 import { getObraPorSlug } from "@/lib/obras";
 import { metrosPorPixel } from "@/lib/planta-dibujo";
+import { vigasDelPisoDeArriba } from "@/lib/planta-estructura";
 import { medirSuperficies, porcentajesDeLaObra, sumarMedidas } from "@/lib/planta-superficies";
 import {
   getCapasDisponibles,
@@ -137,6 +138,10 @@ export default async function PlantaPage({
                 }
               : null,
         }))}
+        // Las vigas del piso de arriba, en el edificio: el editor las lleva a
+        // su plano con el punto guía y la escala que tenga en ese momento, y
+        // ahí cortan los troncos de las bases.
+        vigasDeArriba={vigasDelPisoDeArriba(planta.id, plantas, pisos)}
         guardarPisos={guardarPisos.bind(null, obra.slug, obra.id)}
         tiposDeLaObra={tiposDeLaObra}
         tareasPorMetro={tareasPorMetro}

@@ -27,7 +27,7 @@ import { cantidadDeElemento, type Forma } from "@/lib/medicion";
 import { nombreDePiso, type Piso } from "@/lib/pisos";
 import { metrosPorPixel, type Dibujo, type Escala } from "@/lib/planta-dibujo";
 import { armadosEnLista, contarBocas, sumarArmados, type ArmadoDeTarea } from "@/lib/planta-electricidad";
-import { medirEstructura, troncosHasta } from "@/lib/planta-estructura";
+import { medirEstructura, troncosHasta, vigasSobre } from "@/lib/planta-estructura";
 import { calcularBase } from "@/lib/planta-bases";
 import { medirEncofrado } from "@/lib/planta-encofrado";
 import { medirHerreria } from "@/lib/planta-herreria";
@@ -388,6 +388,9 @@ export function delPlano(
           planta.altura,
           lugarDePlanta.pisoAPiso,
           estructura,
+          // Las vigas de fundación dibujadas en la planta de arriba también
+          // cortan el tronco: el nudo se cuenta una vez, en la viga.
+          vigasSobre(planta, plantas, pisos),
         );
         for (const b of planta.dibujo.bases) {
           const calculo = calcularBase(b, mpp, troncos.get(b.id)?.hasta ?? b.altura);

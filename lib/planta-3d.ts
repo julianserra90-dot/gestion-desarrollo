@@ -48,6 +48,7 @@ import {
   recortar,
   sinLoQueLeGanan,
   troncosHasta,
+  type VigaDeArriba,
   type Tramo,
 } from "@/lib/planta-estructura";
 import { medirEncofrado } from "@/lib/planta-encofrado";
@@ -331,7 +332,10 @@ export function modeloDePlanta(
    */
   porGuia: boolean | { esquina: { x: number; y: number } } = false,
   /** A cuánto se vende cada tipo de superficie en la obra. */
-  porcentajes: PorcentajesDeVenta = PORCENTAJES_INICIALES
+  porcentajes: PorcentajesDeVenta = PORCENTAJES_INICIALES,
+  /** Las vigas de la planta de arriba, en este plano (`vigasSobre`): donde
+   *  cortan los troncos de las bases. */
+  vigasDeArriba: VigaDeArriba[] = []
 ): Modelo | null {
   const mpp = metrosPorPixel(planta.escala);
   if (mpp === null) return null;
@@ -1305,7 +1309,7 @@ export function modeloDePlanta(
   // Con lo mismo que se computa (`calcularBase`): la limpieza debajo del
   // nivel de fundación, el talón, la pirámide —cada cara con su tapa
   // inclinada— y el tronco hasta el fondo de la viga de fundación.
-  const alturasDeTroncos = troncosHasta(dibujo.bases, dibujo.estructura, mpp, planta.altura, pisoAPiso, medida);
+  const alturasDeTroncos = troncosHasta(dibujo.bases, dibujo.estructura, mpp, planta.altura, pisoAPiso, medida, vigasDeArriba);
   const calculosDeBases = new Map(
     dibujo.bases.map((b) => [b.id, calcularBase(b, mpp, alturasDeTroncos.get(b.id)?.hasta ?? b.altura)] as const)
   );
